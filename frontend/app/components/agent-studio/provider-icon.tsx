@@ -1,0 +1,53 @@
+import Image from "next/image";
+import { cn } from "@/app/common/lib/utils";
+
+/** The logo file of each provider, in public/additional-logos. The key is the provider name used in the sample data
+ *  (the `vendor` of a model). To add a provider, put its original SVG logo in that folder and add a line here. */
+const PROVIDER_LOGOS: Record<string, string> = {
+  OpenAI: "openai",
+  Google: "google",
+  Anthropic: "anthropic",
+  Sarvam: "sarvam",
+  Inworld: "inworld",
+  Deepgram: "deepgram",
+  Cartesia: "cartesia",
+  ElevenLabs: "elevenlabs",
+  "Smallest AI": "smallest-ai",
+  Soniox: "soniox",
+  "Fish Audio": "fish-audio",
+};
+
+/** Fill colours for the initial of a provider that has no logo yet. All hold white text at 4.5:1 or better. */
+const MONOGRAM_COLOURS = ["#1F6F5C", "#3B5BA9", "#8A4FB0", "#B5532B", "#2D7D9A", "#7A6A1E"];
+
+/** A provider with no logo file gets its first letter on a colour that is the same every time for that name. */
+function Monogram({ name }: { name: string }) {
+  const hash = [...name].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  return (
+    <svg aria-hidden="true" viewBox="0 0 32 32" className="h-7 w-7">
+      <rect width="32" height="32" rx="8" fill={MONOGRAM_COLOURS[hash % MONOGRAM_COLOURS.length]} />
+      <text x="16" y="16" textAnchor="middle" dominantBaseline="central" fontSize="16" fontWeight="700" fill="#FFFFFF" fontFamily="inherit">
+        {name.trim().charAt(0).toUpperCase()}
+      </text>
+    </svg>
+  );
+}
+
+export function ProviderIcon({ name }: { name: string }) {
+  const logo = PROVIDER_LOGOS[name];
+  if (!logo) return <Monogram name={name} />;
+  // The provider's name is printed next to the tile, so the logo itself is decorative (empty alt).
+  return <Image src={`/additional-logos/${logo}.svg`} alt="" width={28} height={28} unoptimized className="h-7 w-7 object-contain" />;
+}
+
+/** Provider logo tile. Fades when none of its models is on. */
+export function ProviderMark({ name, faded }: { name: string; faded?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white bg-white shadow-[0_3px_10px_rgba(19,43,32,0.06)] transition-opacity", faded && "opacity-50")}
+    >
+      <ProviderIcon name={name} />
+    </span>
+  );
+}

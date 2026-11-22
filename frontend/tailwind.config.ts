@@ -1,8 +1,8 @@
 import type { Config } from "tailwindcss";
 
-// Design tokens for the Super Admin dashboard. The CSS itself is in super-admin/styles.css.
+// Design tokens for the Super Admin dashboard. The CSS itself is in app/styles.css.
 const config: Config = {
-  content: ["./app/**/*.{js,ts,jsx,tsx,mdx}", "./super-admin/**/*.{ts,tsx}"],
+  content: ["./app/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
     extend: {
       screens: {
