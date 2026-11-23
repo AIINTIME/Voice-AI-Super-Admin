@@ -4,8 +4,8 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Building2, ChevronsLeft, ChevronsRight, LayoutDashboard, SlidersHorizontal } from "lucide-react";
-import { getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_PATH } from "@/app/common/lib/routes";
+import { Building2, ChevronsLeft, ChevronsRight, Coins, LayoutDashboard, SlidersHorizontal } from "lucide-react";
+import { getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_PATH, SUPER_ADMIN_TOKENS_PATH } from "@/app/common/lib/routes";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
 
@@ -26,6 +26,7 @@ export function SuperAdminSidebar() {
       items: [
         { label: t("sidebar.nav.manageTenants", "Manage Tenants"), href: `${SUPER_ADMIN_PATH}/manage-tenants`, icon: Building2 },
         { label: t("sidebar.nav.agentStudio", "Agent Config"), href: SUPER_ADMIN_AGENT_STUDIO_PATH, icon: SlidersHorizontal },
+        { label: t("sidebar.nav.tokens", "Tokens"), href: SUPER_ADMIN_TOKENS_PATH, icon: Coins },
       ],
     },
   ];

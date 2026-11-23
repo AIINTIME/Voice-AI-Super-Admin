@@ -4,12 +4,14 @@ import { Suspense } from "react";
 import DashboardPage from "@/app/pages/dashboard";
 import ManageTenantsPage from "@/app/pages/manage-tenants";
 import AgentConfigPage from "@/app/pages/agent-config";
+import TokensPage from "@/app/pages/tokens";
 
-// Select the page component and title; the three page implementations stay in app/pages/.
+// Select the page component and title; page implementations stay in app/pages/.
 const pageRoutes = {
   dashboard: { component: DashboardPage, title: "Super Admin" },
   "manage-tenants": { component: ManageTenantsPage, title: "Manage Tenants | Super Admin" },
   "agent-config": { component: AgentConfigPage, title: "Agent Config | Super Admin" },
+  tokens: { component: TokensPage, title: "Tokens | Super Admin" },
 };
 
 async function getPageRoute(searchParams: PageProps<"/common">["searchParams"]) {

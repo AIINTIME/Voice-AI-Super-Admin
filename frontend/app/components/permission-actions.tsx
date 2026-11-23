@@ -12,6 +12,7 @@ export function PermissionActions({
   savedThisSession,
   onReset,
   onSave,
+  disabled = false,
 }: {
   /** Edits not saved yet. */
   dirty: boolean;
@@ -20,6 +21,8 @@ export function PermissionActions({
   savedThisSession: boolean;
   onReset: () => void;
   onSave: () => void;
+  /** Locks both actions while a tenant is inactive or no tenant is selected. */
+  disabled?: boolean;
 }) {
   const t = useT();
   return (
@@ -40,13 +43,13 @@ export function PermissionActions({
       <BlueButton
         variant="outline"
         onClick={onReset}
-        disabled={atDefaults}
+        disabled={disabled || atDefaults}
         title={t("superAdmin.permissions.resetHint", "Put every setting back to the platform default")}
       >
         <RotateCcw size={15} />
         {t("superAdmin.permissions.reset", "Reset to defaults")}
       </BlueButton>
-      <BlueButton onClick={onSave} disabled={!dirty}>
+      <BlueButton onClick={onSave} disabled={disabled || !dirty}>
         <Save size={15} />
         {t("superAdmin.permissions.save", "Save changes")}
       </BlueButton>

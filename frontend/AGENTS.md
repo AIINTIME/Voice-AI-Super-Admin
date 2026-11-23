@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Page organization
 
-Keep `app/pages/` flat with exactly three page implementations: `dashboard.tsx`, `manage-tenants.tsx`, and `agent-config.tsx`. Use PascalCase default component names (`DashboardPage`, `ManageTenantsPage`, `AgentConfigPage`). Put reusable UI in `app/components/`.
+Keep `app/pages/` flat with the page implementations `dashboard.tsx`, `manage-tenants.tsx`, `agent-config.tsx`, and `tokens.tsx`. Use PascalCase default component names (`DashboardPage`, `ManageTenantsPage`, `AgentConfigPage`, `TokensPage`). Put reusable UI in `app/components/`.
 
 Do not add route wrappers or subfolders inside `app/pages/`. Preserve existing URLs with `next.config.ts` rewrites, and keep `app/common/lib/routes.ts` aliases in sync with those destinations.
 
