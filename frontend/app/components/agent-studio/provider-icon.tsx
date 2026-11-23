@@ -40,12 +40,12 @@ export function ProviderIcon({ name }: { name: string }) {
   return <Image src={`/additional-logos/${logo}.svg`} alt="" width={28} height={28} unoptimized className="h-7 w-7 object-contain" />;
 }
 
-/** Provider logo tile. Fades when none of its models is on. */
-export function ProviderMark({ name, faded }: { name: string; faded?: boolean }) {
+/** Provider logo tile. Fades when none of its models is on. `large` gives the bigger tile used on the Tokens page. */
+export function ProviderMark({ name, faded, large }: { name: string; faded?: boolean; large?: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white bg-white shadow-[0_3px_10px_rgba(19,43,32,0.06)] transition-opacity", faded && "opacity-50")}
+      className={cn("flex shrink-0 items-center justify-center border border-white bg-white transition-opacity", large ? "h-11 w-11 rounded-2xl shadow-[0_5px_14px_rgba(19,43,32,0.08)]" : "h-10 w-10 rounded-xl shadow-[0_3px_10px_rgba(19,43,32,0.06)]", faded && "opacity-50")}
     >
       <ProviderIcon name={name} />
     </span>

@@ -1,84 +1,114 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
-import { MAX_PROVIDER_TOKENS } from "@/app/mockup-data/tokens";
+import { cn } from "@/app/common/lib/utils";
+import { MAX_PROVIDER_TOKENS, TOKEN_STEP, isUnlimited } from "@/app/mockup-data/tokens";
 
-/** Allocation controls stay read-only until this provider's edit button (TokenEditButton) is enabled. */
+const clamp = (value: number) => Math.max(0, Math.min(MAX_PROVIDER_TOKENS, value));
+
+const stepperClass =
+  "flex flex-1 items-center justify-center text-ink/70 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-violet-500 enabled:hover:bg-accent-violet-50 enabled:hover:text-accent-violet-700 disabled:cursor-not-allowed";
+
+/** Allocation number with up and down arrows. Stays read-only until this provider's edit button (TokenEditButton) is enabled. */
 export function TokenAllocationControl({
   provider,
   value,
   onChange,
   editing,
   disabled,
-  formatNumber,
 }: {
   provider: string;
   value: number;
   onChange: (value: number) => void;
   editing: boolean;
   disabled: boolean;
-  formatNumber: (value: number) => string;
 }) {
   const t = useT();
   const [typed, setTyped] = useState<string | null>(null);
-  const canEdit = editing && !disabled;
+  const unlimited = isUnlimited(value);
+  // On pay as you go there is no number to change, so the field and arrows stay off.
+  const canEdit = editing && !disabled && !unlimited;
   const label = `${provider}: ${t("superAdmin.tokens.allocation", "Monthly allocation")}`;
   const parsed = typed === null || typed.trim() === "" ? null : Number(typed);
   const invalid = parsed !== null && (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < 0 || parsed > MAX_PROVIDER_TOKENS);
-  const percent = (value / MAX_PROVIDER_TOKENS) * 100;
+  const atMax = value >= MAX_PROVIDER_TOKENS;
+  const atMin = value <= 0;
+
+  // Move to the next multiple of the step, so an odd typed value lands on a clean number.
+  const step = (direction: 1 | -1) => {
+    if (!canEdit) return;
+    setTyped(null);
+    const next = direction === 1 ? (Math.floor(value / TOKEN_STEP) + 1) * TOKEN_STEP : (Math.ceil(value / TOKEN_STEP) - 1) * TOKEN_STEP;
+    onChange(clamp(next));
+  };
 
   return (
-    <div className="min-w-0">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[12.5px] font-medium text-ink-muted">{t("superAdmin.tokens.allocation", "Monthly allocation")}</span>
-        <div className="glass-pill flex h-10 w-[158px] shrink-0 items-center gap-2 rounded-xl px-3 focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={MAX_PROVIDER_TOKENS}
-            step={1}
-            value={typed ?? value}
-            disabled={!canEdit}
-            aria-label={label}
-            aria-invalid={invalid || undefined}
-            onChange={(event) => {
-              if (!canEdit) return;
-              const raw = event.target.value;
-              setTyped(raw);
-              const next = Number(raw);
-              if (raw.trim() !== "" && Number.isSafeInteger(next) && next >= 0 && next <= MAX_PROVIDER_TOKENS) onChange(next);
-            }}
-            onBlur={() => {
-              if (canEdit && parsed !== null && Number.isFinite(parsed)) onChange(Math.max(0, Math.min(MAX_PROVIDER_TOKENS, Math.round(parsed))));
-              setTyped(null);
-            }}
-            className="w-full min-w-0 bg-transparent text-right text-[14px] font-semibold tabular-nums text-ink outline-none disabled:cursor-not-allowed disabled:opacity-50"
-          />
-          <span className="text-[11px] text-ink-muted">{t("superAdmin.tokens.unit", "tokens")}</span>
-        </div>
+    <div
+      className={cn(
+        "flex h-10 items-stretch overflow-hidden rounded-xl border shadow-[0_4px_14px_rgba(41,123,85,0.08)] transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]",
+        unlimited ? "border-accent-violet-500/30 bg-accent-violet-50" : canEdit ? "border-accent-violet-500/45 bg-white" : "border-ink/10 bg-white"
+      )}
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-2 px-3.5">
+        <input
+          type={unlimited ? "text" : "number"}
+          inputMode="numeric"
+          min={0}
+          max={MAX_PROVIDER_TOKENS}
+          step={1}
+          value={unlimited ? "∞" : (typed ?? value)}
+          disabled={!canEdit}
+          aria-label={label}
+          aria-invalid={invalid || undefined}
+          onChange={(event) => {
+            if (!canEdit) return;
+            const raw = event.target.value;
+            setTyped(raw);
+            const next = Number(raw);
+            if (raw.trim() !== "" && Number.isSafeInteger(next) && next >= 0 && next <= MAX_PROVIDER_TOKENS) onChange(next);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+            event.preventDefault();
+            step(event.key === "ArrowUp" ? 1 : -1);
+          }}
+          onBlur={() => {
+            if (canEdit && parsed !== null && Number.isFinite(parsed)) onChange(clamp(Math.round(parsed)));
+            setTyped(null);
+          }}
+          className={cn(
+            "w-full min-w-0 bg-transparent text-right font-semibold tabular-nums outline-none [appearance:textfield] disabled:cursor-default enabled:text-ink [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+            unlimited ? "text-[20px] leading-none text-accent-violet-700" : "text-[15px] text-ink/80"
+          )}
+        />
+        <span className="text-[12px] text-ink-muted">{t("superAdmin.tokens.unit", "tokens")}</span>
       </div>
-      <input
-        type="range"
-        min={0}
-        max={MAX_PROVIDER_TOKENS}
-        step={1}
-        value={value}
-        disabled={!canEdit}
-        aria-label={label}
-        aria-valuetext={`${formatNumber(value)} ${t("superAdmin.tokens.unit", "tokens")}`}
-        onChange={(event) => {
-          if (!canEdit) return;
-          setTyped(null);
-          onChange(Number(event.target.value));
-        }}
-        style={{ background: `linear-gradient(to right, #297b55 ${percent}%, #d8eadf ${percent}%)` }}
-        className="block h-2 w-full cursor-pointer appearance-none rounded-full accent-[#297b55] disabled:cursor-not-allowed disabled:opacity-40 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-[3px] [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-[#297b55] [&::-webkit-slider-thumb]:shadow-[0_2px_7px_rgba(19,43,32,0.25)] [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-[3px] [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-[#297b55]"
-      />
-      <div className="mt-2 flex justify-between text-[10.5px] tabular-nums text-ink-muted">
-        <span>{formatNumber(0)}</span>
-        <span>{formatNumber(MAX_PROVIDER_TOKENS)}</span>
+      {/* Keyboard users step with ArrowUp and ArrowDown on the number, so the buttons stay out of the tab order. */}
+      <div className="flex w-9 shrink-0 flex-col divide-y divide-ink/10 border-l border-ink/10">
+        <button
+          type="button"
+          tabIndex={-1}
+          disabled={!canEdit || atMax}
+          aria-label={`${provider}: ${t("superAdmin.tokens.increase", "Increase allocation")}`}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => step(1)}
+          className={cn(stepperClass, canEdit && atMax && "opacity-35")}
+        >
+          <ChevronUp size={16} strokeWidth={2.2} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          tabIndex={-1}
+          disabled={!canEdit || atMin}
+          aria-label={`${provider}: ${t("superAdmin.tokens.decrease", "Decrease allocation")}`}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => step(-1)}
+          className={cn(stepperClass, canEdit && atMin && "opacity-35")}
+        >
+          <ChevronDown size={16} strokeWidth={2.2} aria-hidden="true" />
+        </button>
       </div>
     </div>
   );

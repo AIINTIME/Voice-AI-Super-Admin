@@ -5,6 +5,13 @@ import { LLM_MODELS } from "./agent-studio";
 // Frontend sample limits and usage, not live provider balances or billing data.
 export const TOKEN_PROVIDERS = vendorsOf(LLM_MODELS);
 export const MAX_PROVIDER_TOKENS = 10_000_000;
+// Amount one arrow click adds or removes. [TO CONFIRM] with product.
+export const TOKEN_STEP = 50_000;
+
+/** Allocation of a provider on pay as you go: no monthly cap. Held as Infinity in the in-memory session state.
+ *  [TO CONFIRM] how the server stores it: JSON turns Infinity into null, so use an explicit flag or null when the API exists. */
+export const UNLIMITED_TOKENS = Number.POSITIVE_INFINITY;
+export const isUnlimited = (value: number) => !Number.isFinite(value);
 
 export const DEFAULT_TOKEN_ALLOCATIONS: TokenAllocations = Object.fromEntries(
   TOKEN_PROVIDERS.map(({ name }) => [name, 1_000_000])

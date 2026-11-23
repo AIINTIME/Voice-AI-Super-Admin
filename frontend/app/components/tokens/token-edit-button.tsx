@@ -26,9 +26,10 @@ export function TokenEditButton({
       disabled={disabled}
       aria-label={`${provider}: ${accessibleText}`}
       onClick={onToggle}
-      className={`inline-flex min-w-[88px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10.5px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-violet-500 disabled:cursor-not-allowed disabled:opacity-50 ${canEdit ? "border-accent-violet-500/25 bg-accent-violet-50 text-accent-violet-700" : "border-ink/10 bg-white/80 text-ink-muted hover:border-accent-violet-500/40 hover:text-accent-violet-700"}`}
+      // Same height, corner radius and shadow as the allocation field it sits beside.
+      className={`inline-flex h-10 min-w-[108px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 text-[12px] font-semibold shadow-[0_4px_14px_rgba(41,123,85,0.08)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-violet-500 disabled:cursor-not-allowed disabled:opacity-50 ${canEdit ? "border-accent-violet-500 bg-accent-violet-500 text-white hover:bg-accent-violet-600" : "border-accent-violet-500/20 bg-accent-violet-100/70 text-accent-violet-700 hover:border-accent-violet-500/40 hover:bg-accent-violet-100"}`}
     >
-      {canEdit ? <Check size={12} aria-hidden="true" /> : <Pencil size={12} aria-hidden="true" />}
+      {canEdit ? <Check size={14} aria-hidden="true" /> : <Pencil size={14} aria-hidden="true" />}
       {text}
     </button>
   );

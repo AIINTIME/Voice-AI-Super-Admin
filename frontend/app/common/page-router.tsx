@@ -5,6 +5,7 @@ import DashboardPage from "@/app/pages/dashboard";
 import ManageTenantsPage from "@/app/pages/manage-tenants";
 import AgentConfigPage from "@/app/pages/agent-config";
 import TokensPage from "@/app/pages/tokens";
+import ModulesPage from "@/app/pages/modules";
 
 // Select the page component and title; page implementations stay in app/pages/.
 const pageRoutes = {
@@ -12,6 +13,7 @@ const pageRoutes = {
   "manage-tenants": { component: ManageTenantsPage, title: "Manage Tenants | Super Admin" },
   "agent-config": { component: AgentConfigPage, title: "Agent Config | Super Admin" },
   tokens: { component: TokensPage, title: "Tokens | Super Admin" },
+  modules: { component: ModulesPage, title: "Enable Modules | Super Admin" },
 };
 
 async function getPageRoute(searchParams: PageProps<"/common">["searchParams"]) {
