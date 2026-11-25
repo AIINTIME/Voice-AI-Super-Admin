@@ -221,12 +221,15 @@ export default function FounderClientPortfolioPage() {
               seats: t("founder.clientPortfolio.agentSeats", "Agent Seats"),
               models: t("founder.clientPortfolio.modelUsage", "Model-wise Usage"),
               tts: t("founder.clientPortfolio.ttsUsage", "TTS-wise Usage"),
+              stt: t("founder.clientPortfolio.sttUsage", "STT-wise Usage"),
               last30: t("founder.clientPortfolio.last30", "(Last 30 Days)"),
               overview: t("founder.clientPortfolio.consumption", "Consumption Overview"),
               llm: t("founder.clientPortfolio.totalLlm", "Total LLM Tokens"),
               ttsMin: t("founder.clientPortfolio.totalTts", "Total TTS Minutes"),
+              sttMin: t("founder.clientPortfolio.totalStt", "Total STT Minutes"),
               topModel: t("founder.clientPortfolio.topModel", "Top Model"),
               topTts: t("founder.clientPortfolio.topTts", "Top TTS"),
+              topStt: t("founder.clientPortfolio.topStt", "Top STT"),
             }}
           />
         </div>

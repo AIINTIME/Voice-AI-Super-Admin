@@ -1,28 +1,29 @@
 import type { ReactNode } from "react";
-import { AudioLines, Bot, ChartNoAxesColumn, Info, Layers, Package, Users } from "lucide-react";
+import { AudioLines, Bot, ChartNoAxesColumn, Info, Layers, Mic, Package, Users } from "lucide-react";
 import { cn } from "@/app/common/lib/utils";
+import { ProviderIcon } from "@/app/components/agent-studio/provider-icon";
+import { ALL_MODELS } from "@/app/mockup-data/agent-studio";
 import type { ClientTenant } from "@/app/mockup-data/founder-clients";
 
-/** Stand-in marks for the providers (simple shapes, not the official artwork). Swap in the brand assets when they are cleared for use. */
-function ProviderMark({ name }: { name: string }) {
-  const n = name.toLowerCase();
-  if (n.includes("claude")) return <span className="font-display text-[15px] font-extrabold tracking-[-0.08em] text-[#D97757]">A\</span>;
-  if (n.includes("gemini")) return <span className="bg-gradient-to-br from-[#4285F4] via-[#EA4335] to-[#34A853] bg-clip-text font-display text-[20px] font-extrabold text-transparent">G</span>;
-  if (n.includes("eleven")) return <span className="flex gap-[3px]" aria-hidden="true"><i className="h-[16px] w-[4px] rounded-sm bg-[#111]" /><i className="h-[16px] w-[4px] rounded-sm bg-[#111]" /></span>;
-  if (n.includes("azure")) return <svg viewBox="0 0 24 24" className="h-[20px] w-[20px]" aria-hidden="true"><path d="M9.5 3 2 20h5l2.5-6.5L15 21h7z" fill="#1A73E8" /><path d="M9.5 3 15 21l-4-3.5 1.5-4z" fill="#0A4FB8" /></svg>;
-  // OpenAI models and OpenAI TTS
-  return <svg viewBox="0 0 24 24" className="h-[20px] w-[20px]" fill="none" stroke="#111" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z" /><path d="M12 3v9l7.8 4.5M12 12 4.2 16.5M4.2 7.5 12 12l7.8-4.5" /></svg>;
+/** A model of the Agent Config catalog, so the usage lists show the same LLM, TTS and STT models and the same logos. */
+const MODEL_BY_ID = new Map(ALL_MODELS.map((m) => [m.id, m]));
+function modelInfo(id: string) {
+  const m = MODEL_BY_ID.get(id);
+  const vendor = m?.vendor ?? id;
+  const label = m ? (m.name.toLowerCase().includes(vendor.toLowerCase()) ? m.name : `${vendor} ${m.name}`) : id;
+  return { vendor, label };
 }
 
 function Tile({ children, className }: { children: ReactNode; className?: string }) {
   return <span className={cn("flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-xl bg-[#E8F6EE] shadow-[inset_0_1px_0_#fff]", className)}>{children}</span>;
 }
 
-function UsageRow({ name, amount, percent }: { name: string; amount: string; percent: number }) {
+function UsageRow({ id, amount, percent }: { id: string; amount: string; percent: number }) {
+  const { vendor, label: name } = modelInfo(id);
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-[#EDF3EF] px-1 py-2.5 last:border-0">
-      <Tile><ProviderMark name={name} /></Tile>
-      <span className="w-[150px] shrink-0 text-[15px] font-semibold text-ink">{name}</span>
+      <Tile><ProviderIcon name={vendor} /></Tile>
+      <span className="w-[210px] shrink-0 text-[15px] font-semibold text-ink">{name}</span>
       <span className="w-[110px] shrink-0 text-[14px] text-ink">{amount}</span>
       <div className="h-[9px] min-w-[120px] flex-1 overflow-hidden rounded-full bg-[#E6EAEA]" role="progressbar" aria-label={name} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
         <div className="h-full rounded-full bg-gradient-to-r from-[#0DB04B] to-[#22C55E]" style={{ width: `${percent}%` }} />
@@ -46,16 +47,18 @@ function SectionHead({ icon, title, note }: { icon: ReactNode; title: string; no
 const fmtShare = (value: number, total: number) => Math.round((value / total) * 100);
 
 /** The Plan & Consumption card of Founder > Client Portfolio: plan facts, model-wise and TTS-wise usage, and a totals strip. */
-export function PlanConsumption({ tenant: c, totalAgents, labels }: { tenant: ClientTenant; totalAgents: number; labels: { title: string; plan: string; users: string; seats: string; models: string; tts: string; last30: string; overview: string; llm: string; ttsMin: string; topModel: string; topTts: string } }) {
+export function PlanConsumption({ tenant: c, totalAgents, labels }: { tenant: ClientTenant; totalAgents: number; labels: { title: string; plan: string; users: string; seats: string; models: string; tts: string; stt: string; last30: string; overview: string; llm: string; ttsMin: string; sttMin: string; topModel: string; topTts: string; topStt: string } }) {
   const totalTokens = c.models.reduce((sum, m) => sum + m.tokensM, 0);
   const totalMinutes = c.tts.reduce((sum, m) => sum + m.minK, 0);
-  const topModel = [...c.models].sort((a, b) => b.tokensM - a.tokensM)[0];
-  const topTts = [...c.tts].sort((a, b) => b.minK - a.minK)[0];
+  const totalSttMinutes = c.stt.reduce((sum, m) => sum + m.minK, 0);
+  const top = (list: { id: string; v: number }[]) => modelInfo([...list].sort((a, b) => b.v - a.v)[0].id).label;
   const stats = [
     { label: labels.llm, value: `${totalTokens.toFixed(1)} M` },
     { label: labels.ttsMin, value: `${totalMinutes.toFixed(1)} K` },
-    { label: labels.topModel, value: topModel.name },
-    { label: labels.topTts, value: topTts.name },
+    { label: labels.sttMin, value: `${totalSttMinutes.toFixed(1)} K` },
+    { label: labels.topModel, value: top(c.models.map((m) => ({ id: m.id, v: m.tokensM }))) },
+    { label: labels.topTts, value: top(c.tts.map((m) => ({ id: m.id, v: m.minK }))) },
+    { label: labels.topStt, value: top(c.stt.map((m) => ({ id: m.id, v: m.minK }))) },
   ];
 
   return (
@@ -85,14 +88,21 @@ export function PlanConsumption({ tenant: c, totalAgents, labels }: { tenant: Cl
       <SectionHead icon={<Package size={22} strokeWidth={1.8} className="text-[#1B7A47]" />} title={labels.models} note={labels.last30} />
       <ul>
         {c.models.map((m) => (
-          <UsageRow key={m.name} name={m.name} amount={`${m.tokensM.toFixed(1)} M tokens`} percent={fmtShare(m.tokensM, totalTokens)} />
+          <UsageRow key={m.id} id={m.id} amount={`${m.tokensM.toFixed(1)} M tokens`} percent={fmtShare(m.tokensM, totalTokens)} />
         ))}
       </ul>
 
       <SectionHead icon={<AudioLines size={22} strokeWidth={1.8} className="text-[#1B7A47]" />} title={labels.tts} note={labels.last30} />
       <ul>
         {c.tts.map((m) => (
-          <UsageRow key={m.name} name={m.name} amount={`${m.minK.toFixed(1)} K min`} percent={fmtShare(m.minK, totalMinutes)} />
+          <UsageRow key={m.id} id={m.id} amount={`${m.minK.toFixed(1)} K min`} percent={fmtShare(m.minK, totalMinutes)} />
+        ))}
+      </ul>
+
+      <SectionHead icon={<Mic size={22} strokeWidth={1.8} className="text-[#1B7A47]" />} title={labels.stt} note={labels.last30} />
+      <ul>
+        {c.stt.map((m) => (
+          <UsageRow key={m.id} id={m.id} amount={`${m.minK.toFixed(1)} K min`} percent={fmtShare(m.minK, totalSttMinutes)} />
         ))}
       </ul>
 
@@ -102,7 +112,7 @@ export function PlanConsumption({ tenant: c, totalAgents, labels }: { tenant: Cl
           <Tile className="h-[44px] w-[44px] bg-[#DFF1E7]"><ChartNoAxesColumn size={22} strokeWidth={1.9} className="text-[#1B7A47]" /></Tile>
           <span className="font-display text-[17px] font-bold text-ink">{labels.overview}</span>
         </div>
-        <dl className="grid min-w-[280px] flex-1 grid-cols-2 sm:grid-cols-4">
+        <dl className="grid min-w-[280px] flex-1 grid-cols-2 gap-y-3 sm:grid-cols-6">
           {stats.map((s, i) => (
             <div key={s.label} className={cn("px-3 text-center", i > 0 && "sm:border-l sm:border-[#D6E6DD]")}>
               <dt className="text-[13.5px] text-ink">{s.label}</dt>
