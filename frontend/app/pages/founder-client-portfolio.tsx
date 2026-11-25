@@ -51,7 +51,7 @@ function Kpi({ tone, icon, label, value, unit, footer, info }: { tone: keyof typ
       <div className="flex items-start gap-3">
         <span className={cn("flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl shadow-[0_6px_16px_rgba(0,0,0,0.06)]", s.tile)}>{icon}</span>
         <div className="min-w-0">
-          <p className={cn("text-[13.5px] text-ink-muted", !info && "truncate")}>{label}{info}</p>
+          <div className={cn("text-[13.5px] text-ink-muted", !info && "truncate")}>{label}{info}</div>
           <p className="whitespace-nowrap font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-ink">
             {value}
             {unit && <span className="ml-1 text-[20px]">{unit}</span>}

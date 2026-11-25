@@ -22,7 +22,7 @@ export function SuperAdminSidebar() {
       items: [
         { label: t("sidebar.nav.founderOverview", "Founder Overview"), href: FOUNDER_OVERVIEW_PATH, icon: LayoutGrid },
         { label: t("sidebar.nav.revenueUsage", "Revenue & Usage"), href: FOUNDER_REVENUE_PATH, icon: ChartNoAxesColumn },
-        { label: t("sidebar.nav.unitEconomics", "Unit Economics & Targets"), href: FOUNDER_UNIT_ECONOMICS_PATH, icon: Wallet },
+        { label: t("sidebar.nav.unitEconomics", "Unit Economics"), href: FOUNDER_UNIT_ECONOMICS_PATH, icon: Wallet },
         { label: t("sidebar.nav.clientPortfolio", "Client Portfolio"), href: FOUNDER_CLIENT_PORTFOLIO_PATH, icon: Building2 },
         { label: t("sidebar.nav.productStrategy", "Product & Strategy"), href: FOUNDER_PRODUCT_STRATEGY_PATH, icon: ChartPie },
         { label: t("sidebar.nav.risksWatchlist", "Risks & Watchlist"), href: FOUNDER_RISKS_PATH, icon: ShieldAlert },
