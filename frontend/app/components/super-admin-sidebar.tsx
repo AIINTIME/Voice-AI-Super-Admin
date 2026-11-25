@@ -4,8 +4,8 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Blocks, Building2, ChevronsLeft, ChevronsRight, Coins, LayoutDashboard, SlidersHorizontal } from "lucide-react";
-import { getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_MODULES_PATH, SUPER_ADMIN_PATH, SUPER_ADMIN_TOKENS_PATH } from "@/app/common/lib/routes";
+import { Blocks, Building2, ChartNoAxesColumn, ChartPie, ChevronsLeft, ChevronsRight, Coins, LayoutDashboard, LayoutGrid, ShieldAlert, SlidersHorizontal, Wallet } from "lucide-react";
+import { FOUNDER_CLIENT_PORTFOLIO_PATH, FOUNDER_OVERVIEW_PATH, FOUNDER_PRODUCT_STRATEGY_PATH, FOUNDER_REVENUE_PATH, FOUNDER_RISKS_PATH, FOUNDER_UNIT_ECONOMICS_PATH, getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_MODULES_PATH, SUPER_ADMIN_PATH, SUPER_ADMIN_TOKENS_PATH } from "@/app/common/lib/routes";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
 
@@ -17,6 +17,17 @@ export function SuperAdminSidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const toggleLabel = collapsed ? t("sidebar.expand", "Expand sidebar") : t("sidebar.collapse", "Collapse");
   const sections = [
+    {
+      title: t("sidebar.section.founder", "Founders Section"),
+      items: [
+        { label: t("sidebar.nav.founderOverview", "Founder Overview"), href: FOUNDER_OVERVIEW_PATH, icon: LayoutGrid },
+        { label: t("sidebar.nav.revenueUsage", "Revenue & Usage"), href: FOUNDER_REVENUE_PATH, icon: ChartNoAxesColumn },
+        { label: t("sidebar.nav.unitEconomics", "Unit Economics & Targets"), href: FOUNDER_UNIT_ECONOMICS_PATH, icon: Wallet },
+        { label: t("sidebar.nav.clientPortfolio", "Client Portfolio"), href: FOUNDER_CLIENT_PORTFOLIO_PATH, icon: Building2 },
+        { label: t("sidebar.nav.productStrategy", "Product & Strategy"), href: FOUNDER_PRODUCT_STRATEGY_PATH, icon: ChartPie },
+        { label: t("sidebar.nav.risksWatchlist", "Risks & Watchlist"), href: FOUNDER_RISKS_PATH, icon: ShieldAlert },
+      ],
+    },
     {
       title: t("sidebar.section.overview", "Overview"),
       items: [{ label: t("sidebar.nav.dashboard", "Dashboard"), href: SUPER_ADMIN_PATH, icon: LayoutDashboard }],
@@ -32,7 +43,8 @@ export function SuperAdminSidebar() {
     },
   ];
   // The Dashboard link is exact; Agent Config keeps itself highlighted on any page below it.
-  const isActive = (href: string) => (href === SUPER_ADMIN_PATH ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
+  // Founder Overview is exact too: its path is the start of every other Founder path.
+  const isActive = (href: string) => (href === SUPER_ADMIN_PATH || href === FOUNDER_OVERVIEW_PATH ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
 
   return (
     <aside

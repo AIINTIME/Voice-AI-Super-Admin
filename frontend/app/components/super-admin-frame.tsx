@@ -2,12 +2,12 @@
 
 import type { ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Building2, type LucideIcon } from "lucide-react";
+import { Building2, ChevronRight, House, type LucideIcon } from "lucide-react";
 import { AccountMenu } from "@/app/components/layout/account-menu";
 import { LanguageMenu } from "@/app/components/layout/language-menu";
 import { NotificationMenu } from "@/app/components/layout/notification-menu";
 import { useT } from "@/app/common/lib/i18n/language-provider";
-import { getSuperAdminPathname, SUPER_ADMIN_MANAGE_TENANTS_PATH, SUPER_ADMIN_PATH } from "@/app/common/lib/routes";
+import { FOUNDER_CLIENT_PORTFOLIO_PATH, FOUNDER_OVERVIEW_PATH, FOUNDER_PATHS, FOUNDER_PRODUCT_STRATEGY_PATH, FOUNDER_REVENUE_PATH, FOUNDER_RISKS_PATH, FOUNDER_UNIT_ECONOMICS_PATH, getSuperAdminPathname, SUPER_ADMIN_MANAGE_TENANTS_PATH, SUPER_ADMIN_PATH } from "@/app/common/lib/routes";
 import { AdminSwitcher } from "@/app/components/admin-switcher";
 
 /** Pages that show their own heading (icon, title and a one-line description) on the left of the top bar, in place of the
@@ -21,6 +21,37 @@ const PAGE_HEADINGS: Record<string, { icon: LucideIcon; titleKey: string; title:
     subtitle: "Every tenant on the platform. Set its status, view its profile, or create a new tenant.",
   },
 };
+
+const FOUNDER_CRUMBS: Record<string, string> = {
+  [FOUNDER_OVERVIEW_PATH]: "Founder Overview",
+  [FOUNDER_REVENUE_PATH]: "Revenue & Usage",
+  [FOUNDER_UNIT_ECONOMICS_PATH]: "Unit Economics & Targets",
+  [FOUNDER_CLIENT_PORTFOLIO_PATH]: "Client Portfolio",
+  [FOUNDER_PRODUCT_STRATEGY_PATH]: "Product & Strategy",
+  [FOUNDER_RISKS_PATH]: "Risks & Watchlist",
+};
+
+/** Pages with a deeper trail than Founders > page. */
+const FOUNDER_EXTRA_CRUMB: Record<string, string> = { [FOUNDER_CLIENT_PORTFOLIO_PATH]: "Tenant Portfolio" };
+
+function FounderBreadcrumb({ current, extra }: { current: string; extra?: string }) {
+  return (
+    <nav aria-label="Breadcrumb" className="flex items-center gap-2.5 pl-2 text-[14px] text-ink-muted">
+      <House size={17} strokeWidth={1.9} aria-hidden="true" />
+      <span>Founders</span>
+      <ChevronRight size={14} aria-hidden="true" />
+      {extra ? (
+        <>
+          <span className="text-[#1E9E5A]">{current}</span>
+          <ChevronRight size={14} aria-hidden="true" />
+          <span aria-current="page" className="font-semibold text-ink">{extra}</span>
+        </>
+      ) : (
+        <span aria-current="page" className="font-semibold text-ink">{current}</span>
+      )}
+    </nav>
+  );
+}
 
 function PageHeading({ icon: Icon, title, subtitle }: { icon: LucideIcon; title: string; subtitle: string }) {
   return (
@@ -48,6 +79,8 @@ function SuperAdminTopBar() {
     <div className="flex min-h-[62px] shrink-0 items-center justify-between gap-3 pb-2.5 pr-0.5">
       {pathname === SUPER_ADMIN_PATH ? (
         <span />
+      ) : FOUNDER_PATHS.includes(pathname) ? (
+        <FounderBreadcrumb current={t(`founder.crumb.${pathname}`, FOUNDER_CRUMBS[pathname])} extra={FOUNDER_EXTRA_CRUMB[pathname]} />
       ) : heading ? (
         <PageHeading icon={heading.icon} title={t(heading.titleKey, heading.title)} subtitle={t(heading.subtitleKey, heading.subtitle)} />
       ) : (

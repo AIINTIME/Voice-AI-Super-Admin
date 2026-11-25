@@ -1,0 +1,90 @@
+/** Sample tenants for Founder > Client Portfolio. Frontend only: no API call. Replace with real data when the backend exists. */
+
+export interface ClientTenant {
+  id: string;
+  name: string;
+  initials: string;
+  color: string;
+  domain: string;
+  plan: string;
+  since: string;
+  /** Subscription facts. Sample values, [TO CONFIRM] against billing. */
+  subscribedOn: string;
+  renewsOn: string;
+  billingCycle: "Monthly" | "Quarterly" | "Annual";
+  status: "Active" | "Trial";
+  industry: string;
+  region: string;
+  agents: { voice: number; chat: number; other: number };
+  /** Agents that handled at least one call in the last 30 days. */
+  activeAgents: number;
+  /** Share of calls the AI completed successfully, in percent. */
+  successRate: number;
+  /** Calls the AI routed on to a human agent. */
+  humanTransfers: string;
+  users: number;
+  seats: number;
+  calls: string;
+  tokensM: number;
+  /** Model-wise and TTS-wise usage, last 30 days. Shares and totals are worked out from these. */
+  models: { name: string; tokensM: number }[];
+  tts: { name: string; minK: number }[];
+  revenue: string;
+  health: number;
+  deltas: { agents: string; users: string; calls: string; tokens: string; revenue: string };
+  /** Peak of the daily trend (the last day), in thousands. */
+  peak: { calls: number; tokens: number; revenue: number };
+  channels: { label: string; share: number; color: string }[];
+}
+
+const CHANNEL_COLORS = ["#1E9E5A", "#6C9BF2", "#C4A2F5", "#FBAE45"];
+const channels = (a: number, b: number, c: number, d: number) =>
+  [
+    { label: "Inbound", share: a },
+    { label: "Outbound", share: b },
+    { label: "IVR / Self-Service", share: c },
+    { label: "Assist / Transfer", share: d },
+  ].map((row, i) => ({ ...row, color: CHANNEL_COLORS[i] }));
+
+export const CLIENT_TENANTS: ClientTenant[] = [
+  {
+    id: "ambuja", name: "Ambuja Cements", initials: "AC", color: "#16A34A", domain: "ambuja.com", plan: "Enterprise", since: "12 Mar 2025", subscribedOn: "12 Mar 2025", renewsOn: "12 Mar 2027", billingCycle: "Annual", status: "Active",
+    industry: "Cement & Building Materials", region: "India", agents: { voice: 320, chat: 120, other: 40 }, activeAgents: 412, successRate: 91.8, humanTransfers: "10.1 K", users: 1120, seats: 1500, calls: "1.26 L",
+    tokensM: 6.8, models: [{ name: "GPT-4o mini", tokensM: 3.1 }, { name: "GPT-4o", tokensM: 2.0 }, { name: "Claude Sonnet", tokensM: 1.2 }, { name: "Gemini", tokensM: 0.5 }],
+    tts: [{ name: "ElevenLabs", minK: 2.3 }, { name: "OpenAI TTS", minK: 1.1 }, { name: "Azure Neural", minK: 0.8 }], revenue: "₹12.40 L", health: 92,
+    deltas: { agents: "+12.5%", users: "+8.9%", calls: "+22.1%", tokens: "+27.6%", revenue: "+18.4%" },
+    peak: { calls: 42.6, tokens: 310, revenue: 520 }, channels: channels(52, 28, 12, 8),
+  },
+  {
+    id: "pg", name: "PG Group", initials: "PG", color: "#F6A93B", domain: "pggroup.in", plan: "Enterprise", since: "03 Jun 2025", subscribedOn: "03 Jun 2025", renewsOn: "03 Jun 2027", billingCycle: "Annual", status: "Active",
+    industry: "Manufacturing", region: "India", agents: { voice: 210, chat: 80, other: 25 }, activeAgents: 268, successRate: 89.4, humanTransfers: "6.3 K", users: 780, seats: 1000, calls: "78.4 K",
+    tokensM: 4.1, models: [{ name: "GPT-4o mini", tokensM: 1.9 }, { name: "GPT-4o", tokensM: 1.2 }, { name: "Claude Sonnet", tokensM: 0.7 }, { name: "Gemini", tokensM: 0.3 }],
+    tts: [{ name: "ElevenLabs", minK: 1.4 }, { name: "OpenAI TTS", minK: 0.7 }, { name: "Azure Neural", minK: 0.5 }], revenue: "₹7.85 L", health: 88,
+    deltas: { agents: "+9.1%", users: "+6.2%", calls: "+18.9%", tokens: "+21.3%", revenue: "+18.9%" },
+    peak: { calls: 26.4, tokens: 190, revenue: 330 }, channels: channels(48, 30, 14, 8),
+  },
+  {
+    id: "retail", name: "Retail Corp", initials: "RC", color: "#7AA7F5", domain: "retailcorp.com", plan: "Business", since: "21 Aug 2025", subscribedOn: "21 Aug 2025", renewsOn: "21 Dec 2026", billingCycle: "Quarterly", status: "Active",
+    industry: "Retail", region: "India", agents: { voice: 120, chat: 90, other: 12 }, activeAgents: 176, successRate: 87.2, humanTransfers: "4.2 K", users: 420, seats: 600, calls: "52.1 K",
+    tokensM: 2.9, models: [{ name: "GPT-4o mini", tokensM: 1.4 }, { name: "GPT-4o", tokensM: 0.8 }, { name: "Claude Sonnet", tokensM: 0.5 }, { name: "Gemini", tokensM: 0.2 }],
+    tts: [{ name: "ElevenLabs", minK: 0.9 }, { name: "OpenAI TTS", minK: 0.5 }, { name: "Azure Neural", minK: 0.3 }], revenue: "₹4.92 L", health: 81,
+    deltas: { agents: "+7.4%", users: "+5.1%", calls: "+12.6%", tokens: "+15.2%", revenue: "+12.6%" },
+    peak: { calls: 17.8, tokens: 130, revenue: 210 }, channels: channels(44, 34, 14, 8),
+  },
+  {
+    id: "tuff", name: "Tuff Engineering", initials: "TT", color: "#B58CF0", domain: "tuffeng.com", plan: "Business", since: "09 Oct 2025", subscribedOn: "09 Oct 2025", renewsOn: "09 Dec 2026", billingCycle: "Monthly", status: "Active",
+    industry: "Engineering", region: "India", agents: { voice: 90, chat: 40, other: 10 }, activeAgents: 112, successRate: 85.9, humanTransfers: "3.3 K", users: 310, seats: 500, calls: "41.3 K",
+    tokensM: 2.2, models: [{ name: "GPT-4o mini", tokensM: 1.0 }, { name: "GPT-4o", tokensM: 0.7 }, { name: "Claude Sonnet", tokensM: 0.4 }, { name: "Gemini", tokensM: 0.1 }],
+    tts: [{ name: "ElevenLabs", minK: 0.7 }, { name: "OpenAI TTS", minK: 0.4 }, { name: "Azure Neural", minK: 0.2 }], revenue: "₹3.76 L", health: 76,
+    deltas: { agents: "+5.0%", users: "+4.4%", calls: "+9.8%", tokens: "+11.0%", revenue: "+9.8%" },
+    peak: { calls: 14.1, tokens: 98, revenue: 160 }, channels: channels(46, 26, 18, 10),
+  },
+  {
+    id: "vertex", name: "Vertex Digital", initials: "VD", color: "#F58A3B", domain: "vertexdigital.io", plan: "Pro", since: "30 Oct 2025", subscribedOn: "30 Oct 2025", renewsOn: "30 Dec 2026", billingCycle: "Monthly", status: "Trial",
+    industry: "Technology", region: "UAE", agents: { voice: 60, chat: 30, other: 6 }, activeAgents: 71, successRate: 90.1, humanTransfers: "2.3 K", users: 180, seats: 250, calls: "28.7 K",
+    tokensM: 1.4, models: [{ name: "GPT-4o mini", tokensM: 0.7 }, { name: "GPT-4o", tokensM: 0.4 }, { name: "Claude Sonnet", tokensM: 0.2 }, { name: "Gemini", tokensM: 0.1 }],
+    tts: [{ name: "ElevenLabs", minK: 0.4 }, { name: "OpenAI TTS", minK: 0.2 }, { name: "Azure Neural", minK: 0.1 }], revenue: "₹2.94 L", health: 84,
+    deltas: { agents: "+14.2%", users: "+11.7%", calls: "+21.4%", tokens: "+24.8%", revenue: "+21.4%" },
+    peak: { calls: 9.8, tokens: 64, revenue: 120 }, channels: channels(50, 30, 12, 8),
+  },
+];

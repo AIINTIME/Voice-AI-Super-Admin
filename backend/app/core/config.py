@@ -1,0 +1,53 @@
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _load_env_file(path: Path) -> None:
+    """Load simple KEY=VALUE pairs without requiring a dotenv package at runtime."""
+    if not path.exists():
+        return
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        # Project-local settings must win over a stale shell variable when the
+        # developer changes backend/.env during local development.
+        os.environ[key.strip()] = value.strip().strip('"').strip("'")
+
+
+_load_env_file(BACKEND_ROOT / ".env")
+
+
+def _as_bool(value: str | None, default: bool = False) -> bool:
+    return value.lower() in {"1", "true", "yes", "on"} if value else default
+
+
+@dataclass(frozen=True)
+class Settings:
+    superadmin_email: str = os.getenv("SUPERADMIN_EMAIL", "")
+    superadmin_password: str = os.getenv("SUPERADMIN_PASSWORD", "")
+    jwt_secret_key: str = os.getenv("JWT_SECRET_KEY", "")
+    access_token_expire_minutes: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "10"))
+    refresh_token_idle_minutes: int = int(os.getenv("REFRESH_TOKEN_IDLE_MINUTES", "15"))
+    database_path: Path = BACKEND_ROOT / os.getenv("DATABASE_PATH", "./data/auth.db")
+    frontend_origins: tuple[str, ...] = tuple(
+        origin.strip() for origin in os.getenv("FRONTEND_ORIGINS", "http://localhost:3000").split(",") if origin.strip()
+    )
+    cookie_secure: bool = _as_bool(os.getenv("COOKIE_SECURE"))
+
+
+settings = Settings()
+
+
+def validate_settings() -> None:
+    missing = [name for name, value in {
+        "SUPERADMIN_EMAIL": settings.superadmin_email,
+        "SUPERADMIN_PASSWORD": settings.superadmin_password,
+        "JWT_SECRET_KEY": settings.jwt_secret_key,
+    }.items() if not value]
+    if missing:
+        raise RuntimeError(f"Missing required environment variables: {', '.join(missing)}")

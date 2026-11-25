@@ -4,6 +4,15 @@ export const SUPER_ADMIN_AGENT_STUDIO_PATH = "/super-admin/agent-studio";
 export const SUPER_ADMIN_MANAGE_TENANTS_PATH = "/super-admin/manage-tenants";
 export const SUPER_ADMIN_TOKENS_PATH = "/super-admin/tokens";
 export const SUPER_ADMIN_MODULES_PATH = "/super-admin/modules";
+export const FOUNDER_OVERVIEW_PATH = "/super-admin/founder";
+export const FOUNDER_REVENUE_PATH = "/super-admin/founder/revenue-usage";
+export const FOUNDER_UNIT_ECONOMICS_PATH = "/super-admin/founder/unit-economics";
+export const FOUNDER_CLIENT_PORTFOLIO_PATH = "/super-admin/founder/client-portfolio";
+export const FOUNDER_PRODUCT_STRATEGY_PATH = "/super-admin/founder/product-strategy";
+export const FOUNDER_RISKS_PATH = "/super-admin/founder/risks";
+
+/** Every Founder page. They have no admin in focus, so the top bar has no admin picker on them. */
+export const FOUNDER_PATHS = [FOUNDER_OVERVIEW_PATH, FOUNDER_REVENUE_PATH, FOUNDER_UNIT_ECONOMICS_PATH, FOUNDER_CLIENT_PORTFOLIO_PATH, FOUNDER_PRODUCT_STRATEGY_PATH, FOUNDER_RISKS_PATH];
 
 const routeAliases: Record<string, string> = {
   "/dashboard": SUPER_ADMIN_PATH,
@@ -15,6 +24,12 @@ const routeAliases: Record<string, string> = {
   "/manage-tenants": SUPER_ADMIN_MANAGE_TENANTS_PATH,
   "/tokens": SUPER_ADMIN_TOKENS_PATH,
   "/modules": SUPER_ADMIN_MODULES_PATH,
+  "/founder-overview": FOUNDER_OVERVIEW_PATH,
+  "/founder-revenue": FOUNDER_REVENUE_PATH,
+  "/founder-unit-economics": FOUNDER_UNIT_ECONOMICS_PATH,
+  "/founder-client-portfolio": FOUNDER_CLIENT_PORTFOLIO_PATH,
+  "/founder-product-strategy": FOUNDER_PRODUCT_STRATEGY_PATH,
+  "/founder-risks": FOUNDER_RISKS_PATH,
 };
 
 /** Use the same path on the prerendered server and in the browser after a rewrite. */

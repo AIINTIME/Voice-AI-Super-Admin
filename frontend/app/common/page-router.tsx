@@ -6,6 +6,12 @@ import ManageTenantsPage from "@/app/pages/manage-tenants";
 import AgentConfigPage from "@/app/pages/agent-config";
 import TokensPage from "@/app/pages/tokens";
 import ModulesPage from "@/app/pages/modules";
+import FounderOverviewPage from "@/app/pages/founder-overview";
+import FounderRevenuePage from "@/app/pages/founder-revenue";
+import FounderUnitEconomicsPage from "@/app/pages/founder-unit-economics";
+import FounderClientPortfolioPage from "@/app/pages/founder-client-portfolio";
+import FounderProductStrategyPage from "@/app/pages/founder-product-strategy";
+import FounderRisksPage from "@/app/pages/founder-risks";
 
 // Select the page component and title; page implementations stay in app/pages/.
 const pageRoutes = {
@@ -14,6 +20,12 @@ const pageRoutes = {
   "agent-config": { component: AgentConfigPage, title: "Agent Config | Super Admin" },
   tokens: { component: TokensPage, title: "Tokens | Super Admin" },
   modules: { component: ModulesPage, title: "Enable Modules | Super Admin" },
+  "founder-overview": { component: FounderOverviewPage, title: "Founder Overview | Super Admin" },
+  "founder-revenue": { component: FounderRevenuePage, title: "Revenue & Usage | Super Admin" },
+  "founder-unit-economics": { component: FounderUnitEconomicsPage, title: "Unit Economics & Targets | Super Admin" },
+  "founder-client-portfolio": { component: FounderClientPortfolioPage, title: "Client Portfolio | Super Admin" },
+  "founder-product-strategy": { component: FounderProductStrategyPage, title: "Product & Strategy | Super Admin" },
+  "founder-risks": { component: FounderRisksPage, title: "Risks & Watchlist | Super Admin" },
 };
 
 async function getPageRoute(searchParams: PageProps<"/common">["searchParams"]) {
@@ -22,9 +34,9 @@ async function getPageRoute(searchParams: PageProps<"/common">["searchParams"]) 
   return pageRoutes[page as keyof typeof pageRoutes];
 }
 
-export async function generateMetadata({ searchParams }: PageProps<"/common">): Promise<Metadata> {
-  return { title: (await getPageRoute(searchParams)).title };
-}
+// Keep metadata static so Next can prerender the shared route without blocking on
+// runtime searchParams. Individual screens still provide their own visible headings.
+export const metadata: Metadata = { title: "Super Admin" };
 
 async function ResolvedPage({ searchParams }: PageProps<"/common">) {
   const { component: Page } = await getPageRoute(searchParams);
