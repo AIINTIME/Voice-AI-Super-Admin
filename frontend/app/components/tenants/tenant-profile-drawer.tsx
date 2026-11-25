@@ -1,15 +1,21 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { KeyRound, Undo2 } from "lucide-react";
 import { Drawer } from "@/app/components/ui/drawer";
-import { AdminAvatar, Tag, ToneSelect } from "@/app/components/agent-studio/controls";
-import type { AdminAccount, AdminStatus } from "@/app/components/agent-studio/types";
+import { AdminAvatar, ToneSelect } from "@/app/components/agent-studio/controls";
+import { BlueButton } from "@/app/components/ui/blue-button";
 import { PanelSection } from "@/app/components/panel-section";
-import { isUnresolved, type SupportTicket } from "@/app/components/customer-support/types";
-import { maskNumber } from "@/app/components/linked-numbers/mask-number";
-import type { LinkedNumber } from "@/app/components/linked-numbers/types";
 import { useT } from "@/app/common/lib/i18n/language-provider";
-import { TENANT_REGION_LABEL, TENANT_STATUSES, TENANT_STATUS_LABEL, TENANT_STATUS_TONE } from "@/app/components/tenants/tenant-status";
+import {
+  TENANT_DB_STATUSES,
+  TENANT_DB_STATUS_HINT,
+  TENANT_DB_STATUS_LABEL,
+  TENANT_DB_STATUS_TONE,
+  type Tenant,
+  type TenantChanges,
+  type TenantDbStatus,
+} from "@/app/components/tenants/tenant-api";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -20,124 +26,147 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : undefined);
+const fmtDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : undefined);
 
 /**
- * The full profile of one tenant, in a side panel: identity, admin, region, status, agents, support tickets and the active
- * linked numbers (masked). The status can be changed here too. Read only otherwise. Sample data.
+ * One tenant, in a side panel. Every detail is read only. The Super Admin can stage two changes here: a new status and a
+ * new password. Staged changes are a draft: nothing is sent, and nothing in the list changes, until Save changes is
+ * pressed. Closing the panel drops the draft. The password is never shown here: after Save it is shown once in a dialog.
  */
 export function TenantProfileDrawer({
   tenant,
-  tickets,
-  numbers,
   onClose,
-  onStatus,
-  onDelete,
+  onSave,
+  saving,
+  error,
 }: {
-  tenant: AdminAccount | undefined;
-  /** That tenant's support tickets. */
-  tickets: SupportTicket[];
-  /** That tenant's linked phone numbers. Only the active ones are listed, and only masked. */
-  numbers: LinkedNumber[];
+  tenant: Tenant | undefined;
   onClose: () => void;
-  onStatus: (status: AdminStatus) => void;
-  onDelete: (tenant: AdminAccount) => void;
+  onSave: (changes: TenantChanges) => void;
+  saving: boolean;
+  /** Why the last save failed, if it did. The draft is kept so it can be tried again. */
+  error: string | null;
 }) {
   const t = useT();
   const none = <span className="text-ink-muted">{t("superAdmin.tenants.profile.notSet", "Not set")}</span>;
-  const activeNumbers = numbers.filter((n) => n.status === "active");
-  const openTickets = tickets.filter((x) => isUnresolved(x.status)).length;
+
+  const [draftStatus, setDraftStatus] = useState<TenantDbStatus | null>(null);
+  const [passwordPending, setPasswordPending] = useState(false);
+
+  // A fresh draft whenever another tenant is opened, or the saved tenant changes (after Save).
+  const id = tenant?.id;
+  const savedStatus = tenant?.status;
+  const hasPassword = tenant?.has_password;
+  useEffect(() => {
+    setDraftStatus(null);
+    setPasswordPending(false);
+  }, [id, savedStatus, hasPassword]);
+
+  const status = draftStatus ?? tenant?.status ?? "onboarding";
+  const statusChanged = !!tenant && status !== tenant.status;
+  const dirty = statusChanged || passwordPending;
+  // The first password can only be made while the tenant is On verification. A reset is possible once one exists.
+  const canPassword = !!tenant && !!tenant.admin_email && (tenant.has_password || tenant.status === "onboarding");
+
+  const discard = () => {
+    setDraftStatus(null);
+    setPasswordPending(false);
+  };
+  const save = () => {
+    if (!tenant || !dirty || saving) return;
+    onSave({ status: statusChanged ? status : undefined, issuePassword: passwordPending });
+  };
 
   return (
-    <Drawer
-      open={!!tenant}
-      onClose={onClose}
-      title={t("superAdmin.tenants.profile.title", "Tenant profile")}
-      subtitle={tenant?.workspace}
-      width="w-full sm:w-[580px]"
-    >
+    <Drawer open={!!tenant} onClose={onClose} title={t("superAdmin.tenants.profile.title", "Tenant profile")} subtitle={tenant?.name} width="w-full sm:w-[580px]">
       {tenant && (
         <div className="flex flex-col gap-4 p-5">
           <div className="flex items-center gap-4">
-            <AdminAvatar name={tenant.workspace} size="lg" />
+            <AdminAvatar name={tenant.name} size="lg" />
             <div className="min-w-0 flex-1">
-              <h3 className="truncate text-[18px] font-bold tracking-[-0.015em] text-ink">{tenant.workspace}</h3>
-              <p className="truncate text-[12.5px] text-ink-muted">{tenant.legalName ?? tenant.workspace}</p>
+              <h3 className="truncate text-[18px] font-bold tracking-[-0.015em] text-ink">{tenant.name}</h3>
+              <p className="truncate text-[12.5px] text-ink-muted">{TENANT_DB_STATUS_HINT[status]}</p>
             </div>
             <ToneSelect
-              value={tenant.status}
-              options={TENANT_STATUSES.map((s) => ({ value: s, label: TENANT_STATUS_LABEL[s] }))}
-              tone={TENANT_STATUS_TONE[tenant.status]}
-              label={`${tenant.workspace}: ${t("superAdmin.tenants.col.status", "Status")}`}
-              onChange={(next) => onStatus(next as AdminStatus)}
+              value={status}
+              options={TENANT_DB_STATUSES.map((s) => ({ value: s, label: TENANT_DB_STATUS_LABEL[s] }))}
+              tone={TENANT_DB_STATUS_TONE[status]}
+              label={`${tenant.name}: ${t("superAdmin.tenants.col.status", "Status")}`}
+              onChange={(next) => setDraftStatus(next as TenantDbStatus)}
             />
           </div>
 
           <PanelSection title={t("superAdmin.tenants.profile.details", "Tenant details")}>
             <dl className="divide-y divide-ink/10">
-              <Row label={t("superAdmin.tenants.profile.name", "Tenant name")}>{tenant.workspace}</Row>
-              <Row label={t("superAdmin.tenants.form.billingId", "Billing ID")}>{tenant.billingId ?? none}</Row>
-              <Row label={t("superAdmin.tenants.form.legalName", "Legal name")}>{tenant.legalName ?? none}</Row>
-              <Row label={t("superAdmin.tenants.form.taxId", "GSTIN or trade licence")}>{tenant.taxId ?? none}</Row>
-              <Row label={t("superAdmin.tenants.form.region", "Data region")}>{tenant.region ? TENANT_REGION_LABEL[tenant.region] : none}</Row>
-              <Row label={t("superAdmin.tenants.profile.created", "Created")}>{fmtDate(tenant.createdAt) ?? none}</Row>
-              <Row label={t("superAdmin.tenants.profile.id", "Tenant ID")}>
+              <Row label={t("superAdmin.tenants.form.billingId", "Billing ID")}>
                 <span className="font-mono text-[12.5px]">{tenant.id}</span>
               </Row>
+              <Row label={t("superAdmin.tenants.form.billingEmail", "Billing email")}>{tenant.admin_email ?? none}</Row>
+              <Row label={t("superAdmin.tenants.form.tenantName", "Tenant name")}>{tenant.name}</Row>
+              <Row label={t("superAdmin.tenants.form.taxId", "GSTIN")}>{tenant.gstin ?? none}</Row>
+              <Row label={t("superAdmin.tenants.profile.created", "Created")}>{fmtDate(tenant.created_at) ?? none}</Row>
             </dl>
           </PanelSection>
 
           <PanelSection title={t("superAdmin.tenants.profile.admin", "Tenant admin")}>
             <dl className="divide-y divide-ink/10">
-              <Row label={t("superAdmin.tenants.col.admin", "Admin")}>{tenant.name}</Row>
-              <Row label={t("superAdmin.tenants.col.email", "Email")}>{tenant.email ?? none}</Row>
-              <Row label={t("superAdmin.tenants.form.billingEmail", "Billing email")}>{tenant.billingEmail ?? none}</Row>
+              <Row label={t("superAdmin.tenants.col.admin", "Admin")}>{tenant.admin_name ?? none}</Row>
+              <Row label={t("superAdmin.tenants.col.email", "Email")}>{tenant.admin_email ?? none}</Row>
               <Row label={t("superAdmin.tenants.profile.password", "Password")}>
-                <span className="text-ink-muted">{t("superAdmin.tenants.profile.passwordNote", "Never shown. The admin can reset it.")}</span>
+                <span className="text-ink-muted">
+                  {tenant.has_password
+                    ? t("superAdmin.tenants.profile.passwordSet", "Set. Never shown. You can reset it.")
+                    : t("superAdmin.tenants.profile.passwordNone", "Not set yet.")}
+                </span>
               </Row>
             </dl>
+            <div className="flex flex-wrap items-center gap-3 pt-3">
+              {passwordPending ? (
+                <>
+                  <span className="text-[13px] font-medium text-ink">
+                    {tenant.has_password
+                      ? t("superAdmin.tenants.password.pendingReset", "A new password will be made when you save.")
+                      : t("superAdmin.tenants.password.pendingFirst", "A password will be generated when you save.")}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPasswordPending(false)}
+                    className="flex items-center gap-1 text-[12.5px] font-medium text-accent-violet-600 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-violet-500"
+                  >
+                    <Undo2 size={12} aria-hidden="true" />
+                    {t("superAdmin.tenants.undo", "Undo")}
+                  </button>
+                </>
+              ) : (
+                <BlueButton
+                  variant="outline"
+                  onClick={() => setPasswordPending(true)}
+                  disabled={!canPassword}
+                  title={canPassword ? undefined : t("superAdmin.tenants.password.unavailable", "A first password can only be generated while the tenant is On verification.")}
+                >
+                  <KeyRound size={15} aria-hidden="true" />
+                  {tenant.has_password ? t("superAdmin.tenants.password.resetButton", "Reset password") : t("superAdmin.tenants.password.generate", "Generate password")}
+                </BlueButton>
+              )}
+            </div>
           </PanelSection>
 
-          <PanelSection title={t("superAdmin.tenants.profile.usage", "Usage")}>
-            <dl className="divide-y divide-ink/10">
-              <Row label={t("superAdmin.tenants.col.agents", "Agents")}>{tenant.agentCount}</Row>
-            </dl>
-          </PanelSection>
+          {error && (
+            <p role="alert" className="text-[12.5px] font-medium text-status-danger-text">
+              {error}
+            </p>
+          )}
 
-          <PanelSection title={t("superAdmin.tenants.profile.support", "Support")}>
-            <dl className="divide-y divide-ink/10">
-              <Row label={t("superAdmin.tenants.profile.ticketsRaised", "Tickets raised")}>{tickets.length}</Row>
-              <Row label={t("superAdmin.tenants.profile.ticketsOpen", "Not resolved")}>{openTickets}</Row>
-            </dl>
-          </PanelSection>
-
-          <PanelSection title={t("superAdmin.tenants.profile.numbers", "Active linked phone numbers")} aside={<Tag tone={activeNumbers.length > 0 ? "success" : "muted"}>{activeNumbers.length}</Tag>}>
-            {activeNumbers.length === 0 ? (
-              <p className="text-[13px] text-ink-muted">{t("superAdmin.tenants.profile.noNumbers", "None yet.")}</p>
-            ) : (
-              <ul className="flex flex-wrap gap-2">
-                {activeNumbers.map((n) => {
-                  const m = maskNumber(n.number);
-                  return (
-                    <li key={n.id} className="flex items-center gap-2 rounded-xl border border-white bg-white/80 px-3 py-2 text-[13px] font-semibold tabular-nums text-ink" aria-label={m.country ? `${m.country}, ${m.dialCode}, ${t("superAdmin.telephony.linked.hidden", "number hidden")}` : t("superAdmin.telephony.linked.hidden", "number hidden")}>
-                      {m.flag && <span aria-hidden="true">{m.flag}</span>}
-                      {m.text}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </PanelSection>
-
-          <div className="flex justify-end pt-1">
-            <button
-              type="button"
-              onClick={() => onDelete(tenant)}
-              className="flex items-center gap-2 rounded-[14px] border border-[#ef4444]/55 bg-white/70 px-4 py-2.5 text-[13.5px] font-semibold text-[#dc2626] transition-all duration-200 hover:-translate-y-px hover:bg-[#ef4444]/10"
-            >
-              <Trash2 size={15} aria-hidden="true" />
-              {t("superAdmin.tenants.profile.delete", "Delete tenant")}
-            </button>
+          <div className="flex items-center justify-end gap-3 border-t border-ink/10 pt-4">
+            <span aria-live="polite" className="mr-auto text-[12px] text-ink-muted">
+              {dirty ? t("superAdmin.tenants.unsaved", "Unsaved changes. Nothing is applied until you save.") : ""}
+            </span>
+            <BlueButton variant="outline" onClick={discard} disabled={!dirty || saving}>
+              {t("superAdmin.tenants.discard", "Discard")}
+            </BlueButton>
+            <BlueButton onClick={save} disabled={!dirty || saving}>
+              {saving ? t("superAdmin.tenants.saving", "Saving...") : t("superAdmin.tenants.save", "Save changes")}
+            </BlueButton>
           </div>
         </div>
       )}
