@@ -45,7 +45,7 @@ class Settings:
     refresh_token_idle_minutes: int = int(os.getenv("REFRESH_TOKEN_IDLE_MINUTES", "15"))
     database_url: str = _database_url()
     frontend_origins: tuple[str, ...] = tuple(
-        origin.strip() for origin in os.getenv("FRONTEND_ORIGINS", "http://localhost:3000").split(",") if origin.strip()
+        origin.strip() for origin in os.getenv("FRONTEND_ORIGINS", "http://localhost:3001").split(",") if origin.strip()
     )
     cookie_secure: bool = _as_bool(os.getenv("COOKIE_SECURE"))
 

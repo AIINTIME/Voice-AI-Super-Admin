@@ -9,6 +9,7 @@ from app.core.database import Base
 # Import every model module here so autogenerate can see its tables.
 from app.modules.auth import models as _auth_models  # noqa: F401
 from app.modules.support import models as _support_models  # noqa: F401
+from app.modules.tenants import models as _tenants_models  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:
