@@ -3,6 +3,8 @@
 
 # env files
 .env*
-backend/data/
-backend/**/*.db
 backend/**/__pycache__/
+
+# keep the template
+!.env.example
+!backend/.env.example

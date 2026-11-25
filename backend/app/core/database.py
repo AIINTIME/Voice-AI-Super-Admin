@@ -1,40 +1,29 @@
-import sqlite3
 from collections.abc import Generator
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import settings
 
 
-def get_connection() -> sqlite3.Connection:
-    settings.database_path.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(settings.database_path, check_same_thread=False)
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA foreign_keys = ON")
-    return connection
+class Base(DeclarativeBase):
+    """Declarative base. Schema changes go through Alembic migrations only."""
 
 
-def get_db() -> Generator[sqlite3.Connection, None, None]:
-    connection = get_connection()
+# Engine creation is lazy: no connection is opened until the first query.
+engine = create_engine(settings.database_url, pool_pre_ping=True, future=True) if settings.database_url else None
+SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, class_=Session)
+
+
+def get_session() -> Session:
+    if engine is None:
+        raise RuntimeError("DATABASE_URL is not set in backend/.env")
+    return SessionLocal()
+
+
+def get_db() -> Generator[Session, None, None]:
+    session = get_session()
     try:
-        yield connection
+        yield session
     finally:
-        connection.close()
-
-
-def init_database() -> None:
-    with get_connection() as connection:
-        connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS auth_sessions (
-                id TEXT PRIMARY KEY,
-                user_email TEXT NOT NULL,
-                refresh_token_hash TEXT NOT NULL UNIQUE,
-                created_at INTEGER NOT NULL,
-                last_activity_at INTEGER NOT NULL,
-                expires_at INTEGER NOT NULL,
-                revoked_at INTEGER
-            )
-            """
-        )
-        connection.execute("CREATE INDEX IF NOT EXISTS idx_auth_sessions_token_hash ON auth_sessions(refresh_token_hash)")
-        connection.execute("CREATE INDEX IF NOT EXISTS idx_auth_sessions_email ON auth_sessions(user_email)")
-        connection.commit()
+        session.close()

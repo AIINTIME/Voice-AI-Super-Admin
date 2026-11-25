@@ -26,6 +26,16 @@ def _as_bool(value: str | None, default: bool = False) -> bool:
     return value.lower() in {"1", "true", "yes", "on"} if value else default
 
 
+def _database_url() -> str:
+    """Return a SQLAlchemy URL for PostgreSQL from DATABASE_URL (or legacy DATABASE_PATH)."""
+    url = os.getenv("DATABASE_URL") or os.getenv("DATABASE_PATH", "")
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://"):]
+    return url
+
+
 @dataclass(frozen=True)
 class Settings:
     superadmin_email: str = os.getenv("SUPERADMIN_EMAIL", "")
@@ -33,7 +43,7 @@ class Settings:
     jwt_secret_key: str = os.getenv("JWT_SECRET_KEY", "")
     access_token_expire_minutes: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "10"))
     refresh_token_idle_minutes: int = int(os.getenv("REFRESH_TOKEN_IDLE_MINUTES", "15"))
-    database_path: Path = BACKEND_ROOT / os.getenv("DATABASE_PATH", "./data/auth.db")
+    database_url: str = _database_url()
     frontend_origins: tuple[str, ...] = tuple(
         origin.strip() for origin in os.getenv("FRONTEND_ORIGINS", "http://localhost:3000").split(",") if origin.strip()
     )
@@ -48,6 +58,7 @@ def validate_settings() -> None:
         "SUPERADMIN_EMAIL": settings.superadmin_email,
         "SUPERADMIN_PASSWORD": settings.superadmin_password,
         "JWT_SECRET_KEY": settings.jwt_secret_key,
+        "DATABASE_URL": settings.database_url,
     }.items() if not value]
     if missing:
         raise RuntimeError(f"Missing required environment variables: {', '.join(missing)}")

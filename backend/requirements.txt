@@ -1,3 +1,7 @@
-fastapi>=0.115,<1.0
-uvicorn[standard]>=0.30,<1.0
-# The application includes a small .env loader for zero-dependency local startup.
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+sqlalchemy==2.0.36
+alembic==1.14.0
+psycopg[binary]==3.2.3
+# Imported by the platform migrations copied into alembic/versions.
+pgvector==0.3.6
