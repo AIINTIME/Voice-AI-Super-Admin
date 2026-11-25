@@ -40,7 +40,7 @@ export function AccountMenu() {
   async function handleLogout() {
     setIsLoggingOut(true);
     try {
-      await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/auth/logout`, {
+      await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8008"}/api/auth/logout`, {
         method: "POST",
         credentials: "include",
       });

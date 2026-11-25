@@ -18,7 +18,7 @@ export function SuperAdminLayout({ children }: { children: React.ReactNode }) {
     const accessTokenKey = "hi_hello_access_token";
     const activityKey = "hi_hello_last_activity";
     const refreshKey = "hi_hello_last_refresh";
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8008";
 
     const logout = () => {
       setAuthReady(false);
