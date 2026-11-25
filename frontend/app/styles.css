@@ -94,7 +94,7 @@
   .remember-label input { position: absolute; opacity: 0; pointer-events: none; }
   .custom-checkbox { display: grid; width: 22px; height: 22px; place-items: center; border-radius: 5px; color: #fff; background: #11935e; }
   .login-options a, .register-copy a { color: #087d4e; font-weight: 700; text-underline-offset: 3px; }
-  .login-submit { height: 52px; border: 0; border-radius: 999px; color: #fff; background: linear-gradient(135deg, #078356, #07915d); box-shadow: 0 8px 18px rgba(11, 133, 88, .2); font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; transition: transform .2s, box-shadow .2s; }
+  .login-submit { margin-top: 26px; height: 52px; border: 0; border-radius: 999px; color: #fff; background: linear-gradient(135deg, #078356, #07915d); box-shadow: 0 8px 18px rgba(11, 133, 88, .2); font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; transition: transform .2s, box-shadow .2s; }
   .login-submit:disabled { cursor: wait; opacity: .7; }
   .login-submit:hover { transform: translateY(-1px); box-shadow: 0 12px 22px rgba(11, 133, 88, .3); }
   .login-feedback { margin: 2px 0 0; color: #087d4e; font-size: 13px; }
@@ -125,6 +125,19 @@
   .aurora i:nth-child(2) { width: 40vmax; height: 40vmax; right: -12vmax; top: 8vh; background: #7fc29d; opacity: 0.3; animation: drift-b 32s ease-in-out infinite alternate; }
   .aurora i:nth-child(3) { width: 42vmax; height: 42vmax; right: 10vw; bottom: -20vmax; background: #dff0e6; opacity: 0.8; animation: drift-c 30s ease-in-out infinite alternate; }
   .aurora i:nth-child(4) { width: 34vmax; height: 34vmax; left: 6vw; bottom: -14vmax; background: #ffffff; opacity: 0.6; animation: drift-a 36s ease-in-out infinite alternate-reverse; }
+
+  /* ---------- Whole-page scrolling ----------
+     The dashboard scrolls as one document, so scroll-capture tools can stitch a full-length screenshot.
+     Inner page scrollers inside the shell grow to their content instead of scrolling on their own.
+     Popovers (absolute) and dialogs keep their own scroll. */
+  .page-scroll .glass-shell { overflow: clip; }
+  .page-scroll .glass-shell .min-h-0 { min-height: auto; }
+  .page-scroll .glass-shell .min-h-0.overflow-y-auto,
+  .page-scroll .glass-shell .min-h-0.overflow-auto,
+  .page-scroll .glass-shell .min-h-0.overflow-y-scroll,
+  .page-scroll .glass-shell .min-h-0.overflow-hidden,
+  .page-scroll .glass-shell .scrollbar-visible { overflow: visible; max-height: none; }
+  .page-scroll .glass-shell .min-h-0.overflow-hidden.rounded-\[26px\] { overflow: clip; }
 
   /* ---------- Glass surfaces ---------- */
   .glass-shell {

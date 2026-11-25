@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Building2, ChevronRight, House, type LucideIcon } from "lucide-react";
+import { Building2, ChevronRight, House, Search, type LucideIcon } from "lucide-react";
 import { AccountMenu } from "@/app/components/layout/account-menu";
 import { LanguageMenu } from "@/app/components/layout/language-menu";
 import { NotificationMenu } from "@/app/components/layout/notification-menu";
@@ -22,7 +22,7 @@ const PAGE_HEADINGS: Record<string, { icon: LucideIcon; titleKey: string; title:
   },
 };
 
-const FOUNDER_CRUMBS: Record<string, string> = {
+export const FOUNDER_CRUMBS: Record<string, string> = {
   [FOUNDER_OVERVIEW_PATH]: "Founder Overview",
   [FOUNDER_REVENUE_PATH]: "Revenue & Usage",
   [FOUNDER_UNIT_ECONOMICS_PATH]: "Unit Economics & Targets",
@@ -32,12 +32,12 @@ const FOUNDER_CRUMBS: Record<string, string> = {
 };
 
 /** Pages with a deeper trail than Founders > page. */
-const FOUNDER_EXTRA_CRUMB: Record<string, string> = { [FOUNDER_CLIENT_PORTFOLIO_PATH]: "Tenant Portfolio" };
+export const FOUNDER_EXTRA_CRUMB: Record<string, string> = { [FOUNDER_CLIENT_PORTFOLIO_PATH]: "Tenant Portfolio" };
 
-function FounderBreadcrumb({ current, extra }: { current: string; extra?: string }) {
+export function FounderBreadcrumb({ current, extra, home = true }: { current: string; extra?: string; /** Show the home icon before "Founders". */ home?: boolean }) {
   return (
     <nav aria-label="Breadcrumb" className="flex items-center gap-2.5 pl-2 text-[14px] text-ink-muted">
-      <House size={17} strokeWidth={1.9} aria-hidden="true" />
+      {home && <House size={17} strokeWidth={1.9} aria-hidden="true" />}
       <span>Founders</span>
       <ChevronRight size={14} aria-hidden="true" />
       {extra ? (
@@ -79,6 +79,12 @@ function SuperAdminTopBar() {
     <div className="flex min-h-[62px] shrink-0 items-center justify-between gap-3 pb-2.5 pr-0.5">
       {pathname === SUPER_ADMIN_PATH ? (
         <span />
+      ) : pathname === FOUNDER_CLIENT_PORTFOLIO_PATH ? (
+        // The trail for this page sits inside the page header; the top bar holds a full-width search.
+        <label className="glass-pill flex h-[46px] min-w-0 flex-1 items-center gap-3 rounded-full px-4 text-ink-muted focus-within:ring-2 focus-within:ring-[#1E9E5A]/40">
+          <Search size={18} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+          <input type="search" aria-label={t("founder.search", "Search")} placeholder={t("founder.search.placeholder", "Search tenants, agents, calls")} className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-muted" />
+        </label>
       ) : FOUNDER_PATHS.includes(pathname) ? (
         <FounderBreadcrumb current={t(`founder.crumb.${pathname}`, FOUNDER_CRUMBS[pathname])} extra={FOUNDER_EXTRA_CRUMB[pathname]} />
       ) : heading ? (
@@ -99,9 +105,9 @@ function SuperAdminTopBar() {
 /** The area right of the Super Admin sidebar: its top bar, then the rounded glass content shell (same shell as AppFrame). Dialogs centre on it (data-modal-area). */
 export function SuperAdminFrame({ children }: { children: ReactNode }) {
   return (
-    <main data-modal-area className="relative z-10 flex h-screen min-w-0 flex-1 flex-col p-3 pl-3.5">
+    <main data-modal-area className="relative z-10 flex min-h-screen min-w-0 flex-1 flex-col p-3 pl-3.5">
       <SuperAdminTopBar />
-      <div className="glass-shell relative flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
+      <div className="glass-shell relative flex flex-1 flex-col">{children}</div>
     </main>
   );
 }

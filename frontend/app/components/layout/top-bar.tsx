@@ -11,6 +11,7 @@ export function TopBar({
   children,
   icon,
   rightClassName,
+  breadcrumb,
 }: {
   title: string;
   subtitle?: string;
@@ -21,6 +22,8 @@ export function TopBar({
   children?: ReactNode;
   /** Replaces the default sizing of the right-hand block (actions + children), e.g. to give section tabs a wider zone. */
   rightClassName?: string;
+  /** Optional trail (e.g. Founders > Client Portfolio) shown above the title row. */
+  breadcrumb?: ReactNode;
 }) {
   return (
     <header className="glass-header fade-in relative z-30 shrink-0 px-[22px] py-[18px]">
@@ -30,6 +33,7 @@ export function TopBar({
             {icon ?? <LayoutDashboard size={22} strokeWidth={2} />}
           </span>
           <div className="min-w-0">
+            {breadcrumb && <div className="mb-0.5 [&_nav]:gap-2 [&_nav]:pl-0 [&_nav]:text-[13px] [&_svg]:h-[14px] [&_svg]:w-[14px]">{breadcrumb}</div>}
             <h1 className="font-display text-[30px] font-bold leading-[1.1] tracking-[-0.03em] text-ink">
               {title}
             </h1>

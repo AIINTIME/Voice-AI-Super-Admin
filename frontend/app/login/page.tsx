@@ -3,12 +3,11 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { Check, Eye, EyeOff, LockKeyhole, Mail, Mic2, Network, PhoneCall, BarChart3 } from "lucide-react";
+import { Eye, EyeOff, LockKeyhole, Mail, Mic2, Network, PhoneCall, BarChart3 } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
@@ -23,7 +22,7 @@ export default function LoginPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ email: formData.get("email"), password: formData.get("password"), remember_me: rememberMe }),
+        body: JSON.stringify({ email: formData.get("email"), password: formData.get("password") }),
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.detail || "Unable to sign in. Please check your credentials.");
@@ -70,7 +69,6 @@ export default function LoginPage() {
         </div>
 
         <div className="login-form-panel">
-          <div className="login-mark"><Image src="/hi-and-hello-logos/icon.png" alt="" width={40} height={40} /></div>
           <h2>Welcome back!</h2>
           <p className="login-subtitle">Sign in to your Hi &amp; Hello account</p>
 
@@ -90,20 +88,9 @@ export default function LoginPage() {
               </button>
             </div>
 
-            <div className="login-options">
-              <label className="remember-label">
-                <input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} />
-                <span className="custom-checkbox">{rememberMe && <Check size={15} strokeWidth={3} />}</span>
-                Remember me
-              </label>
-              <a href="#forgot-password">Forgot your password?</a>
-            </div>
-
             <button className="login-submit" type="submit" disabled={isLoading}>{isLoading ? "Signing in…" : "Log In"}</button>
             {error && <p className="login-feedback login-error" role="alert">{error} Check your saved credentials and try again.</p>}
           </form>
-
-          <p className="register-copy">Don&apos;t have an account? <a href="#register">Register here</a></p>
         </div>
       </section>
     </main>

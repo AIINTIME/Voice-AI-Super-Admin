@@ -18,29 +18,54 @@ function Tile({ children, className }: { children: ReactNode; className?: string
   return <span className={cn("flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-xl bg-[#E8F6EE] shadow-[inset_0_1px_0_#fff]", className)}>{children}</span>;
 }
 
-function UsageRow({ id, amount, percent }: { id: string; amount: string; percent: number }) {
+/** One model: logo, name, amount and a share bar. `stacked` puts the bar under the name, for the narrow TTS and STT columns. */
+function UsageRow({ id, amount, percent, stacked }: { id: string; amount: string; percent: number; stacked?: boolean }) {
   const { vendor, label: name } = modelInfo(id);
+  const bar = (
+    <div className="h-[9px] min-w-[80px] flex-1 overflow-hidden rounded-full bg-[#E6EAEA]" role="progressbar" aria-label={name} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+      <div className="h-full rounded-full bg-gradient-to-r from-[#0DB04B] to-[#22C55E]" style={{ width: `${percent}%` }} />
+    </div>
+  );
+  const pill = <span className="w-[56px] shrink-0 rounded-full bg-[#DFF4E8] py-1 text-center text-[13.5px] font-semibold text-[#1B7A47]">{percent}%</span>;
+  if (stacked) {
+    return (
+      <li className="flex items-start gap-3 border-b border-[#E3EEE7] py-3 last:border-0">
+        <Tile><ProviderIcon name={vendor} /></Tile>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="truncate text-[14.5px] font-semibold text-ink">{name}</span>
+            <span className="shrink-0 text-[13px] text-ink-muted">{amount}</span>
+          </div>
+          <div className="mt-2 flex items-center gap-3">{bar}{pill}</div>
+        </div>
+      </li>
+    );
+  }
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-[#EDF3EF] px-1 py-2.5 last:border-0">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-[#E3EEE7] py-2.5 last:border-0">
       <Tile><ProviderIcon name={vendor} /></Tile>
       <span className="w-[210px] shrink-0 text-[15px] font-semibold text-ink">{name}</span>
       <span className="w-[110px] shrink-0 text-[14px] text-ink">{amount}</span>
-      <div className="h-[9px] min-w-[120px] flex-1 overflow-hidden rounded-full bg-[#E6EAEA]" role="progressbar" aria-label={name} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-full rounded-full bg-gradient-to-r from-[#0DB04B] to-[#22C55E]" style={{ width: `${percent}%` }} />
-      </div>
-      <span className="w-[56px] shrink-0 rounded-full bg-[#DFF4E8] py-1 text-center text-[14px] font-semibold text-[#1B7A47]">{percent}%</span>
+      {bar}
+      {pill}
     </li>
   );
 }
 
-function SectionHead({ icon, title, note }: { icon: ReactNode; title: string; note: string }) {
+/** A bordered section of the card: icon, title, the period, and the total on the right. */
+function Panel({ icon, title, note, total, children, className }: { icon: ReactNode; title: string; note: string; total: string; children: ReactNode; className?: string }) {
   return (
-    <div className="mb-1 mt-4 flex items-center gap-3">
-      <Tile className="h-[44px] w-[44px]">{icon}</Tile>
-      <h3 className="font-display text-[17px] font-bold text-ink">
-        {title} <span className="text-[14px] font-normal text-ink-muted">{note}</span>
-      </h3>
-    </div>
+    <section aria-label={title} className={cn("rounded-2xl border border-[#E3EEE7] bg-white p-4 shadow-[0_2px_8px_rgba(41,123,85,0.05)]", className)}>
+      <header className="mb-1 flex items-center gap-3 border-b border-[#E3EEE7] pb-3">
+        <Tile className="h-[44px] w-[44px] bg-[#DFF1E7]">{icon}</Tile>
+        <h3 className="min-w-0 flex-1 font-display text-[17px] font-bold leading-tight text-ink">
+          {title}
+          <span className="block text-[12.5px] font-normal text-ink-muted">{note}</span>
+        </h3>
+        <span className="shrink-0 rounded-full bg-[#EDF7F1] px-3 py-1 font-display text-[14px] font-bold text-[#1B7A47]">{total}</span>
+      </header>
+      {children}
+    </section>
   );
 }
 
@@ -85,26 +110,32 @@ export function PlanConsumption({ tenant: c, totalAgents, labels }: { tenant: Cl
         ))}
       </div>
 
-      <SectionHead icon={<Package size={22} strokeWidth={1.8} className="text-[#1B7A47]" />} title={labels.models} note={labels.last30} />
-      <ul>
-        {c.models.map((m) => (
-          <UsageRow key={m.id} id={m.id} amount={`${m.tokensM.toFixed(1)} M tokens`} percent={fmtShare(m.tokensM, totalTokens)} />
-        ))}
-      </ul>
+      <div className="mt-4 space-y-4">
+        <Panel icon={<Package size={22} strokeWidth={1.8} className="text-[#1B7A47]" />} title={labels.models} note={labels.last30} total={`${totalTokens.toFixed(1)} M tokens`}>
+          <ul>
+            {c.models.map((m) => (
+              <UsageRow key={m.id} id={m.id} amount={`${m.tokensM.toFixed(1)} M tokens`} percent={fmtShare(m.tokensM, totalTokens)} />
+            ))}
+          </ul>
+        </Panel>
 
-      <SectionHead icon={<AudioLines size={22} strokeWidth={1.8} className="text-[#1B7A47]" />} title={labels.tts} note={labels.last30} />
-      <ul>
-        {c.tts.map((m) => (
-          <UsageRow key={m.id} id={m.id} amount={`${m.minK.toFixed(1)} K min`} percent={fmtShare(m.minK, totalMinutes)} />
-        ))}
-      </ul>
-
-      <SectionHead icon={<Mic size={22} strokeWidth={1.8} className="text-[#1B7A47]" />} title={labels.stt} note={labels.last30} />
-      <ul>
-        {c.stt.map((m) => (
-          <UsageRow key={m.id} id={m.id} amount={`${m.minK.toFixed(1)} K min`} percent={fmtShare(m.minK, totalSttMinutes)} />
-        ))}
-      </ul>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Panel icon={<AudioLines size={22} strokeWidth={1.8} className="text-[#1B7A47]" />} title={labels.tts} note={labels.last30} total={`${totalMinutes.toFixed(1)} K min`}>
+            <ul>
+              {c.tts.map((m) => (
+                <UsageRow stacked key={m.id} id={m.id} amount={`${m.minK.toFixed(1)} K min`} percent={fmtShare(m.minK, totalMinutes)} />
+              ))}
+            </ul>
+          </Panel>
+          <Panel icon={<Mic size={22} strokeWidth={1.8} className="text-[#1B7A47]" />} title={labels.stt} note={labels.last30} total={`${totalSttMinutes.toFixed(1)} K min`}>
+            <ul>
+              {c.stt.map((m) => (
+                <UsageRow stacked key={m.id} id={m.id} amount={`${m.minK.toFixed(1)} K min`} percent={fmtShare(m.minK, totalSttMinutes)} />
+              ))}
+            </ul>
+          </Panel>
+        </div>
+      </div>
 
       {/* Totals strip */}
       <div className="mt-4 flex flex-wrap items-center gap-y-3 rounded-2xl bg-[#EDF7F1] px-4 py-3">
@@ -112,9 +143,9 @@ export function PlanConsumption({ tenant: c, totalAgents, labels }: { tenant: Cl
           <Tile className="h-[44px] w-[44px] bg-[#DFF1E7]"><ChartNoAxesColumn size={22} strokeWidth={1.9} className="text-[#1B7A47]" /></Tile>
           <span className="font-display text-[17px] font-bold text-ink">{labels.overview}</span>
         </div>
-        <dl className="grid min-w-[280px] flex-1 grid-cols-2 gap-y-3 sm:grid-cols-6">
+        <dl className="grid min-w-[280px] flex-1 grid-cols-2 gap-y-3 sm:grid-cols-3 xl:grid-cols-6">
           {stats.map((s, i) => (
-            <div key={s.label} className={cn("px-3 text-center", i > 0 && "sm:border-l sm:border-[#D6E6DD]")}>
+            <div key={s.label} className={cn("px-3 text-center", i > 0 && "xl:border-l xl:border-[#D6E6DD]")}>
               <dt className="text-[13.5px] text-ink">{s.label}</dt>
               <dd className="font-display text-[20px] font-bold text-ink">{s.value}</dd>
             </div>

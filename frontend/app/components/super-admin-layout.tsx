@@ -68,7 +68,7 @@ export function SuperAdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <div hidden={!authReady}>
       <SuperAdminProvider>
-        <div className="relative flex h-screen w-screen overflow-hidden font-sans">
+        <div className="page-scroll relative flex min-h-screen w-full font-sans">
           <div className="aurora" aria-hidden="true">
             <i />
             <i />

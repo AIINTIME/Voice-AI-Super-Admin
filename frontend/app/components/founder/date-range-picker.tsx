@@ -19,11 +19,18 @@ const PRESETS = [
 const day0 = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const same = (a: Date, b: Date) => a.getTime() === b.getTime();
 const fmt = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
-const currentMonthLabel = () => {
-  const n = new Date();
-  return `${MONTHS[n.getMonth()]} ${n.getFullYear()}`;
-};
 const fmtFull = (d: Date) => `${fmt(d)} ${d.getFullYear()}`;
+
+/** The default filter: the 1st of this month up to today, shown as "1 Nov – Current 2026". */
+function monthToDate(): Sel {
+  const end = day0(new Date());
+  return { start: new Date(end.getFullYear(), end.getMonth(), 1), end };
+}
+const rangeLabel = (start: Date, end: Date) => (same(start, end) ? fmtFull(start) : `${start.getFullYear() === end.getFullYear() ? fmt(start) : fmtFull(start)} – ${fmtFull(end)}`);
+export const currentMonthToDateLabel = () => {
+  const r = monthToDate();
+  return `${fmt(r.start)} – Current ${r.end.getFullYear()}`;
+};
 
 function presetRange(days: number): Sel {
   const end = day0(new Date());
@@ -32,13 +39,16 @@ function presetRange(days: number): Sel {
 
 /** Date range dropdown with a calendar. Three modes: Range (pick start and end days, or a quick preset),
  *  Month (pick a month of a year) and Year. `value` is the label shown on the button; `onChange` gets the new label. */
-export function DateRangePicker({ value, onChange, label, icon, className, clearClassName }: { value: string; onChange: (label: string) => void; label: string; icon?: ReactNode; className?: string; clearClassName?: string }) {
+export function DateRangePicker({ value, onChange, label, icon, className, clearClassName, defaultValue }: { value: string; onChange: (label: string) => void; label: string; icon?: ReactNode; className?: string; clearClassName?: string; /** The value the clear button returns to. Defaults to the current month up to today. */ defaultValue?: string }) {
+  const defaultLabel = defaultValue ?? currentMonthToDateLabel();
+  const selFor = (label: string): Sel | null => {
+    const p = PRESETS.find((x) => x.label === label);
+    if (p) return presetRange(p.days);
+    return label === currentMonthToDateLabel() ? monthToDate() : null;
+  };
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("range");
-  const [sel, setSel] = useState<Sel | null>(() => {
-    const p = PRESETS.find((x) => x.label === value);
-    return p ? presetRange(p.days) : null;
-  });
+  const [sel, setSel] = useState<Sel | null>(() => selFor(value));
   const [anchor, setAnchor] = useState<Date | null>(null); // first click of a range
   const [pane, setPane] = useState<"days" | "months" | "years">("days"); // what the Range tab shows under the header
   const [hover, setHover] = useState<Date | null>(null);
@@ -63,6 +73,7 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
   };
 
   const pickDay = (d: Date) => {
+    if (d > day0(new Date())) return; // no future dates
     if (!anchor) {
       setAnchor(d);
       setSel(null);
@@ -72,7 +83,7 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
     setSel({ start, end });
     setAnchor(null);
     setHover(null);
-    commit(same(start, end) ? fmtFull(start) : `${start.getFullYear() === end.getFullYear() ? fmt(start) : fmtFull(start)} – ${fmtFull(end)}`);
+    commit(rangeLabel(start, end));
   };
 
   const pickPreset = (p: (typeof PRESETS)[number]) => {
@@ -83,16 +94,16 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
     commit(p.label);
   };
 
-  // Clear filter: back to the current month, the default view.
+  // Clear filter: back to the default view (the 1st of this month to today unless defaultValue says otherwise).
   const clear = () => {
     const n = day0(new Date());
-    setSel(null);
+    setSel(selFor(defaultLabel));
     setAnchor(null);
     setHover(null);
     setView(n);
     setYearBase(n.getFullYear());
     setYearPage(Math.floor(n.getFullYear() / 12) * 12);
-    commit(currentMonthLabel());
+    commit(defaultLabel);
   };
 
   const shiftMonth = (n: number) => setView((v) => new Date(v.getFullYear(), v.getMonth() + n, 1));
@@ -107,8 +118,10 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
   const lo = anchor ? (hover && hover < anchor ? hover : anchor) : sel?.start;
   const hi = anchor ? (hover && hover > anchor ? hover : anchor) : sel?.end;
   const today = day0(new Date());
+  const atCurrentMonth = view.getFullYear() * 12 + view.getMonth() >= today.getFullYear() * 12 + today.getMonth();
+  const atCurrentYear = view.getFullYear() >= today.getFullYear();
 
-  const navBtn = "flex h-8 w-8 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white";
+  const navBtn = "flex h-8 w-8 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-white/80";
   const tab = (m: Mode, text: string) => (
     <button
       key={m}
@@ -124,7 +137,7 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
       {text}
     </button>
   );
-  const cellBtn = (active: boolean) => cn("rounded-xl py-2.5 text-[13.5px] font-medium transition-colors", active ? "bg-[#1E9E5A] text-white" : "text-white/85 hover:bg-white/10");
+  const cellBtn = (active: boolean) => cn("rounded-xl py-2.5 text-[13.5px] font-medium transition-colors disabled:cursor-not-allowed disabled:text-white/25 disabled:hover:bg-transparent", active ? "bg-[#1E9E5A] text-white" : "text-white/85 hover:bg-white/10");
 
   return (
     <div className="flex items-center gap-2" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
@@ -136,10 +149,11 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
         aria-expanded={open}
         aria-controls={popId}
         onClick={() => setOpen((o) => !o)}
-        className={cn("glass-pill flex h-11 w-[270px] items-center gap-2 rounded-full pl-4 pr-3 text-[14px] font-medium text-ink", className)}
+        className={cn("glass-pill flex h-11 w-fit min-w-[240px] items-center justify-center gap-2.5 rounded-full px-4 text-[14px] font-medium text-ink", className)}
       >
         {icon}
-        <span className="flex-1 truncate text-left" title={value}>{value}</span>
+        <span className="whitespace-nowrap text-left" title={value}>{value}</span>
+        <span className="h-6 w-px shrink-0 bg-[#CDEFDB]" aria-hidden="true" />
         <ChevronDown size={16} className={cn("shrink-0 text-ink transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>
 
@@ -191,7 +205,7 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
                     {view.getFullYear()}
                   </button>
                 </span>
-                <button type="button" aria-label="Next" onClick={() => (pane === "years" ? setYearPage((y) => y + 12) : pane === "months" ? shiftMonth(12) : shiftMonth(1))} className={navBtn}>
+                <button type="button" aria-label="Next" disabled={pane === "years" ? yearPage + 12 > today.getFullYear() : pane === "months" ? atCurrentYear : atCurrentMonth} onClick={() => (pane === "years" ? setYearPage((y) => y + 12) : pane === "months" ? shiftMonth(12) : shiftMonth(1))} className={navBtn}>
                   <ChevronRight size={18} />
                 </button>
               </div>
@@ -201,6 +215,7 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
                     <button
                       key={m}
                       type="button"
+                      disabled={view.getFullYear() === today.getFullYear() && i > today.getMonth()}
                       onClick={() => {
                         setView(new Date(view.getFullYear(), i, 1));
                         setPane("days");
@@ -218,6 +233,7 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
                     <button
                       key={y}
                       type="button"
+                      disabled={y > today.getFullYear()}
                       onClick={() => {
                         setView(new Date(y, view.getMonth(), 1));
                         setPane("days");
@@ -243,16 +259,19 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
                   if (!d) return <span key={`b${i}`} />;
                   const isEdge = !!lo && !!hi && (same(d, lo) || same(d, hi));
                   const inside = !!lo && !!hi && d > lo && d < hi;
+                  const future = d > today;
                   return (
                     <button
                       key={d.getTime()}
                       type="button"
+                      disabled={future}
                       onClick={() => pickDay(d)}
-                      onMouseEnter={() => anchor && setHover(d)}
+                      onMouseEnter={() => anchor && !future && setHover(d)}
                       aria-pressed={isEdge}
                       className={cn(
                         "h-9 text-[13px] transition-colors",
-                        isEdge ? "rounded-full bg-[#1E9E5A] font-bold text-white" : inside ? "bg-[#1E9E5A]/25 text-white" : "rounded-full text-white/85 hover:bg-white/10",
+                        future && "cursor-not-allowed rounded-full text-white/25",
+                        isEdge ? "rounded-full bg-[#1E9E5A] font-bold text-white" : inside ? "bg-[#1E9E5A]/25 text-white" : !future && "rounded-full text-white/85 hover:bg-white/10",
                         !isEdge && same(d, today) && "ring-1 ring-white/40",
                       )}
                     >
@@ -276,13 +295,13 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
                   <ChevronLeft size={18} />
                 </button>
                 <span className="text-[14px] font-semibold">{yearBase}</span>
-                <button type="button" aria-label="Next year" onClick={() => setYearBase((y) => y + 1)} className={navBtn}>
+                <button type="button" aria-label="Next year" disabled={yearBase >= today.getFullYear()} onClick={() => setYearBase((y) => y + 1)} className={navBtn}>
                   <ChevronRight size={18} />
                 </button>
               </div>
               <div className="grid grid-cols-3 gap-1.5">
                 {MONTHS.map((m) => (
-                  <button key={m} type="button" onClick={() => commit(`${m} ${yearBase}`)} className={cellBtn(value === `${m} ${yearBase}`)}>
+                  <button key={m} type="button" disabled={yearBase === today.getFullYear() && MONTHS.indexOf(m) > today.getMonth()} onClick={() => commit(`${m} ${yearBase}`)} className={cellBtn(value === `${m} ${yearBase}`)}>
                     {m}
                   </button>
                 ))}
@@ -299,13 +318,13 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
                 <span className="text-[14px] font-semibold">
                   {yearPage} – {yearPage + 11}
                 </span>
-                <button type="button" aria-label="Next years" onClick={() => setYearPage((y) => y + 12)} className={navBtn}>
+                <button type="button" aria-label="Next years" disabled={yearPage + 12 > today.getFullYear()} onClick={() => setYearPage((y) => y + 12)} className={navBtn}>
                   <ChevronRight size={18} />
                 </button>
               </div>
               <div className="grid grid-cols-3 gap-1.5">
                 {Array.from({ length: 12 }, (_, i) => yearPage + i).map((y) => (
-                  <button key={y} type="button" onClick={() => commit(String(y))} className={cellBtn(value === String(y))}>
+                  <button key={y} type="button" disabled={y > today.getFullYear()} onClick={() => commit(String(y))} className={cellBtn(value === String(y))}>
                     {y}
                   </button>
                 ))}
@@ -314,11 +333,11 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
           )}
 
           <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2.5">
-            <span className="text-[12px] text-white/55">Default: {currentMonthLabel()}</span>
+            <span className="text-[12px] text-white/55">Default: {defaultLabel}</span>
             <button
               type="button"
               onClick={clear}
-              disabled={value === currentMonthLabel()}
+              disabled={value === defaultLabel}
               className="rounded-full px-3 py-1 text-[12.5px] font-semibold text-[#4ADE80] transition-colors hover:bg-white/10 disabled:cursor-default disabled:text-white/30 disabled:hover:bg-transparent"
             >
               Clear filter
@@ -332,10 +351,10 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
         aria-label="Clear date filter"
         title="Clear filter (current month)"
         onClick={clear}
-        disabled={value === currentMonthLabel()}
-        className={cn("glass-pill flex shrink-0 items-center justify-center rounded-full text-ink transition-opacity disabled:cursor-default disabled:opacity-40", clearClassName ?? "h-11 w-11")}
+        disabled={value === defaultLabel}
+        className={cn("group glass-pill flex shrink-0 items-center justify-center rounded-full border-2 border-transparent text-ink transition-[border-color,box-shadow,opacity] duration-200 enabled:hover:border-red-500 enabled:hover:text-red-600 enabled:focus-visible:border-red-500 disabled:cursor-default disabled:opacity-40", clearClassName ?? "h-11 w-11")}
       >
-        <X size={18} strokeWidth={2.4} aria-hidden="true" />
+        <X size={18} strokeWidth={2.4} aria-hidden="true" className="transition-transform duration-300 ease-out group-enabled:group-hover:rotate-90 group-enabled:group-focus-visible:rotate-90 motion-reduce:transition-none" />
       </button>
     </div>
   );

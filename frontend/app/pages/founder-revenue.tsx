@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ArrowRight, Calendar, ChartNoAxesColumn, Info, Phone, TrendingUp, Users, Wallet, Waves } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
-import { DateRangePicker } from "@/app/components/founder/date-range-picker";
+import { currentMonthToDateLabel, DateRangePicker } from "@/app/components/founder/date-range-picker";
 import { Card, CardTitle, FilterSelect, Segmented } from "@/app/components/founder/ui";
 import { Donut, StackedBars, TrendLine } from "@/app/components/founder/revenue-charts";
 import { TopBar } from "@/app/components/layout/top-bar";
@@ -28,7 +28,7 @@ const fmtK = (v: number) => (v === 0 ? "0" : `${v} K`);
 /** Founder > Revenue & Usage. Sample data only (app/mockup-data/founder-revenue.ts); the filters do not change it yet. */
 export default function FounderRevenuePage() {
   const t = useT();
-  const [range, setRange] = useState<string>("Last 30 Days");
+  const [range, setRange] = useState<string>(currentMonthToDateLabel());
   const [tenant, setTenant] = useState<string>("All Tenants");
   const [trend, setTrend] = useState<"revenue" | "usage">("revenue");
   const [usageMetric, setUsageMetric] = useState<"calls" | "minutes" | "tokens">("calls");

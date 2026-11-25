@@ -49,7 +49,7 @@ export function SuperAdminSidebar() {
   return (
     <aside
       className={cn(
-        "glass-sidebar relative z-20 my-3 ml-3 flex h-[calc(100vh-24px)] shrink-0 flex-col px-3 pb-3 pt-4 transition-[width] duration-300 ease-soft",
+        "glass-sidebar sticky top-3 z-20 my-3 ml-3 flex self-start h-[calc(100vh-24px)] shrink-0 flex-col px-3 pb-3 pt-4 transition-[width] duration-300 ease-soft",
         collapsed ? "w-[76px]" : "w-[252px]"
       )}
     >
