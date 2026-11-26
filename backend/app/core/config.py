@@ -48,6 +48,11 @@ class Settings:
         origin.strip() for origin in os.getenv("FRONTEND_ORIGINS", "http://localhost:3001").split(",") if origin.strip()
     )
     cookie_secure: bool = _as_bool(os.getenv("COOKIE_SECURE"))
+    mailtrap_host: str = os.getenv("MAILTRAP_HOST", "")
+    mailtrap_api_token: str = os.getenv("MAILTRAP_API_TOKEN", "")
+    mailtrap_from_email: str = os.getenv("MAILTRAP_FROM_EMAIL", "")
+    mailtrap_from_name: str = os.getenv("MAILTRAP_FROM_NAME", "Hi and Hello")
+    mailtrap_inbox_id: str = os.getenv("MAILTRAP_INBOX_ID", "")
 
 
 settings = Settings()

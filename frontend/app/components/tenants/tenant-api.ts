@@ -42,6 +42,8 @@ export interface IssuedPassword {
   password: string;
   admin_email: string;
   action: "password_generated" | "password_regenerated";
+  /** True when the password was also emailed to the admin. */
+  email_sent: boolean;
 }
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8008";

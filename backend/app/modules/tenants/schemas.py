@@ -32,6 +32,8 @@ class PasswordIssued(BaseModel):
     password: str
     admin_email: str
     action: Literal["password_generated", "password_regenerated"]
+    # The password is already saved when the email goes out. A failed email does not undo the save.
+    email_sent: bool = False
 
 
 class SaveResult(BaseModel):

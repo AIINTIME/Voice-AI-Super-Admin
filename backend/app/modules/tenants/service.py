@@ -4,6 +4,7 @@
 users.password_hash. It never changes their structure. Its own history lives in `sa_audit_log`.
 """
 
+import logging
 import time
 import uuid
 from uuid import UUID
@@ -12,9 +13,13 @@ from fastapi import HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.email import EmailError, send_email
+from app.modules.tenants.emails import password_email
 from app.modules.tenants.models import AuditLog
 from app.modules.tenants.passwords import generate_password, hash_password
 from app.modules.tenants.schemas import PasswordIssued, SaveResult, TenantOut
+
+logger = logging.getLogger(__name__)
 
 _SELECT = """
     SELECT t.id::text AS id, t.name, t.status, t.gstin, t.created_at,
@@ -111,4 +116,32 @@ def save_tenant(db: Session, tenant_id: UUID, new_status: str | None, issue_pass
     except Exception:
         db.rollback()
         raise
-    return SaveResult(tenant=get_tenant(db, tenant_id), password=issued)
+
+    tenant = get_tenant(db, tenant_id)
+    if issued:
+        _email_password(db, tenant, issued, actor)
+    return SaveResult(tenant=tenant, password=issued)
+
+
+def _email_password(db: Session, tenant: TenantOut, issued: PasswordIssued, actor: str) -> None:
+    """Hand the new password to the admin by email. Runs after the save is committed.
+
+    The password is already stored, so a failed email must not fail the request: the Super Admin still sees the
+    password on screen and can pass it on. The outcome is written to the audit log. The password never is.
+    """
+    subject, text_body, html_body = password_email(
+        tenant.name, issued.admin_email, issued.password, reset=issued.action == "password_regenerated"
+    )
+    try:
+        send_email(issued.admin_email, subject, text_body, html_body, category="admin-password")
+        issued.email_sent = True
+        outcome = "password_emailed"
+    except EmailError as exc:
+        # The reason is safe to log. It never holds the password or the token.
+        logger.error("Password email to the admin of tenant %s failed: %s", tenant.id, exc)
+        outcome = "password_email_failed"
+    try:
+        _audit(db, actor, outcome, UUID(tenant.id))
+        db.commit()
+    except Exception:
+        db.rollback()

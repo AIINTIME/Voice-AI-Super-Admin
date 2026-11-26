@@ -83,9 +83,15 @@ export function PasswordDialog({
           <span aria-live="polite" className="sr-only">
             {copied ? t("superAdmin.tenants.form.copied", "Password copied") : ""}
           </span>
-          <p className="text-[12.5px] text-ink-muted">
-            {t("superAdmin.tenants.password.share", "Share it with the tenant admin through a secure channel. Login email:")} <span className="font-medium text-ink">{issued.admin_email}</span>
-          </p>
+          {issued.email_sent ? (
+            <p className="text-[12.5px] text-ink-muted">
+              {t("superAdmin.tenants.password.emailed", "The password was emailed to")} <span className="font-medium text-ink">{issued.admin_email}</span>.
+            </p>
+          ) : (
+            <p role="alert" className="text-[12.5px] text-ink-muted">
+              {t("superAdmin.tenants.password.emailFailed", "The email could not be sent. Share the password with the tenant admin through a secure channel. Login email:")} <span className="font-medium text-ink">{issued.admin_email}</span>
+            </p>
+          )}
         </div>
       )}
     </Modal>

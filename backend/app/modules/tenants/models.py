@@ -15,7 +15,8 @@ class AuditLog(Base):
     __tablename__ = "sa_audit_log"
     __table_args__ = (
         CheckConstraint(
-            "action IN ('password_generated','password_regenerated','status_changed','page_enabled','page_disabled')",
+            "action IN ('password_generated','password_regenerated','status_changed','page_enabled','page_disabled',"
+            "'password_emailed','password_email_failed')",
             name="ck_sa_audit_log_action",
         ),
         Index("idx_sa_audit_log_tenant_id", "tenant_id"),
