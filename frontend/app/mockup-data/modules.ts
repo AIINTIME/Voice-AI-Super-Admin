@@ -1,6 +1,7 @@
 import type { ModuleSettings } from "@/app/components/modules/types";
 
-// Frontend sample data, not real tenant entitlements. The groups and modules mirror the sidebar of the tenant app.
+// The groups and modules mirror the sidebar of the tenant app. Which modules a tenant has comes from the API, not from here.
+// Each module id matches a page key in the database ("agent-studio" is "agent_studio"). See pageKeyOf in modules-api.ts.
 // The one-line descriptions are placeholder wording. [TO CONFIRM] with product.
 export type ModuleDef = { id: string; name: string; description: string };
 export type ModuleGroup = { id: string; title: string; hint: string; modules: ModuleDef[] };
@@ -60,12 +61,3 @@ export const ALL_MODULES: ModuleDef[] = MODULE_GROUPS.flatMap((group) => group.m
 
 /** Platform default: every module on. Reset to defaults restores this. */
 export const DEFAULT_MODULES: ModuleSettings = Object.fromEntries(ALL_MODULES.map(({ id }) => [id, true]));
-
-const only = (off: string[]): ModuleSettings => ({ ...DEFAULT_MODULES, ...Object.fromEntries(off.map((id) => [id, false])) });
-
-export const SAMPLE_MODULES: Record<string, ModuleSettings> = {
-  "adm-1": DEFAULT_MODULES,
-  "adm-2": only(["second-brain", "outbound-campaigns", "campaign-results", "campaign-management"]),
-  "adm-3": only(["second-brain", "simulation", "evaluations", "integrations", "developers"]),
-  "adm-4": only(["developers"]),
-};

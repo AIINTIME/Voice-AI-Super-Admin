@@ -47,7 +47,7 @@ export interface IssuedPassword {
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8008";
 const TOKEN_KEY = "hi_hello_access_token";
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = typeof window === "undefined" ? null : sessionStorage.getItem(TOKEN_KEY);
   const response = await fetch(`${API_URL}/api${path}`, {
     ...init,
