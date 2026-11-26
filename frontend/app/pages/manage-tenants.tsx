@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Building2, Eye, X } from "lucide-react";
-import { AdminAvatar, FieldSelect, SearchField } from "@/app/components/agent-studio/controls";
+import { Building2, Eye, EyeClosed } from "lucide-react";
+import { AdminAvatar, SearchField } from "@/app/components/agent-studio/controls";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
+import { FilterSelect } from "@/app/components/founder/ui";
 import { TopBar } from "@/app/components/layout/top-bar";
 import { PasswordDialog } from "@/app/components/tenants/password-dialog";
 import { TenantProfileDrawer } from "@/app/components/tenants/tenant-profile-drawer";
@@ -22,12 +23,25 @@ import {
 
 type StatusFilter = "all" | TenantDbStatus;
 
-/** Header cell: stays at the top while the list scrolls. The line under it is a shadow, because borders do not stick. */
-// No sticky or blur here: the page scrolls as a whole now, and a blurred sticky header square-cuts the rounded corners of the card.
-const TH = "bg-[#f4faf7] py-3 font-medium shadow-[inset_0_-1px_0_rgba(19,43,32,0.1)] first:rounded-tl-2xl last:rounded-tr-2xl";
+/** Header cell. The header is outside the scroll area. */
+// The list scrolls inside the card and the header row stays pinned. No blur here: a blurred sticky header square-cuts the rounded corners of the card.
+const TH = "bg-[#f4faf7] py-3.5 font-bold shadow-[inset_0_-1px_0_rgba(19,43,32,0.1)] first:rounded-tl-2xl last:rounded-tr-2xl";
+
+/** Column widths shared by the header table and the row table. */
+function ColGroup() {
+  return (
+    <colgroup>
+      <col className="w-[28%]" />
+      <col className="w-[18%]" />
+      <col className="w-[26%]" />
+      <col className="w-[16%]" />
+      <col className="w-[12%]" />
+    </colgroup>
+  );
+}
 
 const rowBtn =
-  "flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all duration-200 hover:-translate-y-px";
+  "group flex h-10 items-center gap-2 rounded-xl border px-4 text-[13.5px] font-semibold transition-all duration-200 hover:-translate-y-px focus-visible:-translate-y-px";
 
 /**
  * Super Admin > Manage Tenants. Every tenant on the platform, read from the database. Tenants sign up on their own, so
@@ -73,7 +87,6 @@ export default function ManageTenantsPage() {
     if (status !== "all" && x.status !== status) return false;
     return !q || x.name.toLowerCase().includes(q) || (x.admin_name ?? "").toLowerCase().includes(q) || (x.admin_email ?? "").toLowerCase().includes(q) || x.id.toLowerCase().includes(q);
   });
-  const filtersOn = q !== "" || status !== "all";
   const viewing = tenants.find((x) => x.id === viewId);
 
   const closePanel = () => {
@@ -113,29 +126,17 @@ export default function ManageTenantsPage() {
         }
         actions={
           <>
-            <FieldSelect
+            <FilterSelect
               label={t("superAdmin.tenants.filterStatus", "Status")}
               value={status}
               onChange={(v) => setStatus(v as StatusFilter)}
+              fixedWidth="w-[190px]"
+              tall
               options={[
                 { value: "all", label: `${t("superAdmin.tenants.allStatuses", "All statuses")} (${counts.all})` },
                 ...TENANT_DB_STATUSES.map((s) => ({ value: s, label: `${TENANT_DB_STATUS_LABEL[s]} (${counts[s]})` })),
               ]}
-              className="w-[210px] [&_select]:h-[52px] [&_select]:rounded-2xl"
             />
-            {filtersOn && (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery("");
-                  setStatus("all");
-                }}
-                className="flex h-[52px] items-center gap-1 rounded-full border border-accent-violet-500/25 bg-white/60 px-3.5 text-xs font-medium text-[#345746] transition-all duration-200 hover:-translate-y-px hover:border-accent-violet-500"
-              >
-                <X size={12} aria-hidden="true" />
-                {t("superAdmin.support.clear", "Clear filters")}
-              </button>
-            )}
           </>
         }
       />
@@ -158,21 +159,26 @@ export default function ManageTenantsPage() {
           </div>
         )}
 
-        {/* The card takes all the height that is left. The list scrolls inside it; the header and the count stay in view. */}
-        <div className="isolate flex min-h-[280px] flex-1 flex-col overflow-hidden rounded-2xl border border-white bg-white/70 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
-          <div className="scrollbar-thin min-h-0 flex-1 overflow-auto">
-            <table className="w-full min-w-[920px] border-collapse text-sm">
+        {/* The card has a fixed height. The list scrolls up and down inside it with a side scrollbar; the header and the count stay in view. */}
+        <div className="isolate flex h-[560px] shrink-0 flex-col overflow-hidden rounded-2xl border border-white bg-white/70 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
+          {/* The header sits outside the scroll area, so the scrollbar starts just below it. Its own (invisible) scrollbar keeps the columns lined up with the rows. */}
+          <div style={{ scrollbarColor: "transparent transparent" }} className="scrollbar-visible shrink-0 overflow-y-scroll overflow-x-hidden pr-2 [&::-webkit-scrollbar-thumb]:bg-transparent [&::-webkit-scrollbar-track]:bg-transparent">
+            <table className="w-full table-fixed border-collapse text-sm">
+              <ColGroup />
               <thead>
-                <tr className="text-left text-xs text-ink-muted">
-                  <th scope="col" className={cn(TH, "w-[28%] px-4")}>{t("superAdmin.tenants.col.tenant", "Tenant")}</th>
-                  <th scope="col" className={cn(TH, "w-[18%] px-3")}>{t("superAdmin.tenants.col.admin", "Admin")}</th>
-                  <th scope="col" className={cn(TH, "w-[26%] px-3")}>{t("superAdmin.tenants.col.email", "Email")}</th>
-                  <th scope="col" className={cn(TH, "w-[16%] px-3")}>{t("superAdmin.tenants.col.status", "Status")}</th>
-                  <th scope="col" className={cn(TH, "w-[12%] px-3")}>
-                    <span className="sr-only">{t("superAdmin.tenants.col.actions", "Actions")}</span>
-                  </th>
+                <tr className="text-left text-[14px] text-ink">
+                  <th scope="col" className={cn(TH, "px-4")}>{t("superAdmin.tenants.col.tenant", "Tenant")}</th>
+                  <th scope="col" className={cn(TH, "px-3")}>{t("superAdmin.tenants.col.admin", "Admin")}</th>
+                  <th scope="col" className={cn(TH, "px-3")}>{t("superAdmin.tenants.col.email", "Email")}</th>
+                  <th scope="col" className={cn(TH, "px-3 text-center")}>{t("superAdmin.tenants.col.status", "Status")}</th>
+                  <th scope="col" className={cn(TH, "px-3 text-center")}>{t("superAdmin.tenants.col.actions", "Action")}</th>
                 </tr>
               </thead>
+            </table>
+          </div>
+          <div className="scrollbar-visible min-h-0 flex-1 overflow-y-scroll overflow-x-hidden overscroll-contain pb-1 pl-0 pr-2">
+            <table className="w-full table-fixed border-collapse text-sm">
+              <ColGroup />
               <tbody>
                 {visible.map((tenant) => (
                   <tr key={tenant.id} className="border-b border-ink/10 transition-colors duration-150 last:border-b-0 hover:bg-white/80">
@@ -190,18 +196,22 @@ export default function ManageTenantsPage() {
                     <td className="max-w-0 truncate px-3 py-3 text-ink-muted" title={tenant.admin_email ?? undefined}>
                       {tenant.admin_email ?? t("superAdmin.tenants.profile.notSet", "Not set")}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3">
+                    <td className="whitespace-nowrap px-3 py-3 text-center">
                       <TenantStatusPill status={tenant.status} />
                     </td>
                     <td className="px-3 py-3">
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="flex items-center justify-center gap-2">
                         <button
                           type="button"
                           onClick={() => setViewId(tenant.id)}
                           aria-label={`${t("superAdmin.tenants.view", "View")} ${tenant.name}`}
                           className={cn(rowBtn, "border-accent-violet-500/25 bg-white/60 text-[#345746] hover:border-accent-violet-500")}
                         >
-                          <Eye size={13} aria-hidden="true" />
+                          {/* Eye stays closed until the pointer or keyboard focus reaches the button. */}
+                          <span className="relative h-4 w-4 shrink-0" aria-hidden="true">
+                            <EyeClosed size={16} className="absolute inset-0 transition-opacity duration-200 group-hover:opacity-0 group-focus-visible:opacity-0" />
+                            <Eye size={16} className="absolute inset-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100" />
+                          </span>
                           {t("superAdmin.tenants.view", "View")}
                         </button>
                       </div>

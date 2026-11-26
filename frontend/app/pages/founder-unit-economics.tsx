@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Calendar, CalendarDays, CircleCheck, Coins, Database, Layers, Package, Percent, Target, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Calendar, CalendarDays, CircleCheck, Coins, Database, Layers, Package, Percent, PiggyBank, Target, Timer, Users, Wallet, type LucideIcon } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
 import { DateRangePicker } from "@/app/components/founder/date-range-picker";
@@ -20,7 +20,7 @@ const TONES = {
   orange: { tile: "bg-[#FDEBDD] text-[#F27B2B]", glow: "from-[#FDEFE2] to-white", line: "#F7B731" },
 } as const;
 
-const KPI_ICONS: Record<string, LucideIcon> = { cm: Layers, gm: Database, cac: Users, ltvcac: Coins };
+const KPI_ICONS: Record<string, LucideIcon> = { costPerMin: Timer, marginPerMin: Coins, savings: PiggyBank, totalCost: Wallet };
 const USER_ICONS: Record<string, LucideIcon> = { arpu: Package, variable: Database, contribution: Layers, margin: Percent };
 const PROGRESS_ICONS: Record<string, LucideIcon> = { revenue: Wallet, users: Users, cm: Percent };
 
@@ -103,8 +103,9 @@ export default function FounderUnitEconomicsPage() {
                   <div className="flex items-start gap-3.5 px-5 pt-5">
                     <IconTile icon={KPI_ICONS[k.id]} tone={k.tone} size={52} />
                     <div className="min-w-0">
-                      <p className="truncate text-[14px] text-ink-muted">{t(`founder.unitEconomics.kpi.${k.id}`, k.label)}</p>
+                      <p className="text-[14px] leading-snug text-ink-muted">{t(`founder.unitEconomics.kpi.${k.id}`, k.label)}</p>
                       <p className="whitespace-nowrap font-display text-[28px] font-bold leading-tight tracking-[-0.02em] text-ink">{k.value}</p>
+                      {k.sub && <p className="text-[12.5px] font-semibold text-ink">{k.sub}</p>}
                     </div>
                   </div>
                   <div className="flex justify-end px-5 pt-1">
@@ -305,7 +306,7 @@ export default function FounderUnitEconomicsPage() {
             <ul className="flex flex-1 flex-wrap items-center gap-x-8 gap-y-2 text-[13px] text-ink">
               {[
                 allOnTrack ? "Unit economics are healthy and above targets." : "Some unit economics are off target. See the table above.",
-                `CAC is down ${UE_KPIS[2].delta.replace("-", "")} with higher ARPU.`,
+                `Cache and routing cut cost by ${UE_KPIS[2].sub?.split(" ")[0]} this month.`,
                 `LTV / CAC at ${ltvCac.toFixed(1)}× (target ≥ 4.0×).`,
               ].map((text) => (
                 <li key={text} className="flex items-center gap-2">

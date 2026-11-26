@@ -11,13 +11,26 @@ function series(start: number, end: number, n: number, wobble: number, phase = 0
   });
 }
 
-/** Headline cards, each with a small trend line. `good` says whether the move is the right way for the business (a lower CAC is good). */
-export const UE_KPIS = [
-  { id: "cm", label: "Contribution Margin", value: "68.4%", delta: "+4.2 pp", up: true, good: true, tone: "green", spark: series(55, 68.4, 24, 1.6, 0.4) },
-  { id: "gm", label: "Gross Margin", value: "72.8%", delta: "+3.6 pp", up: true, good: true, tone: "violet", spark: series(62, 72.8, 24, 1.4, 1.7) },
-  { id: "cac", label: "CAC", value: "₹8,420", delta: "-12.6%", up: false, good: true, tone: "blue", spark: series(11200, 8420, 24, 380, 2.6) },
-  { id: "ltvcac", label: "LTV / CAC", value: "4.6×", delta: "+0.8×", up: true, good: true, tone: "orange", spark: series(3.4, 4.6, 24, 0.14, 3.9) },
-] as const;
+/** Platform cost this month, in rupees, and the savings from cache and routing. [TO CONFIRM] Sample figures.
+ *  Total cost matches the month-to-date cost (₹3.92 L) used in the revenue trend below. */
+export const MONTH_COST_INR = 392000;
+export const CACHE_ROUTING_SAVINGS_INR = 118000;
+/** Savings as a percent of what the month would have cost without cache and routing. */
+export const SAVINGS_PERCENT = Math.round((CACHE_ROUTING_SAVINGS_INR / (MONTH_COST_INR + CACHE_ROUTING_SAVINGS_INR)) * 1000) / 10;
+
+const inr = (v: number) => `₹${new Intl.NumberFormat("en-IN").format(v)}`;
+/** Rupees in lakh, for the large totals. */
+const lakh = (v: number) => `₹${(v / 100000).toFixed(2)} L`;
+
+/** Headline tiles, each with a small trend line. `good` says whether the move is the right way for the business (a lower cost per minute is good). `sub` is a second line of the same tile. */
+export const UE_KPIS: readonly {
+  id: string; label: string; value: string; sub?: string; delta: string; up: boolean; good: boolean; tone: "green" | "violet" | "blue" | "orange"; spark: number[];
+}[] = [
+  { id: "costPerMin", label: "Cost per Billable Minute (Blended)", value: "₹2.10", delta: "-6.7%", up: false, good: true, tone: "green", spark: series(2.35, 2.1, 24, 0.05, 0.4) },
+  { id: "marginPerMin", label: "Average Margin per Minute", value: "₹4.55", delta: "+9.4%", up: true, good: true, tone: "violet", spark: series(4.05, 4.55, 24, 0.09, 1.7) },
+  { id: "savings", label: "Savings from Cache and Routing", value: lakh(CACHE_ROUTING_SAVINGS_INR), sub: `${SAVINGS_PERCENT}% of cost without them`, delta: "+3.1 pp", up: true, good: true, tone: "blue", spark: series(17.8, SAVINGS_PERCENT, 24, 0.5, 2.6) },
+  { id: "totalCost", label: "Total Platform Cost (This Month)", value: inr(MONTH_COST_INR), delta: "+5.2%", up: true, good: false, tone: "orange", spark: series(2.6, 3.92, 24, 0.1, 3.9) },
+];
 
 /** Contribution margin per day, in percent, 24 Oct to 23 Nov. */
 export const CM_DAILY = series(57, 68.4, 31, 1.3, 0.8);

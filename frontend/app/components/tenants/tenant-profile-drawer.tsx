@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { KeyRound, Undo2 } from "lucide-react";
 import { Drawer } from "@/app/components/ui/drawer";
-import { AdminAvatar, ToneSelect } from "@/app/components/agent-studio/controls";
+import { AdminAvatar } from "@/app/components/agent-studio/controls";
+import { FilterSelect } from "@/app/components/founder/ui";
+import { STATUS_CLASS } from "@/app/components/tenants/tenant-status-pill";
 import { BlueButton } from "@/app/components/ui/blue-button";
 import { PanelSection } from "@/app/components/panel-section";
 import { useT } from "@/app/common/lib/i18n/language-provider";
@@ -11,7 +13,6 @@ import {
   TENANT_DB_STATUSES,
   TENANT_DB_STATUS_HINT,
   TENANT_DB_STATUS_LABEL,
-  TENANT_DB_STATUS_TONE,
   type Tenant,
   type TenantChanges,
   type TenantDbStatus,
@@ -78,21 +79,22 @@ export function TenantProfileDrawer({
   };
 
   return (
-    <Drawer open={!!tenant} onClose={onClose} title={t("superAdmin.tenants.profile.title", "Tenant profile")} subtitle={tenant?.name} width="w-full sm:w-[580px]">
+    <Drawer open={!!tenant} onClose={onClose} title={t("superAdmin.tenants.profile.title", "Tenant profile")} subtitle={tenant?.name} width="w-full sm:w-[660px]">
       {tenant && (
         <div className="flex flex-col gap-4 p-5">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <AdminAvatar name={tenant.name} size="lg" />
             <div className="min-w-0 flex-1">
               <h3 className="truncate text-[18px] font-bold tracking-[-0.015em] text-ink">{tenant.name}</h3>
-              <p className="truncate text-[12.5px] text-ink-muted">{TENANT_DB_STATUS_HINT[status]}</p>
+              <p className="text-[12.5px] leading-snug text-ink-muted">{TENANT_DB_STATUS_HINT[status]}</p>
             </div>
-            <ToneSelect
+            <FilterSelect
               value={status}
               options={TENANT_DB_STATUSES.map((s) => ({ value: s, label: TENANT_DB_STATUS_LABEL[s] }))}
-              tone={TENANT_DB_STATUS_TONE[status]}
               label={`${tenant.name}: ${t("superAdmin.tenants.col.status", "Status")}`}
               onChange={(next) => setDraftStatus(next as TenantDbStatus)}
+              fixedWidth="w-[168px]"
+              toneClass={STATUS_CLASS[status]}
             />
           </div>
 

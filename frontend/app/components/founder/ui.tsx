@@ -38,8 +38,14 @@ export function Segmented<K extends string>({ options, value, onChange, label }:
   );
 }
 
-export function FilterSelect({ value, onChange, options, label, icon, className }: { value: string; onChange: (v: string) => void; options: readonly string[]; label: string; icon?: ReactNode; className?: string }) {
+export type FilterOption = string | { value: string; label: string };
+
+/** Pill dropdown. Options are plain strings (the string is the value) or { value, label } pairs.
+ *  `fixedWidth` (for example "w-[210px]") locks the button and list to one size; long labels are cut with an ellipsis. `tall` uses the 52px height of the page header fields. */
+export function FilterSelect({ value, onChange, options, label, icon, className, fixedWidth, tall, toneClass }: { value: string; onChange: (v: string) => void; options: readonly FilterOption[]; label: string; icon?: ReactNode; className?: string; fixedWidth?: string; tall?: boolean; /** Colours the button (fill, border, text) in place of the default white glass. */ toneClass?: string }) {
   const [open, setOpen] = useState(false);
+  const items = options.map((o) => (typeof o === "string" ? { value: o, label: o } : o));
+  const current = items.find((o) => o.value === value)?.label ?? value;
   const root = useRef<HTMLDivElement>(null);
   const listId = useId();
 
@@ -61,44 +67,45 @@ export function FilterSelect({ value, onChange, options, label, icon, className 
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((o) => !o)}
-        className={cn("glass-pill flex h-11 items-center gap-2 rounded-full pl-4 pr-3 text-[14px] font-medium text-ink", className)}
+        className={cn(toneClass ? cn("border", toneClass) : "glass-pill text-ink", "flex items-center gap-2 rounded-full pl-4 pr-3 text-[15px] font-medium [font-variant-ligatures:none] [font-feature-settings:'calt'_0,'liga'_0,'clig'_0]", tall ? "h-[52px]" : "h-11", fixedWidth, className)}
       >
         {icon}
-        <span className="whitespace-nowrap">{value}</span>
-        <ChevronDown size={16} className={cn("ml-1 shrink-0 text-ink transition-transform", open && "rotate-180")} aria-hidden="true" />
+        <span className={cn("whitespace-nowrap", fixedWidth && "min-w-0 flex-1 truncate text-left")} title={current}>{current}</span>
+        <span className={cn("h-6 w-px shrink-0", toneClass ? "bg-current opacity-25" : "bg-[#CDEFDB]")} aria-hidden="true" />
+        <ChevronDown size={16} className={cn("shrink-0 transition-transform", !toneClass && "text-ink", open && "rotate-180")} aria-hidden="true" />
       </button>
       {open && (
         <ul
           id={listId}
           role="listbox"
           aria-label={label}
-          className="absolute right-0 top-[calc(100%+8px)] z-50 min-w-full max-w-[calc(100vw-48px)] overflow-hidden rounded-2xl border border-white/10 bg-[#121614] p-1.5 shadow-[0_18px_44px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.08)]"
+          className={cn("[font-variant-ligatures:none] [font-feature-settings:'calt'_0,'liga'_0,'clig'_0] scrollbar-thin absolute right-0 top-[calc(100%+8px)] z-50 max-h-[320px] overflow-y-auto rounded-2xl border border-white/10 bg-[#121614] p-1.5 shadow-[0_18px_44px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.08)]", fixedWidth ?? "min-w-full max-w-[calc(100vw-48px)]")}
         >
-          {options.map((o) => {
-            const selected = o === value;
+          {items.map((o) => {
+            const selected = o.value === value;
             return (
               <li
-                key={o}
+                key={o.value}
                 role="option"
                 aria-selected={selected}
                 tabIndex={0}
                 onClick={() => {
-                  onChange(o);
+                  onChange(o.value);
                   setOpen(false);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    onChange(o);
+                    onChange(o.value);
                     setOpen(false);
                   }
                 }}
                 className={cn(
-                  "flex cursor-pointer items-center justify-between gap-4 whitespace-nowrap rounded-xl px-3.5 py-2 text-[14px] font-medium outline-none transition-colors",
+                  "flex cursor-pointer items-center justify-between gap-4 rounded-xl px-3.5 py-2.5 text-[16px] font-medium outline-none transition-colors",
                   selected ? "bg-white/15 text-white" : "text-white/80 hover:bg-white/10 hover:text-white focus-visible:bg-white/10",
                 )}
               >
-                {o}
+                <span className={fixedWidth ? "min-w-0 truncate" : "whitespace-nowrap"}>{o.label}</span>
                 {selected && <Check size={15} className="text-[#4ADE80]" aria-hidden="true" />}
               </li>
             );

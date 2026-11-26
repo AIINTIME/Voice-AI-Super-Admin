@@ -40,12 +40,12 @@ export function Drawer({
     <Portal>
     <div className="fixed inset-0 z-40 flex justify-end">
       <div
-        className="absolute inset-0 bg-black/45"
+        className="drawer-backdrop absolute inset-0 bg-black/45"
         onClick={onClose}
       />
       <div
         className={cn(
-          "relative flex h-screen max-h-screen flex-col border-l border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl",
+          "drawer-panel relative flex h-screen max-h-screen flex-col border-l border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl",
           width
         )}
       >
