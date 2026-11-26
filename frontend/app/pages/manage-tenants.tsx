@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Eye, X } from "lucide-react";
+import { Building2, Eye, X } from "lucide-react";
 import { AdminAvatar, FieldSelect, SearchField } from "@/app/components/agent-studio/controls";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
+import { TopBar } from "@/app/components/layout/top-bar";
 import { PasswordDialog } from "@/app/components/tenants/password-dialog";
 import { TenantProfileDrawer } from "@/app/components/tenants/tenant-profile-drawer";
 import { TenantStatusPill } from "@/app/components/tenants/tenant-status-pill";
@@ -22,7 +23,8 @@ import {
 type StatusFilter = "all" | TenantDbStatus;
 
 /** Header cell: stays at the top while the list scrolls. The line under it is a shadow, because borders do not stick. */
-const TH = "sticky top-0 z-10 bg-[#f4faf7]/95 py-3 font-medium shadow-[inset_0_-1px_0_rgba(19,43,32,0.1)] backdrop-blur";
+// No sticky or blur here: the page scrolls as a whole now, and a blurred sticky header square-cuts the rounded corners of the card.
+const TH = "bg-[#f4faf7] py-3 font-medium shadow-[inset_0_-1px_0_rgba(19,43,32,0.1)] first:rounded-tl-2xl last:rounded-tr-2xl";
 
 const rowBtn =
   "flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all duration-200 hover:-translate-y-px";
@@ -97,15 +99,20 @@ export default function ManageTenantsPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <section aria-label={t("superAdmin.tenants.label", "Tenants")} className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-        <div className="shrink-0 rounded-2xl border border-white bg-white/70 p-4 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
-          <div className="flex flex-wrap items-center gap-3">
-            <SearchField
-              value={query}
-              onChange={setQuery}
-              placeholder={t("superAdmin.tenants.search2", "Search tenant, admin, email or billing ID")}
-              className="w-full min-w-[200px] sm:w-auto sm:flex-1"
-            />
+      <TopBar
+        title={t("superAdmin.tenants.title", "Manage Tenants")}
+        subtitle={t("superAdmin.tenants.subtitle", "Every tenant on the platform. Set its status, view its profile, or create a new tenant.")}
+        icon={<Building2 size={22} strokeWidth={2} />}
+        center={
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            placeholder={t("superAdmin.tenants.search2", "Search tenant, admin, email or billing ID")}
+            className="h-[52px] w-full rounded-2xl"
+          />
+        }
+        actions={
+          <>
             <FieldSelect
               label={t("superAdmin.tenants.filterStatus", "Status")}
               value={status}
@@ -114,24 +121,25 @@ export default function ManageTenantsPage() {
                 { value: "all", label: `${t("superAdmin.tenants.allStatuses", "All statuses")} (${counts.all})` },
                 ...TENANT_DB_STATUSES.map((s) => ({ value: s, label: `${TENANT_DB_STATUS_LABEL[s]} (${counts[s]})` })),
               ]}
-              className="w-[220px]"
+              className="w-[210px] [&_select]:h-[52px] [&_select]:rounded-2xl"
             />
-            {filtersOn && (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery("");
-                  setStatus("all");
-                }}
-                className="flex h-10 items-center gap-1 rounded-full border border-accent-violet-500/25 bg-white/60 px-3.5 text-xs font-medium text-[#345746] transition-all duration-200 hover:-translate-y-px hover:border-accent-violet-500"
-              >
-                <X size={12} aria-hidden="true" />
-                {t("superAdmin.support.clear", "Clear filters")}
-              </button>
+            {filtersOn && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setStatus("all");
+                }}
+                className="flex h-[52px] items-center gap-1 rounded-full border border-accent-violet-500/25 bg-white/60 px-3.5 text-xs font-medium text-[#345746] transition-all duration-200 hover:-translate-y-px hover:border-accent-violet-500"
+              >
+                <X size={12} aria-hidden="true" />
+                {t("superAdmin.support.clear", "Clear filters")}
+              </button>
             )}
-          </div>
-        </div>
-
+          </>
+        }
+      />
+      <section aria-label={t("superAdmin.tenants.label", "Tenants")} className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         {notice && (
           <div role="status" className="flex shrink-0 items-center justify-between gap-3 rounded-2xl border border-status-success/30 bg-status-success-bg/70 px-4 py-3 text-[13px] text-ink">
             <span>{notice}</span>
@@ -151,7 +159,7 @@ export default function ManageTenantsPage() {
         )}
 
         {/* The card takes all the height that is left. The list scrolls inside it; the header and the count stay in view. */}
-        <div className="flex min-h-[280px] flex-1 flex-col overflow-hidden rounded-2xl border border-white bg-white/70 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
+        <div className="isolate flex min-h-[280px] flex-1 flex-col overflow-hidden rounded-2xl border border-white bg-white/70 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
           <div className="scrollbar-thin min-h-0 flex-1 overflow-auto">
             <table className="w-full min-w-[920px] border-collapse text-sm">
               <thead>
