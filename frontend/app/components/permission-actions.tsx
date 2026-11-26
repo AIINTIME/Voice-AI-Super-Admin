@@ -42,6 +42,7 @@ export function PermissionActions({
       </span>
       <BlueButton
         variant="outline"
+        className="h-[52px] rounded-2xl px-5"
         onClick={onReset}
         disabled={disabled || atDefaults}
         title={t("superAdmin.permissions.resetHint", "Put every setting back to the platform default")}
@@ -49,7 +50,7 @@ export function PermissionActions({
         <RotateCcw size={15} />
         {t("superAdmin.permissions.reset", "Reset to defaults")}
       </BlueButton>
-      <BlueButton onClick={onSave} disabled={disabled || !dirty}>
+      <BlueButton onClick={onSave} disabled={disabled || !dirty} className="h-[52px] rounded-2xl px-5">
         <Save size={15} />
         {t("superAdmin.permissions.save", "Save changes")}
       </BlueButton>

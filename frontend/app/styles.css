@@ -131,13 +131,11 @@
      Inner page scrollers inside the shell grow to their content instead of scrolling on their own.
      Popovers (absolute) and dialogs keep their own scroll. */
   .page-scroll .glass-shell { overflow: clip; }
-  .page-scroll .glass-shell .min-h-0 { min-height: auto; }
   .page-scroll .glass-shell .min-h-0.overflow-y-auto,
-  .page-scroll .glass-shell .min-h-0.overflow-auto,
-  .page-scroll .glass-shell .min-h-0.overflow-y-scroll,
-  .page-scroll .glass-shell .min-h-0.overflow-hidden,
-  .page-scroll .glass-shell .scrollbar-visible { overflow: visible; max-height: none; }
-  .page-scroll .glass-shell .min-h-0.overflow-hidden.rounded-\[26px\] { overflow: clip; }
+  .page-scroll .glass-shell .min-h-0.overflow-auto { overflow: visible; min-height: auto; max-height: none; }
+  /* Opt-in for boxes that sit in a flexible-height page and should grow instead of scroll (the Tokens page). */
+  .page-scroll .glass-shell .grow-scroll { overflow: visible; min-height: auto; max-height: none; }
+  .page-scroll .glass-shell .grow-clip { overflow: clip; min-height: auto; }
 
   /* ---------- Glass surfaces ---------- */
   .glass-shell {

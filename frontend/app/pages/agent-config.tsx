@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Cpu, Database, SlidersHorizontal, Wrench } from "lucide-react";
+import { AdminSwitcher } from "@/app/components/admin-switcher";
 import { TopBar } from "@/app/components/layout/top-bar";
 import { PermissionActions } from "@/app/components/permission-actions";
 import { PillTabs, type PillTab } from "@/app/components/pill-tabs";
@@ -45,6 +46,7 @@ export default function AgentConfigPage() {
         title={t("superAdmin.agentStudio.title", "Agent Config")}
         subtitle={t("superAdmin.agentStudio.subtitle", "Control what each admin can use in Agent Studio.")}
         icon={<SlidersHorizontal size={22} strokeWidth={2} />}
+        center={<AdminSwitcher />}
         actions={
           <PermissionActions
             dirty={draft.dirty}

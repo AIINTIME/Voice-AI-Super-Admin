@@ -6,9 +6,9 @@ import { Building2, ChevronRight, House, Search, type LucideIcon } from "lucide-
 import { AccountMenu } from "@/app/components/layout/account-menu";
 import { LanguageMenu } from "@/app/components/layout/language-menu";
 import { NotificationMenu } from "@/app/components/layout/notification-menu";
+import { cn } from "@/app/common/lib/utils";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { FOUNDER_CLIENT_PORTFOLIO_PATH, FOUNDER_OVERVIEW_PATH, FOUNDER_PATHS, FOUNDER_PRODUCT_STRATEGY_PATH, FOUNDER_REVENUE_PATH, FOUNDER_RISKS_PATH, FOUNDER_UNIT_ECONOMICS_PATH, getSuperAdminPathname, SUPER_ADMIN_MANAGE_TENANTS_PATH, SUPER_ADMIN_PATH } from "@/app/common/lib/routes";
-import { AdminSwitcher } from "@/app/components/admin-switcher";
 
 /** Pages that show their own heading (icon, title and a one-line description) on the left of the top bar, in place of the
  *  admin picker. Manage Tenants lists every tenant, so there is no single admin in focus. */
@@ -53,6 +53,17 @@ export function FounderBreadcrumb({ current, extra, home = true }: { current: st
   );
 }
 
+/** The full-width search box in the top bar. Sample only: it does not search anything yet. */
+function TopSearch({ className }: { className?: string }) {
+  const t = useT();
+  return (
+    <label className={cn("glass-pill flex h-[46px] min-w-0 items-center gap-3 rounded-full px-4 text-ink-muted focus-within:ring-2 focus-within:ring-[#1E9E5A]/40", className ?? "flex-1")}>
+      <Search size={18} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+      <input type="search" aria-label={t("founder.search", "Search")} placeholder={t("founder.search.placeholder", "Search tenants, agents, calls")} className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-muted" />
+    </label>
+  );
+}
+
 function PageHeading({ icon: Icon, title, subtitle }: { icon: LucideIcon; title: string; subtitle: string }) {
   return (
     // The same size as the admin picker bar it stands in for (it fills the space up to the language pill, 52px high, 16px
@@ -81,16 +92,17 @@ function SuperAdminTopBar() {
         <span />
       ) : pathname === FOUNDER_CLIENT_PORTFOLIO_PATH ? (
         // The trail for this page sits inside the page header; the top bar holds a full-width search.
-        <label className="glass-pill flex h-[46px] min-w-0 flex-1 items-center gap-3 rounded-full px-4 text-ink-muted focus-within:ring-2 focus-within:ring-[#1E9E5A]/40">
-          <Search size={18} strokeWidth={2} aria-hidden="true" className="shrink-0" />
-          <input type="search" aria-label={t("founder.search", "Search")} placeholder={t("founder.search.placeholder", "Search tenants, agents, calls")} className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-muted" />
-        </label>
+        <TopSearch />
       ) : FOUNDER_PATHS.includes(pathname) ? (
         <FounderBreadcrumb current={t(`founder.crumb.${pathname}`, FOUNDER_CRUMBS[pathname])} extra={FOUNDER_EXTRA_CRUMB[pathname]} />
       ) : heading ? (
-        <PageHeading icon={heading.icon} title={t(heading.titleKey, heading.title)} subtitle={t(heading.subtitleKey, heading.subtitle)} />
+        <>
+          <PageHeading icon={heading.icon} title={t(heading.titleKey, heading.title)} subtitle={t(heading.subtitleKey, heading.subtitle)} />
+          <TopSearch className="w-[340px] max-w-[40%] shrink" />
+        </>
       ) : (
-        <AdminSwitcher />
+        // The tenant picker sits in the page header (TopBar center); the top bar holds the search.
+        <TopSearch />
       )}
       <div className="flex shrink-0 items-center gap-2.5">
         <LanguageMenu />

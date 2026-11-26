@@ -7,6 +7,7 @@ import { SettingsCard, SwitchRow } from "@/app/components/agent-studio/settings-
 import { usePermissionDraft } from "@/app/components/context/use-permission-draft";
 import { useTenantLocked } from "@/app/components/context/use-tenant-locked";
 import { InactiveTenantNotice } from "@/app/components/inactive-tenant-notice";
+import { AdminSwitcher } from "@/app/components/admin-switcher";
 import { TopBar } from "@/app/components/layout/top-bar";
 import { MODULE_GROUP_ICONS, MODULE_ICONS } from "@/app/components/modules/module-icons";
 import type { ModuleSettings } from "@/app/components/modules/types";
@@ -45,6 +46,7 @@ export default function ModulesPage() {
         title={t("superAdmin.modules.title", "Enable Modules")}
         subtitle={t("superAdmin.modules.subtitle", "Choose which modules the selected tenant can use.")}
         icon={<Blocks size={22} strokeWidth={2} />}
+        center={<AdminSwitcher />}
         actions={<PermissionActions dirty={draft.dirty} atDefaults={draft.atDefaults} savedThisSession={draft.savedThisSession} onReset={draft.reset} onSave={draft.save} disabled={locked || !draft.admin} />}
       />
       <section aria-label={t("superAdmin.modules.label", "Module access")} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">

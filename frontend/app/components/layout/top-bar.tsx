@@ -12,6 +12,7 @@ export function TopBar({
   icon,
   rightClassName,
   breadcrumb,
+  center,
 }: {
   title: string;
   subtitle?: string;
@@ -24,11 +25,13 @@ export function TopBar({
   rightClassName?: string;
   /** Optional trail (e.g. Founders > Client Portfolio) shown above the title row. */
   breadcrumb?: ReactNode;
+  /** Optional control shown in the middle of the header, between the title and the actions (e.g. the tenant picker). */
+  center?: ReactNode;
 }) {
   return (
     <header className="glass-header fade-in relative z-30 shrink-0 px-[22px] py-[18px]">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div className="flex min-w-[260px] flex-1 items-center gap-4">
+        <div className={cn("flex min-w-[260px] items-center gap-4", center ? "shrink" : "flex-1")}>
           <span className="glass-tile flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl shadow-[0_10px_24px_rgba(41,123,85,0.18),inset_0_1px_0_#fff]">
             {icon ?? <LayoutDashboard size={22} strokeWidth={2} />}
           </span>
@@ -40,6 +43,13 @@ export function TopBar({
             {subtitle && <p className="mt-1 text-[13.5px] text-ink-muted">{subtitle}</p>}
           </div>
         </div>
+        {center && (
+          <>
+            {/* A thin divider between the title and the picker, which then takes all the width that is left. */}
+            <span className="hidden h-10 w-px shrink-0 bg-ink/15 lg:block" aria-hidden="true" />
+            <div className="flex min-w-[300px] flex-1 items-stretch">{center}</div>
+          </>
+        )}
         <div className={cn("flex items-center gap-2.5", rightClassName ?? "shrink-0")}>
           {actions}
           {children}

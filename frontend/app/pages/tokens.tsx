@@ -7,6 +7,7 @@ import { Tag } from "@/app/components/agent-studio/controls";
 import { usePermissionDraft } from "@/app/components/context/use-permission-draft";
 import { useTenantLocked } from "@/app/components/context/use-tenant-locked";
 import { InactiveTenantNotice } from "@/app/components/inactive-tenant-notice";
+import { AdminSwitcher } from "@/app/components/admin-switcher";
 import { TopBar } from "@/app/components/layout/top-bar";
 import { PermissionActions } from "@/app/components/permission-actions";
 import { MonthSelector } from "@/app/components/tokens/month-selector";
@@ -68,14 +69,15 @@ export default function TokensPage() {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="grow-scroll flex min-h-0 flex-1 flex-col overflow-hidden">
       <TopBar
         title={t("superAdmin.tokens.title", "Tokens")}
         subtitle={t("superAdmin.tokens.subtitle", "Allocate monthly LLM tokens for the selected tenant.")}
         icon={<Coins size={22} strokeWidth={2} />}
+        center={<AdminSwitcher />}
         actions={<PermissionActions dirty={draft.dirty} atDefaults={draft.atDefaults} savedThisSession={draft.savedThisSession} onReset={draft.reset} onSave={draft.save} disabled={locked || !draft.admin} />}
       />
-      <section aria-label={t("superAdmin.tokens.label", "Token allocation")} className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden p-4 sm:p-5">
+      <section aria-label={t("superAdmin.tokens.label", "Token allocation")} className="grow-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-hidden p-4 sm:p-5">
         <InactiveTenantNotice />
         {draft.admin ? (
           <>
@@ -86,7 +88,7 @@ export default function TokensPage() {
               <TokenSummaryCard label={t("superAdmin.tokens.allocatedProviders", "Allocated providers")} value={`${formatNumber(allocatedProviders)} / ${formatNumber(TOKEN_PROVIDERS.length)}`} caption={t("superAdmin.tokens.providersCaption", "Providers with a token allocation")} icon={Network} tone="orange" />
             </ul>
 
-            <section aria-label={t("superAdmin.tokens.providers", "LLM providers")} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[26px] border border-white bg-white/60 shadow-[0_8px_24px_rgba(41,123,85,0.07)]">
+            <section aria-label={t("superAdmin.tokens.providers", "LLM providers")} className="grow-clip flex min-h-0 flex-1 flex-col overflow-hidden rounded-[26px] border border-white bg-white/60 shadow-[0_8px_24px_rgba(41,123,85,0.07)]">
               <div className="shrink-0 px-5 pt-5">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 pb-5">
                   <div className="flex items-center gap-4">
@@ -103,7 +105,7 @@ export default function TokensPage() {
                 </div>
               </div>
               {/* Start the custom scrollbar below the fixed provider header. */}
-              <ul aria-label={t("superAdmin.tokens.providers", "LLM providers")} tabIndex={0} style={{ scrollbarColor: "auto" }} className="scrollbar-visible flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-scroll overscroll-contain px-5 py-5 [scrollbar-gutter:stable] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-violet-500">
+              <ul aria-label={t("superAdmin.tokens.providers", "LLM providers")} tabIndex={0} style={{ scrollbarColor: "auto" }} className="scrollbar-visible grow-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-scroll overscroll-contain px-5 py-5 [scrollbar-gutter:stable] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-violet-500">
                 {TOKEN_PROVIDERS.map((provider) => (
                   <TokenProviderRow
                     key={provider.name}

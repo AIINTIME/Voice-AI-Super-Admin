@@ -96,9 +96,10 @@ export function AdminSwitcher() {
           {selectedAdmin ? (
             <>
               <AdminAvatar name={selectedAdmin.name} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] font-semibold text-ink">{selectedAdmin.name}</span>
-                <span className="block truncate text-[12px] text-ink-muted">
+              <span className="flex min-w-0 flex-1 items-center gap-3">
+                <span className="shrink-0 whitespace-nowrap text-[14px] font-semibold text-ink">{selectedAdmin.name}</span>
+                <span className="h-4 w-px shrink-0 bg-ink/15" aria-hidden="true" />
+                <span className="min-w-0 truncate text-[13px] text-ink-muted">
                   {selectedAdmin.workspace} · {selectedAdmin.agentCount} {agentsLabel}
                 </span>
               </span>
@@ -125,7 +126,7 @@ export function AdminSwitcher() {
           data-state={open ? "open" : "closed"}
           aria-hidden={!open}
           className={cn(
-            "absolute left-0 top-full z-50 mt-2 w-full min-w-[340px] origin-top rounded-[18px] border border-white bg-white/95 p-3 shadow-glass-lg backdrop-blur-2xl motion-reduce:animate-none",
+            "absolute left-0 top-full z-50 mt-2 w-full min-w-[340px] origin-top rounded-[18px] border border-[#DCEBE2] bg-white p-3 shadow-glass-lg motion-reduce:animate-none",
             open ? "animate-dropdown-in" : "pointer-events-none animate-dropdown-out"
           )}
         >
