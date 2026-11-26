@@ -7,6 +7,12 @@ export type ModuleGroup = { id: string; title: string; hint: string; modules: Mo
 
 export const MODULE_GROUPS: ModuleGroup[] = [
   {
+    id: "overview",
+    title: "Overview",
+    hint: "The home screen of the tenant app.",
+    modules: [{ id: "dashboard", name: "Dashboard", description: "Home overview for the tenant." }],
+  },
+  {
     id: "build",
     title: "Build",
     hint: "Create and configure voice agents.",
@@ -37,6 +43,15 @@ export const MODULE_GROUPS: ModuleGroup[] = [
       { id: "evaluations", name: "Evaluations", description: "Score agent performance." },
       { id: "integrations", name: "Integrations", description: "Connect other systems." },
       { id: "developers", name: "Developers", description: "API access and developer tools." },
+    ],
+  },
+  {
+    id: "account",
+    title: "Account",
+    hint: "Help and tenant settings.",
+    modules: [
+      { id: "customer-support", name: "Customer Support", description: "Help and support for the tenant." },
+      { id: "settings", name: "Settings", description: "Tenant settings." },
     ],
   },
 ];

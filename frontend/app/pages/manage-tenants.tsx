@@ -23,7 +23,8 @@ import {
 type StatusFilter = "all" | TenantDbStatus;
 
 /** Header cell: stays at the top while the list scrolls. The line under it is a shadow, because borders do not stick. */
-const TH = "sticky top-0 z-10 bg-[#f4faf7]/95 py-3 font-medium shadow-[inset_0_-1px_0_rgba(19,43,32,0.1)] backdrop-blur";
+// No sticky or blur here: the page scrolls as a whole now, and a blurred sticky header square-cuts the rounded corners of the card.
+const TH = "bg-[#f4faf7] py-3 font-medium shadow-[inset_0_-1px_0_rgba(19,43,32,0.1)] first:rounded-tl-2xl last:rounded-tr-2xl";
 
 const rowBtn =
   "flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all duration-200 hover:-translate-y-px";
@@ -158,7 +159,7 @@ export default function ManageTenantsPage() {
         )}
 
         {/* The card takes all the height that is left. The list scrolls inside it; the header and the count stay in view. */}
-        <div className="flex min-h-[280px] flex-1 flex-col overflow-hidden rounded-2xl border border-white bg-white/70 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
+        <div className="isolate flex min-h-[280px] flex-1 flex-col overflow-hidden rounded-2xl border border-white bg-white/70 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
           <div className="scrollbar-thin min-h-0 flex-1 overflow-auto">
             <table className="w-full min-w-[920px] border-collapse text-sm">
               <thead>
