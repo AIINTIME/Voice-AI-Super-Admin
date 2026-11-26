@@ -77,6 +77,7 @@ export function TenantPicker({ tenants, value, onChange, label, bare }: { tenant
             {current.domain} · {current.plan} Plan · Since {current.since}
           </span>
         </span>
+        <span className="h-9 w-px shrink-0 bg-[#CDEFDB]" aria-hidden="true" />
         <ChevronDown size={20} strokeWidth={2.4} className={cn("shrink-0 transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>
 

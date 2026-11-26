@@ -1,15 +1,18 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Activity, Bot, Building2, Calendar, CalendarCheck, CalendarClock, ChartLine, CircleCheck, IndianRupee, Layers, MapPin, Phone, PhoneForwarded, Repeat, TrendingUp, Users } from "lucide-react";
+import { Activity, Bot, Building2, Calendar, CalendarCheck, CalendarClock, CalendarRange, ChartLine, CircleCheck, IndianRupee, Layers, MapPin, Phone, PhoneForwarded, Repeat, Users } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
-import { DateRangePicker } from "@/app/components/founder/date-range-picker";
+import { currentMonthToDateLabel, DateRangePicker } from "@/app/components/founder/date-range-picker";
 import { Card, CardTitle, Segmented } from "@/app/components/founder/ui";
+import { HealthInfo } from "@/app/components/founder/health-breakdown";
 import { PlanConsumption } from "@/app/components/founder/plan-consumption";
 import { TenantPicker } from "@/app/components/founder/tenant-picker";
 import { Donut, TrendLine } from "@/app/components/founder/revenue-charts";
 import { TopBar } from "@/app/components/layout/top-bar";
+import { FOUNDER_CLIENT_PORTFOLIO_PATH } from "@/app/common/lib/routes";
+import { FOUNDER_CRUMBS, FOUNDER_EXTRA_CRUMB, FounderBreadcrumb } from "@/app/components/super-admin-frame";
 import { CLIENT_TENANTS } from "@/app/mockup-data/founder-clients";
 import { REVENUE_DAILY } from "@/app/mockup-data/founder-revenue";
 
@@ -23,6 +26,16 @@ function niceTicks(peak: number) {
   return Array.from({ length: 6 }, (_, i) => Math.round(step * i * 100) / 100);
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Whole days from today to a date written like "12 Mar 2027". Negative once the date has passed. */
+function daysUntil(date: string) {
+  const [d, m, y] = date.split(" ");
+  const end = Date.UTC(Number(y), MONTHS.indexOf(m), Number(d));
+  const now = new Date();
+  return Math.round((end - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
+}
+
 const KPI_TONES = {
   violet: { tile: "bg-[#EFE6FD] text-[#8B5CF6]", glow: "from-[#F4EEFD] to-white" },
   blue: { tile: "bg-[#E2EDFD] text-[#4A83E8]", glow: "from-[#E8F0FD] to-white" },
@@ -31,30 +44,21 @@ const KPI_TONES = {
   pink: { tile: "bg-[#FDE6EE] text-[#E8467C]", glow: "from-[#FDEAF1] to-white" },
 } as const;
 
-function Delta({ value }: { value: string }) {
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-[#CDEFDB] px-2.5 py-1 text-[12.5px] font-semibold text-[#1B7A47]">
-      <TrendingUp size={12} aria-hidden="true" />
-      {value}
-    </span>
-  );
-}
-
-function Kpi({ tone, icon, label, value, unit, footer, info }: { tone: keyof typeof KPI_TONES; icon: ReactNode; label: string; value: string; unit?: string; footer: ReactNode; info?: boolean }) {
+function Kpi({ tone, icon, label, value, unit, footer, info }: { tone: keyof typeof KPI_TONES; icon: ReactNode; label: string; value: string; unit?: string; footer?: ReactNode; /** An info button shown after the label. */ info?: ReactNode }) {
   const s = KPI_TONES[tone];
   return (
-    <div className={cn("min-w-[200px] flex-1 basis-[200px] rounded-[20px] bg-gradient-to-br p-4 shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]", s.glow)}>
+    <div className={cn("relative min-w-[200px] flex-1 basis-[200px] rounded-[20px] bg-gradient-to-br p-4 shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff] focus-within:z-40", s.glow)}>
       <div className="flex items-start gap-3">
         <span className={cn("flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl shadow-[0_6px_16px_rgba(0,0,0,0.06)]", s.tile)}>{icon}</span>
         <div className="min-w-0">
-          <p className="truncate text-[13.5px] text-ink-muted">{label}{info ? " ⓘ" : ""}</p>
+          <div className={cn("text-[13.5px] text-ink-muted", !info && "truncate")}>{label}{info}</div>
           <p className="whitespace-nowrap font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-ink">
             {value}
             {unit && <span className="ml-1 text-[20px]">{unit}</span>}
           </p>
         </div>
       </div>
-      <div className="mt-2 flex justify-end">{footer}</div>
+      {footer ? <div className="mt-2 flex justify-end">{footer}</div> : null}
     </div>
   );
 }
@@ -65,7 +69,7 @@ const DETAIL_ROW = "grid grid-cols-[28px_1fr_auto] items-center gap-3 border-b b
 export default function FounderClientPortfolioPage() {
   const t = useT();
   const [tenantId, setTenantId] = useState(CLIENT_TENANTS[0].id);
-  const [range, setRange] = useState<string>("Last 30 Days");
+  const [range, setRange] = useState<string>(currentMonthToDateLabel());
   const [metric, setMetric] = useState<"calls" | "tokens" | "revenue">("calls");
   const c = CLIENT_TENANTS.find((x) => x.id === tenantId) ?? CLIENT_TENANTS[0];
 
@@ -84,20 +88,21 @@ export default function FounderClientPortfolioPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <TopBar
+        breadcrumb={<FounderBreadcrumb home={false} current={t(`founder.crumb.${FOUNDER_CLIENT_PORTFOLIO_PATH}`, FOUNDER_CRUMBS[FOUNDER_CLIENT_PORTFOLIO_PATH])} extra={FOUNDER_EXTRA_CRUMB[FOUNDER_CLIENT_PORTFOLIO_PATH]} />}
         title={t("founder.clientPortfolio.title", "Client Portfolio – Tenant View")}
         icon={<Building2 size={24} strokeWidth={2.2} className="text-[#1E9E5A]" />}
         rightClassName="flex-wrap shrink-0"
         actions={
           <>
             <div className="glass-pill flex h-16 shrink-0 items-center gap-3 rounded-full pl-6 pr-2">
-              <span className="text-[14px] font-medium text-ink">{t("founder.clientPortfolio.tenant", "Tenant")}</span>
+              <span className="text-[16px] font-bold text-ink">{t("founder.clientPortfolio.tenant", "Tenant")}</span>
               <TenantPicker bare tenants={CLIENT_TENANTS} value={tenantId} onChange={setTenantId} label={t("founder.clientPortfolio.pickTenant", "Choose a tenant")} />
               <span className={cn("flex h-12 w-[120px] shrink-0 items-center justify-center gap-2 rounded-full text-[15px] font-bold", c.status === "Active" ? "bg-[#CDEFDB] text-[#1B7A47]" : "bg-[#FDEFC9] text-[#9A6A00]")}>
                 <span className={cn("h-2.5 w-2.5 rounded-full", c.status === "Active" ? "bg-[#1E9E5A]" : "bg-[#D99A00]")} aria-hidden="true" />
                 {c.status}
               </span>
             </div>
-            <DateRangePicker className="h-14 w-[280px] text-[15px] font-bold" clearClassName="h-14 w-14" label={t("founder.revenueUsage.range", "Date range")} value={range} onChange={setRange} icon={<Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />} />
+            <DateRangePicker className="h-14 min-w-[260px] text-[15px] font-bold" clearClassName="h-14 w-14" label={t("founder.revenueUsage.range", "Date range")} value={range} onChange={setRange} icon={<Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />} />
           </>
         }
       />
@@ -105,13 +110,13 @@ export default function FounderClientPortfolioPage() {
         <div className="flex flex-col gap-4">
           {/* KPI row */}
           <div className="flex flex-wrap gap-3">
-            <Kpi tone="violet" icon={<Bot size={24} strokeWidth={1.9} />} label={t("founder.clientPortfolio.kpi.agents", "Total Agents")} value={String(totalAgents)} footer={<Delta value={c.deltas.agents} />} />
-            <Kpi tone="green" icon={<Phone size={24} strokeWidth={1.9} />} label={t("founder.clientPortfolio.kpi.calls", "Total Calls")} value={c.calls} footer={<Delta value={c.deltas.calls} />} />
-            <Kpi tone="orange" icon={<Layers size={24} strokeWidth={1.9} />} label={t("founder.clientPortfolio.kpi.ai", "AI Usage")} value={`${c.tokensM} M`} unit="tokens" footer={<Delta value={c.deltas.tokens} />} />
-            <Kpi tone="violet" icon={<IndianRupee size={24} strokeWidth={1.9} />} label={t("founder.clientPortfolio.kpi.revenue", "Revenue (Monthly)")} value={c.revenue} footer={<Delta value={c.deltas.revenue} />} />
+            <Kpi tone="violet" icon={<Bot size={24} strokeWidth={1.9} />} label={t("founder.clientPortfolio.kpi.agents", "Total Agents")} value={String(totalAgents)} />
+            <Kpi tone="green" icon={<Phone size={24} strokeWidth={1.9} />} label={t("founder.clientPortfolio.kpi.calls", "Total Calls")} value={c.calls} />
+            <Kpi tone="orange" icon={<Layers size={24} strokeWidth={1.9} />} label={t("founder.clientPortfolio.kpi.ai", "AI Usage")} value={`${c.tokensM} M`} unit="tokens" />
+            <Kpi tone="violet" icon={<IndianRupee size={24} strokeWidth={1.9} />} label={t("founder.clientPortfolio.kpi.revenue", "Revenue")} value={c.revenue} />
             <Kpi
               tone="pink"
-              info
+              info={<HealthInfo score={c.health} previous={c.healthPrevious} breakdown={c.healthBreakdown} label={t("founder.clientPortfolio.kpi.healthInfo", "How the Health Score is worked out")} />}
               icon={<Activity size={24} strokeWidth={1.9} />}
               label={t("founder.clientPortfolio.kpi.health", "Health Score")}
               value={`${c.health}%`}
@@ -196,6 +201,21 @@ export default function FounderClientPortfolioPage() {
                   { icon: Calendar, label: "Onboarded On", value: c.since },
                   { icon: CalendarCheck, label: "Subscription Date", value: c.subscribedOn },
                   { icon: CalendarClock, label: "Renewal Date", value: c.renewsOn },
+                  {
+                    icon: CalendarRange,
+                    label: "Plan Period",
+                    value: (() => {
+                      const left = daysUntil(c.renewsOn);
+                      return (
+                        <span className="flex flex-col items-end leading-snug">
+                          <span>{c.subscribedOn} to {c.renewsOn}</span>
+                          <span className={cn("text-[12.5px] font-medium", left < 0 ? "text-[#C2410C]" : left <= 60 ? "text-[#B45309]" : "text-[#1B7A47]")}>
+                            {left < 0 ? `Expired ${-left} days ago` : left === 0 ? "Ends today" : `${left} days left`}
+                          </span>
+                        </span>
+                      );
+                    })(),
+                  },
                   { icon: Repeat, label: "Billing Cycle", value: c.billingCycle },
                   { icon: Users, label: "Plan Type", value: c.plan },
                   { icon: Layers, label: "Industry", value: c.industry },
@@ -221,12 +241,15 @@ export default function FounderClientPortfolioPage() {
               seats: t("founder.clientPortfolio.agentSeats", "Agent Seats"),
               models: t("founder.clientPortfolio.modelUsage", "Model-wise Usage"),
               tts: t("founder.clientPortfolio.ttsUsage", "TTS-wise Usage"),
+              stt: t("founder.clientPortfolio.sttUsage", "STT-wise Usage"),
               last30: t("founder.clientPortfolio.last30", "(Last 30 Days)"),
               overview: t("founder.clientPortfolio.consumption", "Consumption Overview"),
               llm: t("founder.clientPortfolio.totalLlm", "Total LLM Tokens"),
               ttsMin: t("founder.clientPortfolio.totalTts", "Total TTS Minutes"),
+              sttMin: t("founder.clientPortfolio.totalStt", "Total STT Minutes"),
               topModel: t("founder.clientPortfolio.topModel", "Top Model"),
               topTts: t("founder.clientPortfolio.topTts", "Top TTS"),
+              topStt: t("founder.clientPortfolio.topStt", "Top STT"),
             }}
           />
         </div>

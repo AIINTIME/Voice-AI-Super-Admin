@@ -22,7 +22,7 @@ export function SuperAdminSidebar() {
       items: [
         { label: t("sidebar.nav.founderOverview", "Founder Overview"), href: FOUNDER_OVERVIEW_PATH, icon: LayoutGrid },
         { label: t("sidebar.nav.revenueUsage", "Revenue & Usage"), href: FOUNDER_REVENUE_PATH, icon: ChartNoAxesColumn },
-        { label: t("sidebar.nav.unitEconomics", "Unit Economics & Targets"), href: FOUNDER_UNIT_ECONOMICS_PATH, icon: Wallet },
+        { label: t("sidebar.nav.unitEconomics", "Unit Economics"), href: FOUNDER_UNIT_ECONOMICS_PATH, icon: Wallet },
         { label: t("sidebar.nav.clientPortfolio", "Client Portfolio"), href: FOUNDER_CLIENT_PORTFOLIO_PATH, icon: Building2 },
         { label: t("sidebar.nav.productStrategy", "Product & Strategy"), href: FOUNDER_PRODUCT_STRATEGY_PATH, icon: ChartPie },
         { label: t("sidebar.nav.risksWatchlist", "Risks & Watchlist"), href: FOUNDER_RISKS_PATH, icon: ShieldAlert },
@@ -49,7 +49,7 @@ export function SuperAdminSidebar() {
   return (
     <aside
       className={cn(
-        "glass-sidebar relative z-20 my-3 ml-3 flex h-[calc(100vh-24px)] shrink-0 flex-col px-3 pb-3 pt-4 transition-[width] duration-300 ease-soft",
+        "glass-sidebar sticky top-3 z-20 my-3 ml-3 flex self-start h-[calc(100vh-24px)] shrink-0 flex-col px-3 pb-3 pt-4 transition-[width] duration-300 ease-soft",
         collapsed ? "w-[76px]" : "w-[252px]"
       )}
     >
