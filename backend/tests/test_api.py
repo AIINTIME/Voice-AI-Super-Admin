@@ -182,7 +182,7 @@ def test_provider_update_without_key_keeps_the_key(world):
 
 def test_replacing_a_key_clears_last_validated(world, monkeypatch):
     world.activate_provider()
-    monkeypatch.setattr(validators, "validate_key", lambda *a, **k: validators.ValidationResult(True, "ok"))
+    monkeypatch.setattr(validators, "validate_key", lambda *a, **k: validators.ValidationResult(True, "ok", "valid"))
     assert world.client.post(f"/api/llm/providers/{world.provider}/credential/validate").json()["valid"] is True
     provider = world.client.get(f"/api/llm/providers/{world.provider}").json()
     assert provider["last_validated_at"] is not None
@@ -194,11 +194,12 @@ def test_validate_without_a_key_is_409(world):
     assert world.client.post(f"/api/llm/providers/{world.provider}/credential/validate").status_code == 409
 
 
-def test_failed_validation_does_not_set_last_validated(world, monkeypatch):
+def test_an_inconclusive_check_saves_nothing(world, monkeypatch):
+    """A rate limit or an outage says nothing about the key, so the status does not change."""
     world.activate_provider()
-    monkeypatch.setattr(validators, "validate_key", lambda *a, **k: validators.ValidationResult(False, "The provider rejected the key"))
+    monkeypatch.setattr(validators, "validate_key", lambda *a, **k: validators.ValidationResult(False, "The provider could not be reached"))
     r = world.client.post(f"/api/llm/providers/{world.provider}/credential/validate").json()
-    assert r["valid"] is False and r["last_validated_at"] is None
+    assert r["valid"] is False and r["last_validated_at"] is None and r["key_status"] == "unchecked"
 
 
 def test_credential_replies_are_not_cacheable(world):
@@ -314,7 +315,7 @@ ROUTES = [
     ("get", "/api/llm/models"), ("post", "/api/llm/models"), ("patch", "/api/llm/models/{p}"),
     ("patch", "/api/llm/models/{p}/status"), ("patch", "/api/llm/models/{p}/deprecate"),
     ("get", "/api/tenants/{p}/llm-allocations"), ("post", "/api/tenants/{p}/llm-allocations"),
-    ("get", "/api/tenants/{p}/llm-available-models"), ("patch", "/api/llm-allocations/{p}"),
+    ("get", "/api/tenants/{p}/llm-available-models"), ("get", "/api/tenants/{p}/llm-models"), ("put", "/api/tenants/{p}/llm-models"), ("patch", "/api/llm-allocations/{p}"),
     ("patch", "/api/llm-allocations/{p}/status"),
 ]
 
@@ -324,3 +325,53 @@ def test_every_route_needs_the_super_admin(anonymous_client, method, path):
     url = path.format(p="00000000-0000-0000-0000-000000000001")
     kwargs = {} if method in ("get", "delete") else {"json": {}}
     assert getattr(anonymous_client, method)(url, **kwargs).status_code == 401
+
+
+# ------------------------------------------------ a provider is on only with a key
+def provider(w, pid=None):
+    return w.client.get(f"/api/llm/providers/{pid or w.provider}").json()
+
+
+def test_a_provider_cannot_be_switched_on_without_a_key(world):
+    r = world.client.patch(f"/api/llm/providers/{world.provider}/status", json={"is_active": True})
+    assert r.status_code == 409 and "key" in r.json()["detail"].lower()
+    assert provider(world)["is_active"] is False
+
+
+def test_the_first_key_switches_the_provider_on(world):
+    assert provider(world)["is_active"] is False
+    world.client.put(f"/api/llm/providers/{world.provider}/credential", json={"api_key": SECRET})
+    p = provider(world)
+    assert p["is_active"] is True and p["has_credential"] is True
+    with world.engine.connect() as c:
+        actions = {r[0] for r in c.execute(text("SELECT action FROM sa_audit_log"))}
+    assert {"llm_key_set", "llm_provider_enabled"} <= actions
+
+
+def test_the_super_admin_can_switch_off_by_hand_and_the_key_stays(world):
+    world.activate_provider()
+    r = world.client.patch(f"/api/llm/providers/{world.provider}/status", json={"is_active": False})
+    assert r.status_code == 200 and r.json()["is_active"] is False and r.json()["has_credential"] is True
+    # and back on, without pasting the key again
+    assert world.client.patch(f"/api/llm/providers/{world.provider}/status", json={"is_active": True}).status_code == 200
+
+
+def test_replacing_a_key_does_not_switch_a_provider_that_was_turned_off_by_hand(world):
+    world.activate_provider()
+    world.client.patch(f"/api/llm/providers/{world.provider}/status", json={"is_active": False})
+    world.client.put(f"/api/llm/providers/{world.provider}/credential", json={"api_key": SECRET + "9"})
+    assert provider(world)["is_active"] is False
+
+
+def test_removing_the_key_switches_the_provider_off(world):
+    world.activate_provider()
+    r = world.client.delete(f"/api/llm/providers/{world.provider}/credential").json()
+    assert r["has_credential"] is False and r["is_active"] is False
+    with world.engine.connect() as c:
+        assert "llm_provider_disabled" in {x[0] for x in c.execute(text("SELECT action FROM sa_audit_log"))}
+
+
+def test_a_new_provider_cannot_be_created_on(world):
+    r = world.client.post("/api/llm/providers", json={"provider_code": "fresh", "display_name": "Fresh", "is_active": True})
+    assert r.status_code == 409
+    assert world.client.post("/api/llm/providers", json={"provider_code": "fresh", "display_name": "Fresh"}).status_code == 201

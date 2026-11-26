@@ -7,7 +7,7 @@ import { cn } from "@/app/common/lib/utils";
 import { Tag } from "@/app/components/agent-studio/controls";
 import { ProviderMark } from "@/app/components/agent-studio/provider-icon";
 import { SwitchRow } from "@/app/components/agent-studio/settings-ui";
-import type { AgentStudioPermissions, ModelOption } from "@/app/components/agent-studio/types";
+import type { ModelOption } from "@/app/components/agent-studio/types";
 
 interface Provider {
   name: string;
@@ -19,17 +19,18 @@ const smallBtn =
 
 /**
  * The permissions for one kind of model (LLM, STT or TTS), provider by provider: the providers on the left, the picked
- * provider's models on the right. The stored value is still one on/off per model; a provider is only a way to reach its
- * models. The last enabled model of the list can never be switched off, because an admin with no model of a kind could
- * not run an agent.
+ * provider's models on the right. The value is one on/off per model id; a provider is only a way to reach its models.
+ * By default the last enabled model of the list can never be switched off, because an admin with no model of a kind could
+ * not run an agent. `allowNone` lifts that, for lists where "none enabled" is a normal starting state.
  */
 export function ModelProviders({
   models,
   rowIcon,
   lastOneHint,
-  permissions,
+  enabled,
   onChange,
   locked,
+  allowNone = false,
 }: {
   /** The models of this kind. */
   models: ModelOption[];
@@ -37,10 +38,14 @@ export function ModelProviders({
   rowIcon: LucideIcon;
   /** Shown on the last enabled model's switch, for example "At least one language model must stay enabled." */
   lastOneHint: string;
-  permissions: AgentStudioPermissions;
-  onChange: (patch: Partial<AgentStudioPermissions>) => void;
+  /** Model id -> on or off. A missing id counts as off. */
+  enabled: Record<string, boolean>;
+  /** Called with the whole map after a switch. */
+  onChange: (next: Record<string, boolean>) => void;
   /** The tenant is switched off: every model shows as off and cannot be changed. */
   locked?: boolean;
+  /** Allow every model of the list to be switched off. */
+  allowNone?: boolean;
 }) {
   const t = useT();
   const providers = useMemo<Provider[]>(() => {
@@ -53,19 +58,20 @@ export function ModelProviders({
   const modelListRef = useRef<HTMLUListElement>(null);
   const active = providers.find((p) => p.name === pickedName) ?? providers[0];
 
-  const isOn = (id: string) => permissions.models[id] ?? false;
+  const isOn = (id: string) => enabled[id] ?? false;
   const countOn = (list: ModelOption[]) => list.filter((m) => isOn(m.id)).length;
   const totalOn = countOn(models);
   const lastOne = lastOneHint;
   const lockedHint = t("superAdmin.tenants.lockedHint", "This tenant is switched off. Switch it on to change this.");
 
+  // A model marked unavailable cannot be switched on (its provider is off), so "Enable all" skips it. Switching off is always fine.
   const setMany = (list: ModelOption[], next: boolean) =>
-    onChange({ models: { ...permissions.models, ...Object.fromEntries(list.map((m) => [m.id, next])) } });
+    onChange({ ...enabled, ...Object.fromEntries(list.filter((m) => !next || !m.unavailable).map((m) => [m.id, next])) });
 
   if (!active) return null;
   const activeOn = countOn(active.models);
   // Switching this provider fully off must leave at least one model on somewhere else.
-  const blockedDisableAll = totalOn - activeOn === 0;
+  const blockedDisableAll = !allowNone && totalOn - activeOn === 0;
 
   return (
     <div className="grid min-w-0 gap-4 md:h-[clamp(12rem,36dvh,20rem)] md:grid-cols-[260px_minmax(0,1fr)]">
@@ -122,7 +128,7 @@ export function ModelProviders({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" className={smallBtn} disabled={locked || activeOn === active.models.length} onClick={() => setMany(active.models, true)}>
+            <button type="button" className={smallBtn} disabled={locked || active.models.every((m) => isOn(m.id) || m.unavailable)} onClick={() => setMany(active.models, true)}>
               {t("superAdmin.agentStudio.providers.enableAll", "Enable all")}
             </button>
             <button
@@ -145,6 +151,7 @@ export function ModelProviders({
         >
           {active.models.map((model) => {
             const on = isOn(model.id);
+            const blocked = !!model.unavailable && !on;
             return (
               <SwitchRow
                 key={model.id}
@@ -153,9 +160,9 @@ export function ModelProviders({
                 description={model.summary}
                 checked={on}
                 // The last enabled model cannot be switched off. A switched-off tenant cannot change any model.
-                disabled={locked || (on && totalOn === 1)}
-                lockedHint={locked ? lockedHint : lastOne}
-                onChange={(next) => onChange({ models: { ...permissions.models, [model.id]: next } })}
+                disabled={locked || blocked || (!allowNone && on && totalOn === 1)}
+                lockedHint={locked ? lockedHint : blocked ? model.unavailableHint : lastOne}
+                onChange={(next) => onChange({ ...enabled, [model.id]: next })}
               />
             );
           })}

@@ -25,7 +25,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 pgserver = pytest.importorskip("pgserver")
 
-MIGRATION = Path(__file__).resolve().parents[1] / "alembic" / "versions" / "b3f9d1a7c852_sa_llm_registry.py"
+VERSIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
+# Migrations run in this order. The names are the revision files.
+MIGRATIONS = [VERSIONS / "b3f9d1a7c852_sa_llm_registry.py", VERSIONS / "c9a4e2d7f136_sa_llm_key_status.py"]
 ACTOR = "super@example.com"
 TEST_KEY = base64.b64encode(bytes(range(32))).decode()
 
@@ -41,18 +43,20 @@ CREATE TABLE sa_audit_log (
 """
 
 
-def load_migration():
-    spec = importlib.util.spec_from_file_location("llm_registry_migration", MIGRATION)
+def load_migration(path: Path):
+    spec = importlib.util.spec_from_file_location(f"migration_{path.stem}", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
 def run_migration(engine, direction: str) -> None:
-    migration = load_migration()
-    with engine.begin() as connection:
-        with Operations.context(MigrationContext.configure(connection)):
-            getattr(migration, direction)()
+    """upgrade runs the migrations in order; downgrade runs them in reverse."""
+    for path in MIGRATIONS if direction == "upgrade" else list(reversed(MIGRATIONS)):
+        migration = load_migration(path)
+        with engine.begin() as connection:
+            with Operations.context(MigrationContext.configure(connection)):
+                getattr(migration, direction)()
 
 
 @pytest.fixture(scope="session")
@@ -104,7 +108,7 @@ def clean(engine):
         connection.execute(
             text(
                 "UPDATE sa_llm_providers SET is_active = false, encrypted_api_key = NULL, encryption_nonce = NULL, "
-                "credential_name = NULL, last_validated_at = NULL, credit_available_status = 'unknown', credit_status_checked_at = NULL"
+                "credential_name = NULL, last_validated_at = NULL, credit_available_status = 'unknown', credit_status_checked_at = NULL, key_status = 'unchecked'"
             )
         )
 
@@ -180,10 +184,12 @@ def world(engine, app_client):
         w.provider = connection.execute(text("SELECT id FROM sa_llm_providers WHERE provider_code = 'openai'")).scalar()
 
     def activate_provider(provider_id=None, key="sk-test-SECRETVALUE123"):
+        """Add the key. The first key switches the provider on by itself. A provider switched off by hand is switched back on."""
         pid = provider_id or w.provider
-        assert app_client.patch(f"/api/llm/providers/{pid}/status", json={"is_active": True}).status_code == 200
         response = app_client.put(f"/api/llm/providers/{pid}/credential", json={"api_key": key})
         assert response.status_code == 200, response.text
+        if not response.json()["is_active"]:
+            assert app_client.patch(f"/api/llm/providers/{pid}/status", json={"is_active": True}).status_code == 200
 
     def make_model(code="gpt-test", provider_id=None, **extra):
         body = {"provider_id": str(provider_id or w.provider), "model_code": code, "display_name": code, **extra}

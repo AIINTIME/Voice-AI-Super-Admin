@@ -6,7 +6,14 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.deps import require_super_admin
 from app.modules.llm_allocations import service
-from app.modules.llm_allocations.schemas import AllocationCreate, AllocationOut, AllocationStatus, AllocationUpdate
+from app.modules.llm_allocations.schemas import (
+    AllocationCreate,
+    AllocationOut,
+    AllocationStatus,
+    AllocationUpdate,
+    TenantModelsOut,
+    TenantModelsSave,
+)
 from app.modules.llm_registry import access
 from app.modules.llm_registry.schemas import AvailableModelOut
 
@@ -24,6 +31,20 @@ def create_allocation(
     tenant_id: UUID, payload: AllocationCreate, actor: str = Depends(require_super_admin), db: Session = Depends(get_db)
 ) -> AllocationOut:
     return service.create_allocation(db, tenant_id, payload, actor)
+
+
+@router.get("/tenants/{tenant_id}/llm-models", response_model=TenantModelsOut)
+def get_tenant_models(tenant_id: UUID, _: str = Depends(require_super_admin), db: Session = Depends(get_db)) -> TenantModelsOut:
+    """Every model from the registry with this tenant's on/off for each. Feeds the Agent Config page."""
+    return service.list_tenant_models(db, tenant_id)
+
+
+@router.put("/tenants/{tenant_id}/llm-models", response_model=TenantModelsOut)
+def save_tenant_models(
+    tenant_id: UUID, payload: TenantModelsSave, actor: str = Depends(require_super_admin), db: Session = Depends(get_db)
+) -> TenantModelsOut:
+    """Save the models staged on the Agent Config page, in one transaction."""
+    return service.save_tenant_models(db, tenant_id, payload.enabled, actor)
 
 
 @router.get("/tenants/{tenant_id}/llm-available-models", response_model=list[AvailableModelOut])

@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.modules.llm_registry.validators import UnsafeUrlError, check_base_url_syntax
 
 CreditStatus = Literal["available", "exhausted", "unknown"]
+KeyStatus = Literal["unchecked", "valid", "rejected"]
 
 
 def _clean_url(value: str | None) -> str | None:
@@ -30,6 +31,7 @@ class ProviderCreate(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     api_base_url: str | None = Field(default=None, max_length=500)
     sort_order: int = Field(default=0, ge=0, le=100000)
+    # A provider switches on when its first key is added, so a new one is always created off.
     is_active: bool = False
 
     _url = field_validator("api_base_url")(_clean_url)
@@ -76,6 +78,7 @@ class ProviderOut(BaseModel):
     sort_order: int
     has_credential: bool
     credential_name: str | None
+    key_status: KeyStatus
     last_validated_at: datetime | None
     credit_available_status: CreditStatus
     credit_status_checked_at: datetime | None
@@ -86,7 +89,10 @@ class ProviderOut(BaseModel):
 class ValidateResult(BaseModel):
     valid: bool
     detail: str
+    key_status: KeyStatus
     last_validated_at: datetime | None
+    credit_available_status: CreditStatus
+    credit_status_checked_at: datetime | None
 
 
 # ------------------------------------------------------------------- models

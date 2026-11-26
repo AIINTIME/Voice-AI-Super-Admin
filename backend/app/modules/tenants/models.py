@@ -25,6 +25,8 @@ LLM_ACTIONS = (
     "llm_key_replaced",
     "llm_key_removed",
     "llm_key_validated",
+    "llm_key_rejected",
+    "llm_credit_status",
     "llm_model_created",
     "llm_model_updated",
     "llm_model_enabled",

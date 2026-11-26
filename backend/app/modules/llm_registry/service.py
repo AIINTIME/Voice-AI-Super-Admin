@@ -55,6 +55,7 @@ def _provider_out(p: LlmProvider) -> ProviderOut:
         sort_order=p.sort_order,
         has_credential=p.encrypted_api_key is not None,
         credential_name=p.credential_name,
+        key_status=p.key_status,  # type: ignore[arg-type]
         last_validated_at=p.last_validated_at,
         credit_available_status=p.credit_available_status,  # type: ignore[arg-type]
         credit_status_checked_at=p.credit_status_checked_at,
@@ -114,6 +115,9 @@ def get_provider(db: Session, provider_id: UUID) -> ProviderOut:
 
 
 def create_provider(db: Session, payload: ProviderCreate, actor: str) -> ProviderOut:
+    if payload.is_active:
+        # A new provider has no key yet, and a provider can only be on while it has one.
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Add an API key first. A provider switches on when its first key is added")
     if db.scalar(select(LlmProvider.id).where(LlmProvider.provider_code == payload.provider_code)) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A provider with this code already exists")
     provider = LlmProvider(
@@ -158,8 +162,13 @@ def update_provider(db: Session, provider_id: UUID, payload: ProviderUpdate, act
 
 
 def set_provider_status(db: Session, provider_id: UUID, is_active: bool, actor: str) -> ProviderOut:
-    """Switch a provider on or off. Its models are not touched: the database view works out availability."""
+    """Switch a provider on or off. Its models are not touched: the database view works out availability.
+
+    Off is always allowed, even while a key is stored. On needs a stored key.
+    """
     provider = _get_provider(db, provider_id, lock=True)
+    if is_active and provider.encrypted_api_key is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Add an API key first. A provider can only be switched on while it has a key")
     if provider.is_active != is_active:
         provider.is_active = is_active
         provider.updated_at = _now()
@@ -179,7 +188,11 @@ def _crypto_unavailable() -> HTTPException:
 
 
 def set_credential(db: Session, provider_id: UUID, payload: CredentialSet, actor: str) -> ProviderOut:
-    """Store a new key (encrypted), replacing any old one. last_validated_at is cleared: the new key is unchecked."""
+    """Store a new key (encrypted), replacing any old one. last_validated_at is cleared: the new key is unchecked.
+
+    The FIRST key of a provider also switches the provider on. Replacing a key leaves the on/off state as the Super Admin set it,
+    so a provider switched off by hand stays off.
+    """
     provider = _get_provider(db, provider_id, lock=True)
     try:
         ciphertext, nonce = encrypt_secret(payload.api_key, aad=str(provider.id))
@@ -189,10 +202,14 @@ def set_credential(db: Session, provider_id: UUID, payload: CredentialSet, actor
     provider.encrypted_api_key = ciphertext
     provider.encryption_nonce = nonce
     provider.last_validated_at = None
+    provider.key_status = "unchecked"  # a new key has not been checked
     if payload.credential_name is not None:
         provider.credential_name = payload.credential_name.strip() or None
     provider.updated_at = _now()
     write_audit(db, actor, "llm_key_replaced" if replaced else "llm_key_set", entity_type="llm_provider", entity_id=provider.id, new=provider.provider_code)
+    if not replaced and not provider.is_active:
+        provider.is_active = True
+        write_audit(db, actor, "llm_provider_enabled", entity_type="llm_provider", entity_id=provider.id, old="off", new="on")
     _commit(db)
     db.refresh(provider)
     return _provider_out(provider)
@@ -205,15 +222,24 @@ def remove_credential(db: Session, provider_id: UUID, actor: str) -> ProviderOut
         provider.encryption_nonce = None
         provider.credential_name = None
         provider.last_validated_at = None
+        provider.key_status = "unchecked"
         provider.updated_at = _now()
         write_audit(db, actor, "llm_key_removed", entity_type="llm_provider", entity_id=provider.id, new=provider.provider_code)
+        if provider.is_active:
+            # A provider cannot be on without a key.
+            provider.is_active = False
+            write_audit(db, actor, "llm_provider_disabled", entity_type="llm_provider", entity_id=provider.id, old="on", new="off")
         _commit(db)
         db.refresh(provider)
     return _provider_out(provider)
 
 
 def validate_credential(db: Session, provider_id: UUID, actor: str) -> ValidateResult:
-    """Decrypt the stored key in memory and make one read-only call to the provider. Sets last_validated_at on success."""
+    """Decrypt the stored key in memory and make one read-only call to the provider, and save what it said about the key.
+
+    valid: key_status is valid. rejected (401 or 403): key_status is rejected, so a revoked key shows as such. Both set
+    last_validated_at. Anything else (rate limit, outage) says nothing about the key, so nothing is saved.
+    """
     provider = _get_provider(db, provider_id)
     if provider.encrypted_api_key is None or provider.encryption_nonce is None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This provider has no API key")
@@ -225,13 +251,36 @@ def validate_credential(db: Session, provider_id: UUID, actor: str) -> ValidateR
     result = validators.validate_key(provider.provider_code, provider.api_base_url, api_key)
     del api_key
 
-    if result.valid:
+    if result.outcome in ("valid", "rejected") or result.credit is not None:
         provider = _get_provider(db, provider_id, lock=True)
-        provider.last_validated_at = _now()
-        write_audit(db, actor, "llm_key_validated", entity_type="llm_provider", entity_id=provider.id, new=provider.provider_code)
-        _commit(db)
-        db.refresh(provider)
-    return ValidateResult(valid=result.valid, detail=result.detail, last_validated_at=provider.last_validated_at)
+        # The key may have been replaced while the call was out. Then this answer is about the old key: drop it.
+        if provider.encrypted_api_key is not None:
+            if result.outcome in ("valid", "rejected"):
+                provider.key_status = result.outcome
+                provider.last_validated_at = _now()
+                write_audit(
+                    db, actor, "llm_key_validated" if result.outcome == "valid" else "llm_key_rejected",
+                    entity_type="llm_provider", entity_id=provider.id, new=provider.provider_code,
+                )
+            if result.credit is not None:
+                # Credit follows the provider's answer: it answered the call, so credit is available; it said 429, so it is not.
+                if provider.credit_available_status != result.credit:
+                    write_audit(
+                        db, actor, "llm_credit_status", entity_type="llm_provider", entity_id=provider.id,
+                        old=provider.credit_available_status, new=result.credit,
+                    )
+                provider.credit_available_status = result.credit
+                provider.credit_status_checked_at = _now()
+            _commit(db)
+            db.refresh(provider)
+    return ValidateResult(
+        valid=result.valid,
+        detail=result.detail,
+        key_status=provider.key_status,
+        last_validated_at=provider.last_validated_at,
+        credit_available_status=provider.credit_available_status,
+        credit_status_checked_at=provider.credit_status_checked_at,
+    )
 
 
 # ------------------------------------------------------------------- models

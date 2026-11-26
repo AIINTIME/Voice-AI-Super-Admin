@@ -83,6 +83,12 @@ _opener = urllib.request.build_opener(_NoRedirect)
 class ValidationResult:
     valid: bool
     detail: str  # short, safe to show. Never holds provider reply text.
+    # valid: the provider accepted the key. rejected: it said 401 or 403, so the key is wrong or revoked.
+    # inconclusive: anything else (rate limit, outage, bad address). It says nothing about the key, so nothing is saved.
+    outcome: str = "inconclusive"
+    # What the answer says about credit. available: the provider answered the call. exhausted: it answered 429. None: the
+    # answer says nothing about credit (key rejected, outage, bad address), so the saved credit status is left alone.
+    credit: str | None = None
 
 
 def _request_for(provider_code: str, base_url: str, api_key: str) -> urllib.request.Request:
@@ -115,13 +121,15 @@ def validate_key(provider_code: str, base_url: str | None, api_key: str) -> Vali
     try:
         with _opener.open(request, timeout=TIMEOUT_SECONDS) as response:
             response.read(1)  # drain nothing useful; the body is never kept
-            return ValidationResult(200 <= response.status < 300, "The provider accepted the key")
+            ok = 200 <= response.status < 300
+            return ValidationResult(ok, "The provider accepted the key", "valid" if ok else "inconclusive", "available" if ok else None)
     except urllib.error.HTTPError as exc:
         if exc.code in (401, 403):
-            return ValidationResult(False, "The provider rejected the key")
+            return ValidationResult(False, "The provider rejected the key. It may be wrong or revoked", "rejected")
         if exc.code == 429:
-            # Rate limit or no credit. The two are told apart in the later credit logic, not here.
-            return ValidationResult(False, "The provider answered 429 (rate limit or no credit)")
+            # 429 is how providers say "no credit left", and also "too many requests". We cannot tell the two apart from the
+            # status alone, so a 429 marks credit as exhausted. A later check that succeeds marks it available again.
+            return ValidationResult(False, "The provider answered 429: no credit left, or too many requests", "inconclusive", "exhausted")
         if 300 <= exc.code < 400:
             return ValidationResult(False, "The provider tried to redirect. Check the API base URL")
         logger.warning("Provider %s validation returned HTTP %s", provider_code, exc.code)

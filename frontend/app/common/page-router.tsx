@@ -6,6 +6,7 @@ import ManageTenantsPage from "@/app/pages/manage-tenants";
 import AgentConfigPage from "@/app/pages/agent-config";
 import TokensPage from "@/app/pages/tokens";
 import ModulesPage from "@/app/pages/modules";
+import SettingsPage from "@/app/pages/settings";
 import FounderOverviewPage from "@/app/pages/founder-overview";
 import FounderRevenuePage from "@/app/pages/founder-revenue";
 import FounderUnitEconomicsPage from "@/app/pages/founder-unit-economics";
@@ -20,6 +21,7 @@ const pageRoutes = {
   "agent-config": { component: AgentConfigPage, title: "Agent Config | Super Admin" },
   tokens: { component: TokensPage, title: "Tokens | Super Admin" },
   modules: { component: ModulesPage, title: "Enable Modules | Super Admin" },
+  settings: { component: SettingsPage, title: "Settings | Super Admin" },
   "founder-overview": { component: FounderOverviewPage, title: "Founder Overview | Super Admin" },
   "founder-revenue": { component: FounderRevenuePage, title: "Revenue & Usage | Super Admin" },
   "founder-unit-economics": { component: FounderUnitEconomicsPage, title: "Unit Economics & Targets | Super Admin" },

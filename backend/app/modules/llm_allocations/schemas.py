@@ -52,6 +52,41 @@ class AllocationStatus(BaseModel):
     is_enabled: bool
 
 
+class TenantModelOut(BaseModel):
+    """One model of the registry, with whether this tenant has it. No secret and no token field."""
+
+    model_id: UUID
+    provider_id: UUID
+    provider_code: str
+    provider_name: str
+    model_code: str
+    display_name: str
+    description: str | None
+    # The Super Admin's switch for this tenant: an allocation exists and is enabled.
+    enabled: bool
+    provider_is_active: bool
+    # True when the provider has an API key. The key itself is never sent.
+    provider_has_key: bool
+    model_is_active: bool
+    is_deprecated: bool
+    # Enabled AND everything else the access rule needs, as the database view works it out.
+    is_usable: bool
+
+
+class TenantModelsOut(BaseModel):
+    tenant_id: UUID
+    tenant_status: str
+    models: list[TenantModelOut]
+
+
+class TenantModelsSave(BaseModel):
+    """model_id -> on or off. Only models that changed need to be sent."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: dict[UUID, bool] = Field(min_length=1, max_length=500)
+
+
 class AllocationOut(BaseModel):
     id: UUID
     tenant_id: UUID

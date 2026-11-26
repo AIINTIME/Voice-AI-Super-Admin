@@ -42,6 +42,7 @@ class LlmProvider(Base):
         CheckConstraint(
             "credit_available_status IN ('available','exhausted','unknown')", name="ck_sa_llm_providers_credit_status"
         ),
+        CheckConstraint("key_status IN ('unchecked','valid','rejected')", name="ck_sa_llm_providers_key_status"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
@@ -54,6 +55,9 @@ class LlmProvider(Base):
     credential_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     encrypted_api_key: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     encryption_nonce: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    # What the last check said about the stored key: unchecked (new, or never checked), valid, or rejected (401 or 403).
+    key_status: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'unchecked'"))
+    # When the key was last checked with a clear answer (valid or rejected).
     last_validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     credit_available_status: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'unknown'"))
     credit_status_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

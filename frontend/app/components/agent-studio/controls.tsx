@@ -68,6 +68,7 @@ const TAG_TONES = {
   success: "bg-status-success-bg text-status-success-text",
   warning: "bg-status-warning-bg text-status-warning-text",
   muted: "bg-ink/10 text-ink-muted",
+  danger: "bg-status-danger-bg text-status-danger-text",
   brand: "bg-accent-violet-500/10 text-accent-violet-600",
 } as const;
 

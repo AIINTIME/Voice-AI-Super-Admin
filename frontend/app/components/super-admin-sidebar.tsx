@@ -4,8 +4,8 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Blocks, Building2, ChartNoAxesColumn, ChartPie, ChevronsLeft, ChevronsRight, Coins, LayoutDashboard, LayoutGrid, ShieldAlert, SlidersHorizontal, Wallet } from "lucide-react";
-import { FOUNDER_CLIENT_PORTFOLIO_PATH, FOUNDER_OVERVIEW_PATH, FOUNDER_PRODUCT_STRATEGY_PATH, FOUNDER_REVENUE_PATH, FOUNDER_RISKS_PATH, FOUNDER_UNIT_ECONOMICS_PATH, getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_MODULES_PATH, SUPER_ADMIN_PATH, SUPER_ADMIN_TOKENS_PATH } from "@/app/common/lib/routes";
+import { Blocks, Building2, ChartNoAxesColumn, ChartPie, ChevronsLeft, ChevronsRight, Coins, LayoutDashboard, LayoutGrid, Settings, ShieldAlert, SlidersHorizontal, Wallet } from "lucide-react";
+import { FOUNDER_CLIENT_PORTFOLIO_PATH, FOUNDER_OVERVIEW_PATH, FOUNDER_PRODUCT_STRATEGY_PATH, FOUNDER_REVENUE_PATH, FOUNDER_RISKS_PATH, FOUNDER_UNIT_ECONOMICS_PATH, getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_MODULES_PATH, SUPER_ADMIN_PATH, SUPER_ADMIN_SETTINGS_PATH, SUPER_ADMIN_TOKENS_PATH } from "@/app/common/lib/routes";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
 
@@ -40,6 +40,10 @@ export function SuperAdminSidebar() {
         { label: t("sidebar.nav.tokens", "Tokens"), href: SUPER_ADMIN_TOKENS_PATH, icon: Coins },
         { label: t("sidebar.nav.enableModules", "Enable Modules"), href: SUPER_ADMIN_MODULES_PATH, icon: Blocks },
       ],
+    },
+    {
+      title: t("sidebar.section.platform", "Platform"),
+      items: [{ label: t("sidebar.nav.settings", "Settings"), href: SUPER_ADMIN_SETTINGS_PATH, icon: Settings }],
     },
   ];
   // The Dashboard link is exact; Agent Config keeps itself highlighted on any page below it.
