@@ -187,30 +187,6 @@ class ModelOut(BaseModel):
     updated_at: datetime
 
 
-# ------------------------------------------------- what a tenant can use now
-class AvailableModelOut(BaseModel):
-    """One row of sa_llm_tenant_available_models. No secret field exists here."""
-
-    model_id: UUID
-    provider_id: UUID
-    provider_code: str
-    provider_name: str
-    model_code: str
-    display_name: str
-    supports_reasoning: bool
-    supported_reasoning_efforts: list[str] | None
-    default_reasoning_effort: str | None
-    supports_vision: bool
-    supports_tools: bool
-    supports_streaming: bool
-    context_window: int | None
-    max_output_tokens: int | None
-    token_limit: int
-    period_start: datetime | None
-    period_end: datetime | None
-    api_base_url: str
-
-
 # ------------------------------------------------- add or edit an LLM in one go
 class SetupNewProvider(BaseModel):
     """A provider that does not exist yet."""

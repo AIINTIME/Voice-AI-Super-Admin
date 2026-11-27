@@ -1,5 +1,6 @@
 """The one access rule (spec tests 1 to 8, 17, 18), checked against the real database view and function."""
 
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import text
@@ -107,14 +108,33 @@ def test_credit_status_does_not_affect_access_in_this_phase(world):
     assert usable(world, world.tenant_a, model)
 
 
-def test_function_and_view_agree(world):
+def test_usable_ids_and_can_use_agree(world):
+    from sqlalchemy.orm import Session
+
+    from app.modules.llm_registry import access
+
     model = ready(world)
-    with world.engine.connect() as c:
-        in_view = c.execute(text("SELECT count(*) FROM sa_llm_tenant_available_models WHERE tenant_id=:t AND model_id=:m"), {"t": world.tenant_a, "m": model}).scalar()
-    assert in_view == 1 and usable(world, world.tenant_a, model)
+    other = world.make_model("not-given")  # exists, but was never given to tenant A
+    with Session(world.engine) as db:
+        ids = access.usable_model_ids(db, world.tenant_a)
+        assert ids == {uuid.UUID(model)}
+        assert access.can_use_model(db, world.tenant_a, uuid.UUID(model)) is True
+        assert access.can_use_model(db, world.tenant_a, uuid.UUID(other)) is False
+        assert access.usable_model_ids(db, world.tenant_b) == set()  # nothing leaks to another tenant
 
 
-def test_view_never_exposes_key_columns(engine):
+def test_there_is_no_view_and_no_function_any_more(engine):
+    """One table holds the assignment (sa_tenant_llm_allocations). The rule is code, not a database object."""
     with engine.connect() as c:
-        columns = {r[0] for r in c.execute(text("SELECT column_name FROM information_schema.columns WHERE table_name='sa_llm_tenant_available_models'"))}
-    assert not {"encrypted_api_key", "encryption_nonce", "credential_name"} & columns
+        views = c.execute(text("SELECT count(*) FROM pg_views WHERE viewname = 'sa_llm_tenant_available_models'")).scalar()
+        functions = c.execute(text("SELECT count(*) FROM pg_proc WHERE proname = 'sa_llm_can_use_model'")).scalar()
+    assert (views, functions) == (0, 0)
+
+
+def test_the_rule_is_a_single_query_over_the_three_real_tables():
+    from app.modules.llm_registry import access
+
+    sql = access.USABLE_MODELS_SQL
+    for table in ("sa_tenant_llm_allocations", "sa_llm_models", "sa_llm_providers"):
+        assert table in sql
+    assert "sa_llm_tenant_available_models" not in sql

@@ -32,6 +32,7 @@ MIGRATIONS = [
     VERSIONS / "c9a4e2d7f136_sa_llm_key_status.py",
     VERSIONS / "d3e7b1f5a924_sa_llm_delete_audit_actions.py",
     VERSIONS / "e5a1c8d2f937_sa_llm_model_url.py",
+    VERSIONS / "f7c2d9a4b618_sa_llm_drop_access_view.py",
 ]
 ACTOR = "super@example.com"
 DEFAULT_URL = "https://api.example.com/v1"

@@ -78,7 +78,8 @@ def test_agent_config_no_longer_lists_the_deleted_models(stocked):
     delete(w, w.provider, "OpenAI")
     listed = {m["model_code"] for m in w.client.get(f"/api/tenants/{w.tenant_a}/llm-models").json()["models"]}
     assert listed == {"keep"}
-    assert w.client.get(f"/api/tenants/{w.tenant_a}/llm-available-models").json()[0]["model_code"] == "keep"
+    usable = [m["model_code"] for m in w.client.get(f"/api/tenants/{w.tenant_a}/llm-models").json()["models"] if m["is_usable"]]
+    assert usable == ["keep"]
 
 
 def test_the_same_code_can_be_added_again_afterwards(stocked):

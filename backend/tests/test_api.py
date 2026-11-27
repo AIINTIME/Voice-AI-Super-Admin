@@ -21,7 +21,8 @@ def test_9_tenant_a_cannot_read_tenant_b_allocations(world):
     b_rows = world.client.get(f"/api/tenants/{world.tenant_b}/llm-allocations").json()
     assert a_rows == []
     assert [r["token_limit"] for r in b_rows] == [777]
-    assert world.client.get(f"/api/tenants/{world.tenant_a}/llm-available-models").json() == []
+    a_models = world.client.get(f"/api/tenants/{world.tenant_a}/llm-models").json()["models"]
+    assert a_models and all(m["enabled"] is False and m["is_usable"] is False for m in a_models)  # B's model is not A's
 
 
 def test_10_tenant_a_cannot_use_tenant_b_allocation(world):
@@ -112,7 +113,7 @@ def _every_response(w):
         w.client.get("/api/llm/models"),
         w.client.get(f"/api/llm/models/{model}"),
         w.client.get(f"/api/tenants/{w.tenant_a}/llm-allocations"),
-        w.client.get(f"/api/tenants/{w.tenant_a}/llm-available-models"),
+        w.client.get(f"/api/tenants/{w.tenant_a}/llm-models"),
         w.client.patch(f"/api/llm-allocations/{allocation}", json={"token_limit": 9}),
     ]
     assert all(c.status_code == 200 for c in calls), [c.text for c in calls]
@@ -333,7 +334,7 @@ ROUTES = [
     ("get", "/api/llm/models"), ("post", "/api/llm/models"), ("patch", "/api/llm/models/{p}"),
     ("patch", "/api/llm/models/{p}/status"), ("patch", "/api/llm/models/{p}/deprecate"),
     ("get", "/api/tenants/{p}/llm-allocations"), ("post", "/api/tenants/{p}/llm-allocations"),
-    ("get", "/api/tenants/{p}/llm-available-models"), ("get", "/api/tenants/{p}/llm-models"), ("put", "/api/tenants/{p}/llm-models"), ("patch", "/api/llm-allocations/{p}"),
+    ("get", "/api/tenants/{p}/llm-models"), ("put", "/api/tenants/{p}/llm-models"), ("patch", "/api/llm-allocations/{p}"),
     ("patch", "/api/llm-allocations/{p}/status"),
 ]
 
@@ -393,3 +394,35 @@ def test_a_new_provider_cannot_be_created_on(world):
     r = world.client.post("/api/llm/providers", json={"provider_code": "fresh", "display_name": "Fresh", "is_active": True})
     assert r.status_code == 409
     assert world.client.post("/api/llm/providers", json={"provider_code": "fresh", "display_name": "Fresh"}).status_code == 201
+
+
+def test_the_removed_preview_route_is_gone(world):
+    """GET .../llm-available-models read the view. The view is gone, and so is the route. Agent Config uses .../llm-models."""
+    assert world.client.get("/api/tenants/" + str(world.tenant_a) + "/llm-available-models").status_code == 404
+    assert world.client.get("/api/tenants/" + str(world.tenant_a) + "/llm-models").status_code == 200
+
+
+def test_every_llm_route_is_registered_once_with_the_methods_the_screens_use():
+    """The routes the frontend calls all exist, and none is registered twice."""
+    from app.main import app
+
+    seen: dict[tuple[str, str], int] = {}
+    for route in app.routes:
+        for method in getattr(route, "methods", None) or ():
+            seen[(method, route.path)] = seen.get((method, route.path), 0) + 1
+    assert [k for k, n in seen.items() if n > 1] == []
+    wanted = [
+        ("GET", "/api/llm/providers"), ("POST", "/api/llm/providers"), ("POST", "/api/llm/providers/setup"),
+        ("GET", "/api/llm/providers/{provider_id}"), ("PATCH", "/api/llm/providers/{provider_id}"),
+        ("PATCH", "/api/llm/providers/{provider_id}/status"), ("DELETE", "/api/llm/providers/{provider_id}"),
+        ("GET", "/api/llm/providers/{provider_id}/delete-impact"),
+        ("PUT", "/api/llm/providers/{provider_id}/credential"), ("DELETE", "/api/llm/providers/{provider_id}/credential"),
+        ("POST", "/api/llm/providers/{provider_id}/credential/validate"),
+        ("GET", "/api/llm/models"), ("POST", "/api/llm/models"), ("GET", "/api/llm/models/{model_id}"),
+        ("PATCH", "/api/llm/models/{model_id}"), ("PATCH", "/api/llm/models/{model_id}/status"), ("PATCH", "/api/llm/models/{model_id}/deprecate"),
+        ("GET", "/api/tenants/{tenant_id}/llm-models"), ("PUT", "/api/tenants/{tenant_id}/llm-models"),
+        ("GET", "/api/tenants/{tenant_id}/llm-allocations"), ("POST", "/api/tenants/{tenant_id}/llm-allocations"),
+        ("PATCH", "/api/llm-allocations/{allocation_id}"), ("PATCH", "/api/llm-allocations/{allocation_id}/status"),
+    ]
+    assert [w for w in wanted if w not in seen] == []
+    assert ("GET", "/api/tenants/{tenant_id}/llm-available-models") not in seen

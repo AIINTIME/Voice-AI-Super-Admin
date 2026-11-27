@@ -69,7 +69,7 @@ class TenantModelOut(BaseModel):
     provider_has_key: bool
     model_is_active: bool
     is_deprecated: bool
-    # Enabled AND everything else the access rule needs, as the database view works it out.
+    # Enabled AND everything else the access rule needs (provider on with a key, model on and not deprecated, dates). See llm_registry/access.py.
     is_usable: bool
 
 

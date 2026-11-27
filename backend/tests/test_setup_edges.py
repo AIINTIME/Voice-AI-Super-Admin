@@ -179,7 +179,8 @@ def test_a_newly_added_model_is_not_given_to_any_tenant(world, monkeypatch):
     stub(monkeypatch, codes={"added"})
     setup(world, {"provider_id": str(world.provider), "models": [model("added")]})
     assert world.client.get("/api/tenants/" + str(world.tenant_a) + "/llm-allocations").json() == []
-    assert world.client.get("/api/tenants/" + str(world.tenant_a) + "/llm-available-models").json() == []
+    listed = world.client.get("/api/tenants/" + str(world.tenant_a) + "/llm-models").json()["models"]
+    assert listed and all(m["enabled"] is False and m["is_usable"] is False for m in listed)
 
 
 def test_a_rename_needs_no_call_so_a_provider_that_is_down_cannot_block_it(world, monkeypatch):
