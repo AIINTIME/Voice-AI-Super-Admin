@@ -1,16 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FlaskConical, Plus } from "lucide-react";
+import { FlaskConical } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
+import { useFillHeight } from "@/app/common/lib/use-fill-height";
 import { cn } from "@/app/common/lib/utils";
-import { BlueButton } from "@/app/components/ui/blue-button";
 import { LlmDeleteDialog } from "@/app/components/settings/llm-delete-dialog";
+import { LlmViewDrawer } from "@/app/components/settings/llm-view-drawer";
 import { LlmFormModal } from "@/app/components/settings/llm-form-modal";
 import { LLM_LIST_COLUMNS, LlmProviderRow } from "@/app/components/settings/llm-provider-row";
 import type { LlmProvider, ProviderSettingsApi } from "@/app/components/settings/llm-providers-api";
 import { KIND_COPY, type SettingsKind } from "@/app/components/settings/provider-kinds";
 import { StatusToast, type ToastMessage } from "@/app/components/ui/status-toast";
+
+/** Room kept under the list card: the page padding and the shell edge. */
+const LIST_BOTTOM_GAP = 24;
+const LIST_MIN_HEIGHT = 300;
 
 /**
  * One tab of Settings: the providers of one kind (LLMs, speech to text or text to speech). The same screens serve all three.
@@ -22,15 +27,33 @@ import { StatusToast, type ToastMessage } from "@/app/components/ui/status-toast
  * `api` is the server this tab talks to. LLMs pass the real one. Speech to text and text to speech pass a sample one in memory
  * until their backend exists, and `sample` shows a notice saying so.
  */
-export function ProviderSettingsTab({ kind, api, sample = false }: { kind: SettingsKind; api: ProviderSettingsApi; sample?: boolean }) {
+export function ProviderSettingsTab({
+  kind,
+  api,
+  sample = false,
+  addOpen = false,
+  onAddClose,
+}: {
+  kind: SettingsKind;
+  api: ProviderSettingsApi;
+  sample?: boolean;
+  /** True while the Add form should be open. The Add button is in the page header, so the page owns this. */
+  addOpen?: boolean;
+  onAddClose?: () => void;
+}) {
   const t = useT();
   const copy = KIND_COPY[kind];
+  // The list card reaches the bottom of the window and the rows scroll inside it.
+  const { ref: cardRef, height: cardHeight } = useFillHeight<HTMLDivElement>(LIST_BOTTOM_GAP, LIST_MIN_HEIGHT);
   const [providers, setProviders] = useState<LlmProvider[] | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
-  /** The Add or Edit form, when open. */
-  const [form, setForm] = useState<{ mode: "add" } | { mode: "edit"; provider: LlmProvider } | null>(null);
+  /** The Edit form, when open. The Add form is opened from the page header (`addOpen`). */
+  const [editing, setEditing] = useState<LlmProvider | null>(null);
+  /** The provider whose View panel is open. Its Edit button moves to the form. */
+  const [viewing, setViewing] = useState<LlmProvider | null>(null);
+  const form: { mode: "add" } | { mode: "edit"; provider: LlmProvider } | null = editing ? { mode: "edit", provider: editing } : addOpen ? { mode: "add" } : null;
   /** The provider whose hard delete dialog is open. */
   const [deleting, setDeleting] = useState<LlmProvider | null>(null);
 
@@ -83,32 +106,26 @@ export function ProviderSettingsTab({ kind, api, sample = false }: { kind: Setti
           {error}
         </p>
       )}
-      <div className="flex justify-end">
-        <BlueButton onClick={() => setForm({ mode: "add" })} className="h-10 px-4">
-          <Plus size={16} aria-hidden="true" />
-          {t(`superAdmin.llms.add.${kind}`, copy.addLabel)}
-        </BlueButton>
-      </div>
       {providers === null ? (
         !error && <p className="py-12 text-center text-sm text-ink-muted">{t("superAdmin.modules.loading", "Loading...")}</p>
       ) : providers.length === 0 ? (
         <p className="py-12 text-center text-sm text-ink-muted">{t(`superAdmin.llms.none.${kind}`, copy.empty)}</p>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-white bg-white/70 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
-          {/* Column labels. Shown on a wide screen only; on a narrow one each row labels itself. */}
-          <div
-            aria-hidden="true"
-            className={cn("hidden border-b border-ink/10 bg-white/50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted", LLM_LIST_COLUMNS)}
-          >
-            <span>{t("superAdmin.llms.col.provider", "Provider")}</span>
-            <span>{t("superAdmin.llms.col.models", "Models")}</span>
-            <span>{t("superAdmin.llms.col.key", "API key")}</span>
-            <span>{t("superAdmin.llms.col.credit", "Credit")}</span>
-            <span>{t("superAdmin.llms.col.checked", "Last checked")}</span>
-            <span>{t("superAdmin.llms.col.enabled", "Enabled")}</span>
-            <span className="text-right">{t("superAdmin.llms.col.action", "Actions")}</span>
+        <div ref={cardRef} style={{ height: cardHeight }} className="flex flex-col overflow-hidden rounded-2xl border border-white bg-white/70 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
+          {/* Column labels, above the scroll area so the scrollbar starts below them. Shown on a wide screen only; on a narrow one each row labels itself.
+              The wrapper has its own invisible scrollbar, so the labels stay lined up with the rows. */}
+          <div style={{ scrollbarColor: "transparent transparent" }} className="scrollbar-visible hidden shrink-0 overflow-y-scroll overflow-x-hidden border-b border-ink/10 bg-white/50 lg:block [&::-webkit-scrollbar-thumb]:bg-transparent [&::-webkit-scrollbar-track]:bg-transparent">
+            <div aria-hidden="true" className={cn("px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted", LLM_LIST_COLUMNS)}>
+              <span>{t("superAdmin.llms.col.provider", "Provider")}</span>
+              <span>{t("superAdmin.llms.col.models", "Models")}</span>
+              <span>{t("superAdmin.llms.col.key", "API key")}</span>
+              <span>{t("superAdmin.llms.col.credit", "Credit")}</span>
+              <span>{t("superAdmin.llms.col.checked", "Last checked")}</span>
+              <span>{t("superAdmin.llms.col.enabled", "Enabled")}</span>
+              <span className="text-right">{t("superAdmin.llms.col.action", "Actions")}</span>
+            </div>
           </div>
-          <ul aria-label={t(`superAdmin.llms.list.${kind}`, copy.listLabel)} className="divide-y divide-ink/10">
+          <ul aria-label={t(`superAdmin.llms.list.${kind}`, copy.listLabel)} className="scrollbar-visible min-h-0 flex-1 divide-y divide-ink/10 overflow-x-hidden overflow-y-scroll overscroll-contain">
             {providers.map((provider) => (
               <LlmProviderRow
                 key={provider.id}
@@ -117,12 +134,23 @@ export function ProviderSettingsTab({ kind, api, sample = false }: { kind: Setti
                 modelCount={counts[provider.id] ?? 0}
                 onChanged={replace}
                 onNotify={setToast}
-                onEdit={() => setForm({ mode: "edit", provider })}
+                onView={() => setViewing(provider)}
                 onDelete={() => setDeleting(provider)}
               />
             ))}
           </ul>
         </div>
+      )}
+      {viewing && !form && (
+        <LlmViewDrawer
+          api={api}
+          provider={providers?.find((p) => p.id === viewing.id) ?? viewing}
+          onClose={() => setViewing(null)}
+          onEdit={() => {
+            setEditing(viewing);
+            setViewing(null);
+          }}
+        />
       )}
       {form && (
         <LlmFormModal
@@ -131,7 +159,7 @@ export function ProviderSettingsTab({ kind, api, sample = false }: { kind: Setti
           kind={kind}
           mode={form.mode}
           provider={form.mode === "edit" ? form.provider : undefined}
-          onClose={() => setForm(null)}
+          onClose={() => (editing ? setEditing(null) : onAddClose?.())}
           onSaved={() => void reload()}
           onNotify={setToast}
         />

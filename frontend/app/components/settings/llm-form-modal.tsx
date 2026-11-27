@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Plus, ShieldCheck, Trash2, XCircle } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { FieldSelect, ToggleSwitch } from "@/app/components/agent-studio/controls";
-import { Modal } from "@/app/components/modal";
+import { Drawer } from "@/app/components/ui/drawer";
 import { BlueButton } from "@/app/components/ui/blue-button";
 import type { KeyCheck, LlmProvider, ProviderSettingsApi, SetupInput } from "@/app/components/settings/llm-providers-api";
 import { KIND_COPY, type SettingsKind } from "@/app/components/settings/provider-kinds";
@@ -287,13 +287,12 @@ export function LlmFormModal({
   const close = () => (busy ? undefined : onClose());
 
   return (
-    <Modal
+    <Drawer
       open
       onClose={close}
-      dismissOnOverlay={false}
-      width="max-w-[820px]"
+      width="w-[640px] max-w-full"
       title={title}
-      description={
+      subtitle={
         editing
           ? t("superAdmin.llms.form.hintEdit", "Every new model or changed URL is checked against that URL's own model list. Only models it lists are saved.")
           : t("superAdmin.llms.form.hintAdd", "Creates a new provider. To add models to a provider that already exists, use Edit on its row. Every model is checked against its own URL.")
@@ -309,10 +308,9 @@ export function LlmFormModal({
         </>
       }
     >
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-5 px-6 py-5">
         {/* Provider */}
         <fieldset className="flex flex-col gap-3" disabled={busy}>
-          <legend className="mb-1 text-[13px] font-semibold text-ink">{t("superAdmin.llms.form.provider", "Provider")}</legend>
           <div className="grid gap-3 md:grid-cols-2">
             <label className="flex min-w-0 flex-col gap-1.5">
               <span className="text-[12.5px] font-medium text-ink">{t("superAdmin.llms.form.name", "Provider name")}</span>
@@ -351,7 +349,6 @@ export function LlmFormModal({
 
         {/* Key */}
         <fieldset className="flex flex-col gap-1.5" disabled={busy}>
-          <legend className="mb-1 text-[13px] font-semibold text-ink">{t("superAdmin.llms.form.key", "API key")}</legend>
           <Field
             label={t("superAdmin.llms.form.keyField", "API key")}
             hint={t("superAdmin.llms.form.keyFieldHint", "Create it in the provider's console and paste it here. It is hidden as you type and never shown again.")}
@@ -416,24 +413,6 @@ export function LlmFormModal({
         {/* Models */}
         <fieldset className="flex flex-col gap-3" disabled={busy}>
           <legend className="mb-1 text-[13px] font-semibold text-ink">{t("superAdmin.llms.form.models", "Models")}</legend>
-          <div className="flex flex-col gap-1.5 rounded-xl bg-white/60 px-3 py-2.5 text-[12px] leading-snug text-ink-muted">
-            <p>
-              <span className="font-semibold text-ink">{t("superAdmin.llms.form.codeWhat", "Model code")}</span>{" "}
-              {t("superAdmin.llms.form.codeWhatBody", "is the exact id the provider uses for the model. Copy it from the provider's own model list. Examples:")}{" "}
-              {KIND_COPY[kind].examples.map((example, index) => (
-                <span key={example.code + example.provider}>
-                  {index > 0 ? ", " : ""}
-                  <span className="font-mono text-ink">{example.code}</span> ({example.provider})
-                </span>
-              ))}
-              .
-            </p>
-            <p>
-              <span className="font-semibold text-ink">{t("superAdmin.llms.form.urlWhat", "API URL")}</span>{" "}
-              {t("superAdmin.llms.form.urlWhatBody", "is where that model is called. Most models of a provider share one URL. If some use another, add it on any row with Add new URL, then pick it for those models.")}
-            </p>
-            <p>{t("superAdmin.llms.form.checkWhat", "On save every code is checked against its URL. A code the provider does not list is marked in red and not saved.")}</p>
-          </div>
           {loadingRows ? (
             <p className="py-4 text-center text-sm text-ink-muted">{t("superAdmin.llms.form.loading", "Loading models...")}</p>
           ) : (
@@ -565,6 +544,6 @@ export function LlmFormModal({
           </p>
         )}
       </div>
-    </Modal>
+    </Drawer>
   );
 }

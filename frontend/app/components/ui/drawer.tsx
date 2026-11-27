@@ -26,9 +26,12 @@ export function Drawer({
   subtitle,
   width = "w-[520px]",
   headerActions,
+  footer,
   children,
 }: {
   open: boolean;
+  /** Pinned under the scrolling body, for the buttons of a form. */
+  footer?: React.ReactNode;
   onClose: () => void;
   title: string;
   subtitle?: string;
@@ -78,7 +81,7 @@ export function Drawer({
       >
         <div className="flex shrink-0 items-start justify-between border-b border-ink/10 px-6 py-4">
           <div>
-            <h2 className="font-display text-lg font-bold tracking-tight text-ink">
+            <h2 className="font-display text-lg font-bold leading-[1.4] tracking-tight text-ink">
               {shown.title}
             </h2>
             {shown.subtitle && (
@@ -103,6 +106,7 @@ export function Drawer({
         <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
           {shown.children}
         </div>
+        {footer && <div className="flex shrink-0 justify-end gap-2.5 border-t border-ink/10 px-6 py-4">{footer}</div>}
       </div>
     </div>
     </Portal>

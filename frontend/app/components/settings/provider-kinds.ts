@@ -17,7 +17,7 @@ export interface KindCopy {
 export const KIND_COPY: Record<SettingsKind, KindCopy> = {
   llm: {
     tab: "LLMs",
-    addLabel: "Add LLM",
+    addLabel: "Add LLM Provider",
     listLabel: "LLM providers",
     empty: "No LLM providers are set up yet.",
     examples: [
