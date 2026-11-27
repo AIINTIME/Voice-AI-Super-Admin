@@ -145,3 +145,35 @@ export const getLlmProviderDeleteImpact = (id: string) => request<DeleteImpact>(
  *  `confirmName` must be the provider's name exactly; the server checks it too. */
 export const deleteLlmProvider = (id: string, confirmName: string) =>
   request<DeleteResult>(`/llm/providers/${id}?confirm=${encodeURIComponent(confirmName)}`, { method: "DELETE" });
+
+/**
+ * Everything the Settings screens need from a server: the provider list, a row, the Add and Edit form and the delete dialog.
+ * The screens take one of these, so the same screens serve LLMs, speech to text and text to speech.
+ * LLMs use the real one (`llmApi`). Speech to text and text to speech use a sample one in memory (speech-sample-api.ts) until
+ * their backend exists. When it does, only that object is replaced.
+ */
+export interface ProviderSettingsApi {
+  listProviders(): Promise<LlmProvider[]>;
+  /** Provider id -> how many models it has. */
+  countModels(): Promise<Record<string, number>>;
+  listModels(providerId: string): Promise<LlmModelRow[]>;
+  setStatus(id: string, isActive: boolean): Promise<LlmProvider>;
+  removeKey(id: string): Promise<LlmProvider>;
+  checkKey(id: string): Promise<KeyCheck>;
+  setup(input: SetupInput): Promise<SetupResult>;
+  deleteImpact(id: string): Promise<DeleteImpact>;
+  deleteProvider(id: string, confirmName: string): Promise<DeleteResult>;
+}
+
+/** The real LLM server. */
+export const llmApi: ProviderSettingsApi = {
+  listProviders: listLlmProviders,
+  countModels: countModelsByProvider,
+  listModels: listLlmModels,
+  setStatus: setLlmProviderStatus,
+  removeKey: removeLlmProviderKey,
+  checkKey: validateLlmProviderKey,
+  setup: setupLlm,
+  deleteImpact: getLlmProviderDeleteImpact,
+  deleteProvider: deleteLlmProvider,
+};

@@ -7,7 +7,7 @@ import { Tag, ToggleSwitch } from "@/app/components/agent-studio/controls";
 import { ProviderMark } from "@/app/components/agent-studio/provider-icon";
 import { Modal } from "@/app/components/modal";
 import { BlueButton } from "@/app/components/ui/blue-button";
-import { setLlmProviderStatus, type CreditStatus, type LlmProvider } from "@/app/components/settings/llm-providers-api";
+import type { CreditStatus, LlmProvider, ProviderSettingsApi } from "@/app/components/settings/llm-providers-api";
 import type { ToastMessage } from "@/app/components/ui/status-toast";
 
 /** The columns of the list. The header row in the tab uses the same one, so the labels line up with the cells. */
@@ -19,7 +19,7 @@ const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.mess
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : null);
 
 /**
- * One provider as a row of the Settings > LLMs list: its state, the on/off switch, and an Edit button.
+ * One provider as a row of a Settings list (LLMs, STT or TTS): its state, the on/off switch, and Edit and Delete buttons.
  * Edit opens the form where the provider, its models and its API key are changed, checked and removed. Delete opens the hard
  * delete dialog (the provider, its key, its models and every tenant's access to them, for good).
  *
@@ -29,6 +29,7 @@ const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : nul
  * - Removing the key (in Edit) switches it off.
  */
 export function LlmProviderRow({
+  api,
   provider,
   modelCount,
   onChanged,
@@ -36,6 +37,8 @@ export function LlmProviderRow({
   onEdit,
   onDelete,
 }: {
+  /** The server this list talks to: the real one for LLMs, a sample one for speech. */
+  api: ProviderSettingsApi;
   provider: LlmProvider;
   modelCount: number;
   onChanged: (next: LlmProvider) => void;
@@ -70,7 +73,7 @@ export function LlmProviderRow({
   const setStatus = async (on: boolean) => {
     setBusy(true);
     try {
-      const next = await setLlmProviderStatus(provider.id, on);
+      const next = await api.setStatus(provider.id, on);
       onChanged(next);
       onNotify({ tone: "success", text: `${name} ${on ? t("superAdmin.llms.switchedOn", "switched on.") : t("superAdmin.llms.switchedOff", "switched off.")}` });
     } catch (e) {

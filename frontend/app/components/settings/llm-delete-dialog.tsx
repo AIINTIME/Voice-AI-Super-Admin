@@ -5,13 +5,7 @@ import { AlertTriangle, Trash2 } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { Modal } from "@/app/components/modal";
 import { BlueButton } from "@/app/components/ui/blue-button";
-import {
-  deleteLlmProvider,
-  getLlmProviderDeleteImpact,
-  type DeleteImpact,
-  type DeleteResult,
-  type LlmProvider,
-} from "@/app/components/settings/llm-providers-api";
+import type { DeleteImpact, DeleteResult, LlmProvider, ProviderSettingsApi } from "@/app/components/settings/llm-providers-api";
 
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -20,10 +14,12 @@ const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.mess
  * off until the provider's name is typed. Nothing is changed until Delete is pressed, and it cannot be undone.
  */
 export function LlmDeleteDialog({
+  api,
   provider,
   onClose,
   onDeleted,
 }: {
+  api: ProviderSettingsApi;
   provider: LlmProvider;
   onClose: () => void;
   onDeleted: (result: DeleteResult) => void;
@@ -36,13 +32,14 @@ export function LlmDeleteDialog({
 
   useEffect(() => {
     let cancelled = false;
-    getLlmProviderDeleteImpact(provider.id)
+    api
+      .deleteImpact(provider.id)
       .then((data) => !cancelled && setImpact(data))
       .catch((e) => !cancelled && setProblem(messageOf(e, t("superAdmin.llms.delete.loadFailed", "Could not work out what this would remove."))));
     return () => {
       cancelled = true;
     };
-  }, [provider.id, t]);
+  }, [api, provider.id, t]);
 
   const name = provider.display_name;
   const matches = typed.trim() === name;
@@ -52,7 +49,7 @@ export function LlmDeleteDialog({
     setBusy(true);
     setProblem(null);
     try {
-      onDeleted(await deleteLlmProvider(provider.id, typed.trim()));
+      onDeleted(await api.deleteProvider(provider.id, typed.trim()));
     } catch (e) {
       setProblem(messageOf(e, t("superAdmin.llms.failed", "That did not work. Try again.")));
       setBusy(false);

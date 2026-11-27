@@ -6,15 +6,8 @@ import { useT } from "@/app/common/lib/i18n/language-provider";
 import { FieldSelect, ToggleSwitch } from "@/app/components/agent-studio/controls";
 import { Modal } from "@/app/components/modal";
 import { BlueButton } from "@/app/components/ui/blue-button";
-import {
-  listLlmModels,
-  removeLlmProviderKey,
-  setupLlm,
-  validateLlmProviderKey,
-  type KeyCheck,
-  type LlmProvider,
-  type SetupInput,
-} from "@/app/components/settings/llm-providers-api";
+import type { KeyCheck, LlmProvider, ProviderSettingsApi, SetupInput } from "@/app/components/settings/llm-providers-api";
+import { KIND_COPY, type SettingsKind } from "@/app/components/settings/provider-kinds";
 
 const INPUT = "glass-pill h-10 w-full rounded-xl px-3 text-[13px] text-ink outline-none disabled:opacity-60";
 const CODE_PATTERN = /^[a-z0-9][a-z0-9_-]{1,49}$/;
@@ -79,12 +72,17 @@ const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.mess
  * Add always creates a NEW provider. To add models to one that exists, use Edit. The key is write only and starts empty.
  */
 export function LlmFormModal({
+  api,
+  kind,
   mode,
   provider,
   onClose,
   onSaved,
   onNotify,
 }: {
+  /** The server this form talks to: the real one for LLMs, a sample one for speech. */
+  api: ProviderSettingsApi;
+  kind: SettingsKind;
   mode: "add" | "edit";
   /** The provider being edited. */
   provider?: LlmProvider;
@@ -123,7 +121,8 @@ export function LlmFormModal({
   useEffect(() => {
     if (!editId) return;
     let cancelled = false;
-    listLlmModels(editId)
+    api
+      .listModels(editId)
       .then((models) => {
         if (cancelled) return;
         setRows(
@@ -145,7 +144,7 @@ export function LlmFormModal({
     return () => {
       cancelled = true;
     };
-  }, [editId, t]);
+  }, [api, editId, t]);
 
   const keyRequired = !hasKey;
   const changedRows = rows.filter((r) => r.modelId && ((r.originalCode && r.code.trim() !== r.originalCode) || (r.originalUrl && cleanUrl(r.url) !== r.originalUrl)));
@@ -196,7 +195,7 @@ export function LlmFormModal({
 
     setBusy(true);
     try {
-      const result = await setupLlm(input);
+      const result = await api.setup(input);
       // The server's reason for a model is keyed by its code and URL, so two rows with one code get their own.
       const reasons = new Map(result.rejected.map((r) => [r.model_code, r.reason]));
       setOutcome({ saved: result.saved, detail: result.detail });
@@ -254,7 +253,7 @@ export function LlmFormModal({
     setBusy(true);
     setProblem(null);
     try {
-      setKeyCheck(await validateLlmProviderKey(target.id));
+      setKeyCheck(await api.checkKey(target.id));
       onSaved();
     } catch (e) {
       setProblem(messageOf(e, t("superAdmin.llms.failed", "That did not work. Try again.")));
@@ -270,7 +269,7 @@ export function LlmFormModal({
     setProblem(null);
     setConfirmRemove(false);
     try {
-      const next = await removeLlmProviderKey(target.id);
+      const next = await api.removeKey(target.id);
       setHasKey(next.has_credential);
       setKeyCheck(null);
       setDirty(true);
@@ -283,7 +282,7 @@ export function LlmFormModal({
     }
   };
 
-  const title = editing ? `${t("superAdmin.llms.form.editTitle", "Edit")} ${target.display_name}` : t("superAdmin.llms.form.addTitle", "Add LLM");
+  const title = editing ? `${t("superAdmin.llms.form.editTitle", "Edit")} ${target.display_name}` : t("superAdmin.llms.form.addTitle." + kind, KIND_COPY[kind].addLabel);
   const rejectedCount = rows.filter((r) => r.reason).length;
   const close = () => (busy ? undefined : onClose());
 
@@ -421,8 +420,13 @@ export function LlmFormModal({
             <p>
               <span className="font-semibold text-ink">{t("superAdmin.llms.form.codeWhat", "Model code")}</span>{" "}
               {t("superAdmin.llms.form.codeWhatBody", "is the exact id the provider uses for the model. Copy it from the provider's own model list. Examples:")}{" "}
-              <span className="font-mono text-ink">gpt-4o</span> (OpenAI), <span className="font-mono text-ink">claude-sonnet-5</span> (Anthropic),{" "}
-              <span className="font-mono text-ink">gemini-2.5-flash</span> (Google), <span className="font-mono text-ink">openai/gpt-oss-120b</span> (Groq).
+              {KIND_COPY[kind].examples.map((example, index) => (
+                <span key={example.code + example.provider}>
+                  {index > 0 ? ", " : ""}
+                  <span className="font-mono text-ink">{example.code}</span> ({example.provider})
+                </span>
+              ))}
+              .
             </p>
             <p>
               <span className="font-semibold text-ink">{t("superAdmin.llms.form.urlWhat", "API URL")}</span>{" "}
