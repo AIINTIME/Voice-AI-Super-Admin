@@ -1,41 +1,47 @@
-import { ArrowDown, ArrowUp, CircleCheck, Clock, Equal, Minus } from "lucide-react";
+import { CircleCheck, Clock } from "lucide-react";
 import { cn } from "@/app/common/lib/utils";
 import { PRIORITY_LABEL, STATUS_LABEL, type TicketPriority, type TicketSla, type TicketStatus } from "@/app/mockup-data/support-tickets";
 
-/** Fill, border and text per status and priority. Also used to colour the dropdowns in the detail panel. */
+/** Fill and text per status and priority. The dot colour follows the text. */
 export const STATUS_TONE: Record<TicketStatus, string> = {
-  open: "border-[#F0A3A3] bg-[#FBE1E1] text-[#B42318]",
-  "in-progress": "border-[#9CC2F5] bg-[#E1ECFD] text-[#2F6FD6]",
-  "on-hold": "border-[#CDB5F5] bg-[#EFE6FD] text-[#7B4BD6]",
-  resolved: "border-[#7FD1A3] bg-[#DFF4E8] text-[#1B7A47]",
+  open: "bg-[#FBE1E1] text-[#B42318]",
+  "in-progress": "bg-[#E1ECFD] text-[#2F6FD6]",
+  resolved: "bg-[#DFF4E8] text-[#1B7A47]",
 };
 
 export const PRIORITY_TONE: Record<TicketPriority, string> = {
-  high: "border-[#F0A3A3] bg-[#FBE1E1] text-[#B42318]",
-  medium: "border-[#F2C46D] bg-[#FDF1D6] text-[#9A5B00]",
-  low: "border-[#9CC2F5] bg-[#E1ECFD] text-[#2F6FD6]",
+  high: "bg-[#FBE1E1] text-[#B42318]",
+  medium: "bg-[#FDF1D6] text-[#9A5B00]",
+  low: "bg-[#E1ECFD] text-[#2F6FD6]",
 };
 
-const PILL = "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[12px] font-semibold";
+const PILL = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[12.5px] font-semibold";
+
+function Dot() {
+  return <span className="h-2 w-2 shrink-0 rounded-full bg-current" aria-hidden="true" />;
+}
 
 export function StatusPill({ status }: { status: TicketStatus }) {
-  return <span className={cn(PILL, STATUS_TONE[status])}>{STATUS_LABEL[status]}</span>;
+  return (
+    <span className={cn(PILL, STATUS_TONE[status])}>
+      <Dot />
+      {STATUS_LABEL[status]}
+    </span>
+  );
 }
 
 export function PriorityPill({ priority }: { priority: TicketPriority }) {
-  const Icon = priority === "high" ? ArrowUp : priority === "low" ? ArrowDown : Equal;
   return (
     <span className={cn(PILL, PRIORITY_TONE[priority])}>
-      <Icon size={12} strokeWidth={2.6} aria-hidden="true" />
+      <Dot />
       {PRIORITY_LABEL[priority]}
     </span>
   );
 }
 
-/** Time left on the SLA in the list: a clock and hours, a tick when met, a dash when paused. */
+/** Time left on the SLA: a clock and hours, or a tick once it is met. Shown on the SLA Watch tab. */
 export function SlaCell({ sla }: { sla: TicketSla }) {
   if (sla.state === "met") return <CircleCheck size={18} className="text-[#1E9E5A]" aria-label="SLA met" />;
-  if (sla.state === "paused") return <Minus size={16} className="text-ink-muted" aria-label="SLA paused" />;
   const tone = sla.hours <= 2 ? "text-[#B42318]" : sla.hours <= 4 ? "text-[#C26A12]" : "text-ink-muted";
   return (
     <span className={cn("inline-flex items-center gap-1.5 text-[13px] font-semibold", tone)}>

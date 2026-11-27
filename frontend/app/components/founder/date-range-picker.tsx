@@ -39,7 +39,7 @@ function presetRange(days: number): Sel {
 
 /** Date range dropdown with a calendar. Three modes: Range (pick start and end days, or a quick preset),
  *  Month (pick a month of a year) and Year. `value` is the label shown on the button; `onChange` gets the new label. */
-export function DateRangePicker({ value, onChange, label, icon, className, clearClassName, defaultValue }: { value: string; onChange: (label: string) => void; label: string; icon?: ReactNode; className?: string; clearClassName?: string; /** The value the clear button returns to. Defaults to the current month up to today. */ defaultValue?: string }) {
+export function DateRangePicker({ value, onChange, onRange, label, icon, className, clearClassName, defaultValue }: { value: string; onChange: (label: string) => void; /** Also called with the chosen days (start and end, inclusive), or null when the filter is cleared to a default that is not a date range. */ onRange?: (range: { start: Date; end: Date } | null) => void; label: string; icon?: ReactNode; className?: string; clearClassName?: string; /** The value the clear button returns to. Defaults to the current month up to today. */ defaultValue?: string }) {
   const defaultLabel = defaultValue ?? currentMonthToDateLabel();
   const selFor = (label: string): Sel | null => {
     const p = PRESETS.find((x) => x.label === label);
@@ -67,8 +67,9 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
 
-  const commit = (next: string) => {
+  const commit = (next: string, range: Sel | null = null) => {
     onChange(next);
+    onRange?.(range);
     setOpen(false);
   };
 
@@ -83,7 +84,7 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
     setSel({ start, end });
     setAnchor(null);
     setHover(null);
-    commit(rangeLabel(start, end));
+    commit(rangeLabel(start, end), { start, end });
   };
 
   const pickPreset = (p: (typeof PRESETS)[number]) => {
@@ -91,7 +92,7 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
     setSel(r);
     setAnchor(null);
     setView(r.end);
-    commit(p.label);
+    commit(p.label, r);
   };
 
   // Clear filter: back to the default view (the 1st of this month to today unless defaultValue says otherwise).
@@ -103,7 +104,7 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
     setView(n);
     setYearBase(n.getFullYear());
     setYearPage(Math.floor(n.getFullYear() / 12) * 12);
-    commit(defaultLabel);
+    commit(defaultLabel, selFor(defaultLabel));
   };
 
   const shiftMonth = (n: number) => setView((v) => new Date(v.getFullYear(), v.getMonth() + n, 1));
@@ -301,7 +302,7 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
               </div>
               <div className="grid grid-cols-3 gap-1.5">
                 {MONTHS.map((m) => (
-                  <button key={m} type="button" disabled={yearBase === today.getFullYear() && MONTHS.indexOf(m) > today.getMonth()} onClick={() => commit(`${m} ${yearBase}`)} className={cellBtn(value === `${m} ${yearBase}`)}>
+                  <button key={m} type="button" disabled={yearBase === today.getFullYear() && MONTHS.indexOf(m) > today.getMonth()} onClick={() => commit(`${m} ${yearBase}`, { start: new Date(yearBase, MONTHS.indexOf(m), 1), end: new Date(yearBase, MONTHS.indexOf(m) + 1, 0) })} className={cellBtn(value === `${m} ${yearBase}`)}>
                     {m}
                   </button>
                 ))}
@@ -324,7 +325,7 @@ export function DateRangePicker({ value, onChange, label, icon, className, clear
               </div>
               <div className="grid grid-cols-3 gap-1.5">
                 {Array.from({ length: 12 }, (_, i) => yearPage + i).map((y) => (
-                  <button key={y} type="button" disabled={y > today.getFullYear()} onClick={() => commit(String(y))} className={cellBtn(value === String(y))}>
+                  <button key={y} type="button" disabled={y > today.getFullYear()} onClick={() => commit(String(y), { start: new Date(y, 0, 1), end: new Date(y, 11, 31) })} className={cellBtn(value === String(y))}>
                     {y}
                   </button>
                 ))}

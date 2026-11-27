@@ -10,13 +10,13 @@ import { PillTabs, type PillTab } from "@/app/components/pill-tabs";
 import { usePermissionDraft } from "@/app/components/context/use-permission-draft";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { PLATFORM_DEFAULTS, SAMPLE_PERMISSIONS } from "@/app/mockup-data/agent-studio";
-import { FieldSelect } from "@/app/components/agent-studio/controls";
+import { TenantSwitcher, tenantItems } from "@/app/components/tenants/tenant-switcher";
 import { getTenantLlmModels, saveTenantLlmModels, type TenantLlmModels } from "@/app/components/agent-studio/llm-api";
 import { LlmModelsCard } from "@/app/components/agent-studio/llm-models-card";
 import { PermissionsPanel } from "@/app/components/agent-studio/permissions-panel";
 import { AGENT_STUDIO_TABS_ID, samePermissions } from "@/app/components/agent-studio/permissions";
 import type { AgentStudioPermissions, AgentStudioTab } from "@/app/components/agent-studio/types";
-import { TENANT_DB_STATUS_LABEL, listTenants, type Tenant } from "@/app/components/tenants/tenant-api";
+import { listTenants, type Tenant } from "@/app/components/tenants/tenant-api";
 
 /** The saved state of a tenant as a map of model id to on or off. */
 const toMap = (data: TenantLlmModels): Record<string, boolean> => Object.fromEntries(data.models.map((m) => [m.model_id, m.enabled]));
@@ -181,19 +181,7 @@ export default function AgentConfigPage() {
 
   const change = (patch: Partial<AgentStudioPermissions>) => draft.edit((prev) => ({ ...prev, ...patch }));
 
-  const picker = (
-    <FieldSelect
-      label={t("superAdmin.modules.chooseTenant", "Choose a tenant")}
-      value={tenantId}
-      onChange={pickTenant}
-      options={
-        tenants.length === 0
-          ? [{ value: "", label: tenantsLoading ? t("superAdmin.modules.loadingTenants", "Loading tenants...") : t("superAdmin.modules.noTenants", "No tenants yet") }]
-          : tenants.map((x) => ({ value: x.id, label: `${x.name} (${TENANT_DB_STATUS_LABEL[x.status]})` }))
-      }
-      className="w-full [&_select]:h-[52px] [&_select]:rounded-2xl [&_select]:text-[14px]"
-    />
-  );
+  const picker = <TenantSwitcher items={tenantItems(tenants, t("superAdmin.tenants.profile.notSet", "Not set"))} value={tenantId} onChange={pickTenant} loading={tenantsLoading} label={t("superAdmin.modules.chooseTenant", "Choose a tenant")} />;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

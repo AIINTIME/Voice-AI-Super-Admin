@@ -162,7 +162,7 @@ export function AdminSwitcher() {
             ))}
           </div>
 
-          <ul role="listbox" aria-label={t("superAdmin.admins.title", "Admins")} className="scrollbar-thin mt-3 flex max-h-[300px] flex-col gap-1 overflow-y-auto">
+          <ul role="listbox" aria-label={t("superAdmin.admins.title", "Admins")} className="scrollbar-thin -mx-1 mt-2 flex max-h-[300px] flex-col gap-1 overflow-y-auto p-1">
             {visible.length === 0 && <li className="px-2 py-6 text-center text-[13px] text-ink-muted">{t("superAdmin.admins.empty", "No admins match.")}</li>}
             {visible.map((admin, index) => {
               const selected = admin.id === selectedAdmin?.id;
