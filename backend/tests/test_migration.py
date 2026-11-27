@@ -64,5 +64,5 @@ def test_expected_indexes_exist(engine):
     assert {
         "idx_sa_llm_models_provider_id", "idx_sa_llm_models_provider_active",
         "idx_sa_tenant_llm_allocations_tenant_id", "idx_sa_tenant_llm_allocations_tenant_enabled",
-        "uq_sa_llm_providers_provider_code", "uq_sa_llm_models_provider_code", "uq_sa_tenant_llm_allocations_tenant_model",
+        "uq_sa_llm_providers_provider_code", "uq_sa_llm_models_provider_code_url", "uq_sa_tenant_llm_allocations_tenant_model",
     } <= indexes

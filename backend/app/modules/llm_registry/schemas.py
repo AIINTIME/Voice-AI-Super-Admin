@@ -13,6 +13,7 @@ from app.modules.llm_registry.validators import UnsafeUrlError, check_base_url_s
 
 CreditStatus = Literal["available", "exhausted", "unknown"]
 KeyStatus = Literal["unchecked", "valid", "rejected"]
+MAX_URLS_PER_REQUEST = 10
 
 
 def _clean_url(value: str | None) -> str | None:
@@ -24,17 +25,22 @@ def _clean_url(value: str | None) -> str | None:
         raise ValueError(str(exc)) from None
 
 
+def _clean_required_url(value: str) -> str:
+    """The same checks, for a URL that must be there."""
+    cleaned = _clean_url(value)
+    if cleaned is None:
+        raise ValueError("Enter the API URL")
+    return cleaned
+
+
 # ---------------------------------------------------------------- providers
 class ProviderCreate(BaseModel):
     provider_code: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{1,49}$")
     display_name: str = Field(min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=2000)
-    api_base_url: str | None = Field(default=None, max_length=500)
     sort_order: int = Field(default=0, ge=0, le=100000)
     # A provider switches on when its first key is added, so a new one is always created off.
     is_active: bool = False
-
-    _url = field_validator("api_base_url")(_clean_url)
 
 
 class ProviderUpdate(BaseModel):
@@ -44,11 +50,8 @@ class ProviderUpdate(BaseModel):
 
     display_name: str | None = Field(default=None, min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=2000)
-    api_base_url: str | None = Field(default=None, max_length=500)
     sort_order: int | None = Field(default=None, ge=0, le=100000)
     credit_available_status: CreditStatus | None = None
-
-    _url = field_validator("api_base_url")(_clean_url)
 
 
 class StatusRequest(BaseModel):
@@ -73,9 +76,10 @@ class ProviderOut(BaseModel):
     provider_code: str
     display_name: str
     description: str | None
-    api_base_url: str | None
     is_active: bool
     sort_order: int
+    # The distinct API URLs of this provider's models. The URL belongs to the model, so a provider has as many as its models use.
+    model_urls: list[str]
     has_credential: bool
     credential_name: str | None
     key_status: KeyStatus
@@ -113,7 +117,11 @@ class _ModelFields(BaseModel):
 class ModelCreate(_ModelFields):
     provider_id: UUID
     model_code: str = Field(min_length=1, max_length=150, pattern=r"^\S+$")
+    # Where this model is called. Not checked against the provider here: use the Add LLM / Edit form (setup) for that.
+    api_base_url: str = Field(min_length=1, max_length=500)
     is_active: bool = True
+
+    _url = field_validator("api_base_url")(_clean_required_url)
 
     @model_validator(mode="after")
     def _reasoning(self) -> "ModelCreate":
@@ -161,6 +169,7 @@ class ModelOut(BaseModel):
     model_code: str
     display_name: str
     description: str | None
+    api_base_url: str
     supports_reasoning: bool
     supported_reasoning_efforts: list[str] | None
     default_reasoning_effort: str | None
@@ -199,3 +208,133 @@ class AvailableModelOut(BaseModel):
     token_limit: int
     period_start: datetime | None
     period_end: datetime | None
+    api_base_url: str
+
+
+# ------------------------------------------------- add or edit an LLM in one go
+class SetupNewProvider(BaseModel):
+    """A provider that does not exist yet."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider_code: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{1,49}$")
+    display_name: str = Field(min_length=1, max_length=100)
+    description: str | None = Field(default=None, max_length=2000)
+
+
+class SetupProviderEdit(BaseModel):
+    """Changes to an existing provider. Only the fields sent are changed. provider_code never changes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    display_name: str | None = Field(default=None, min_length=1, max_length=100)
+    description: str | None = Field(default=None, max_length=2000)
+
+
+class SetupModel(BaseModel):
+    """One model row of the form. model_id is set for a model that already exists (edit)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    model_id: UUID | None = None
+    model_code: str = Field(min_length=1, max_length=150, pattern=r"^\S+$")
+    display_name: str = Field(min_length=1, max_length=150)
+    description: str | None = Field(default=None, max_length=2000)
+    # The full URL this model is called at. The model is checked by asking this URL for its model list.
+    api_base_url: str = Field(min_length=1, max_length=500)
+    # Edit only. A new model starts on.
+    is_active: bool | None = None
+
+    _url = field_validator("api_base_url")(_clean_required_url)
+
+
+class SetupRequest(BaseModel):
+    """Add or edit an LLM: the provider, its API key and its models, saved together.
+
+    Send provider_id to work on an existing provider, or provider to make a new one. A key is needed for a new provider and for
+    one that has none; for one that has a key, leave api_key out to keep it.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider_id: UUID | None = None
+    provider: SetupNewProvider | None = None
+    provider_edit: SetupProviderEdit | None = None
+    api_key: str | None = Field(default=None, max_length=4096, repr=False)
+    credential_name: str | None = Field(default=None, max_length=100)
+    models: list[SetupModel] = Field(default_factory=list, max_length=100)
+
+    @field_validator("api_key")
+    @classmethod
+    def _key(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        value = value.strip()
+        if len(value) < 8 or any(ch.isspace() for ch in value):
+            raise ValueError("The API key looks invalid")
+        return value
+
+    @model_validator(mode="after")
+    def _shape(self) -> "SetupRequest":
+        if (self.provider_id is None) == (self.provider is None):
+            raise ValueError("Send either provider_id (existing provider) or provider (new provider)")
+        if self.provider is not None and self.provider_edit is not None:
+            raise ValueError("provider_edit is for an existing provider")
+        pairs = [(m.model_code, m.api_base_url) for m in self.models]
+        if len(set(pairs)) != len(pairs):
+            raise ValueError("Each model can appear once at the same URL")
+        ids = [m.model_id for m in self.models if m.model_id is not None]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Each model can appear once")
+        if self.provider is not None and any(m.model_id is not None for m in self.models):
+            raise ValueError("A new provider has no existing models")
+        if len({m.api_base_url for m in self.models}) > MAX_URLS_PER_REQUEST:
+            # Each distinct URL is one call to a provider, so this keeps one request from fanning out.
+            raise ValueError("A request can use at most " + str(MAX_URLS_PER_REQUEST) + " different URLs")
+        if self.provider is not None and not self.models:
+            # A URL is needed to check the key, and the URL belongs to a model.
+            raise ValueError("Add at least one model: its URL is used to check the key")
+        return self
+
+
+class DeleteImpactTenant(BaseModel):
+    id: str
+    name: str
+
+
+class DeleteImpact(BaseModel):
+    """What a hard delete of a provider would remove. Read only: asking changes nothing."""
+
+    provider_id: UUID
+    provider_code: str
+    display_name: str
+    has_credential: bool
+    model_count: int
+    model_codes: list[str]
+    allocation_count: int
+    # The tenants that would lose access to a model.
+    tenants: list[DeleteImpactTenant]
+
+
+class DeleteResult(BaseModel):
+    provider_code: str
+    models_deleted: int
+    allocations_deleted: int
+    tenants_affected: int
+
+
+class RejectedModel(BaseModel):
+    model_code: str
+    reason: str
+
+
+class SetupResult(BaseModel):
+    # False when nothing was written (key rejected, or the provider could not be reached).
+    saved: bool
+    # One short sentence about the outcome. Never holds text from the provider's reply.
+    detail: str
+    provider: ProviderOut | None
+    # Every model of the provider after this call.
+    models: list[ModelOut]
+    saved_model_codes: list[str]
+    rejected: list[RejectedModel]

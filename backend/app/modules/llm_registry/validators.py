@@ -1,6 +1,6 @@
 """Checks a stored provider key against the provider, and guards the address it is sent to.
 
-The Super Admin can edit a provider's api_base_url, and validation sends the decrypted key there. So the address is untrusted:
+The Super Admin types each model's API URL, and validation sends the decrypted key there. So the address is untrusted:
 https only, no private, loopback or link-local hosts, no redirects, short timeout. Nothing from the provider's reply body is
 returned or logged, because a reply can echo the key.
 
@@ -20,6 +20,26 @@ from urllib.parse import urlparse
 logger = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 10
+
+# Sent on every call to a provider. Python's default agent is blocked by some providers' firewalls (Groq answers 403 "error 1010").
+USER_AGENT = "HiHelloSuperAdmin/1.0 (model registry check)"
+
+FIREWALL_MESSAGE = "The provider's firewall blocked the check. This is not a key problem. Try again, or ask the provider to allow it"
+
+
+def is_firewall_block(exc: "urllib.error.HTTPError") -> bool:
+    """Is this 403 a firewall page (Cloudflare "error 1010" and similar) and not the provider saying the key is wrong?
+
+    Reads at most 300 bytes of the reply, only to classify it. The text is never logged, stored or returned, because a reply can
+    echo secrets. An unreadable reply counts as a plain 403.
+    """
+    if exc.code != 403:
+        return False
+    try:
+        body = exc.read(300).decode("utf-8", "replace").lower()
+    except Exception:  # noqa: BLE001 - no body, closed, or not readable: treat as a plain 403
+        return False
+    return "cloudflare" in body or "error 1010" in body or "error code: 1010" in body or "error-1010" in body
 
 
 class UnsafeUrlError(ValueError):
@@ -45,6 +65,9 @@ def check_base_url_syntax(url: str) -> str:
         raise UnsafeUrlError("The API base URL must start with https://")
     if not parsed.hostname or parsed.username or parsed.password:
         raise UnsafeUrlError("The API base URL must be a plain host name")
+    if parsed.query or parsed.fragment or parsed.params or any(ch.isspace() for ch in url.strip()):
+        # The model list is asked at "<url>/models", so a query string or a fragment would land in the middle of the address.
+        raise UnsafeUrlError("The API URL must not contain spaces, a query string or a fragment")
     host = parsed.hostname.lower()
     if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
         raise UnsafeUrlError("The API base URL must be a public host")
@@ -54,7 +77,8 @@ def check_base_url_syntax(url: str) -> str:
     except ValueError as exc:
         if isinstance(exc, UnsafeUrlError):
             raise
-    return url.strip().rstrip("/")
+    # The scheme and host are not case sensitive, so they are written in lower case: the same address is then always the same text.
+    return "https://" + parsed.netloc.lower() + parsed.path.rstrip("/")
 
 
 def check_base_url_resolves_public(url: str) -> None:
@@ -118,12 +142,15 @@ def validate_key(provider_code: str, base_url: str | None, api_key: str) -> Vali
 
     request = _request_for(provider_code, base_url, api_key)
     request.add_header("Accept", "application/json")
+    request.add_header("User-Agent", USER_AGENT)
     try:
         with _opener.open(request, timeout=TIMEOUT_SECONDS) as response:
             response.read(1)  # drain nothing useful; the body is never kept
             ok = 200 <= response.status < 300
             return ValidationResult(ok, "The provider accepted the key", "valid" if ok else "inconclusive", "available" if ok else None)
     except urllib.error.HTTPError as exc:
+        if is_firewall_block(exc):
+            return ValidationResult(False, FIREWALL_MESSAGE)
         if exc.code in (401, 403):
             return ValidationResult(False, "The provider rejected the key. It may be wrong or revoked", "rejected")
         if exc.code == 429:

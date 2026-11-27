@@ -6,7 +6,7 @@ import socket
 import pytest
 from sqlalchemy import text
 
-from app.modules.llm_registry import validators
+from app.modules.llm_registry import catalog, validators
 from tests.conftest import ACTOR, usable
 
 SECRET = "sk-test-SECRETVALUE123"
@@ -84,8 +84,10 @@ def test_unknown_tenant_or_model_is_404(world):
 def test_duplicate_provider_or_model_code_is_409(world):
     assert world.client.post("/api/llm/providers", json={"provider_code": "openai", "display_name": "x"}).status_code == 409
     world.make_model("m1")
-    r = world.client.post("/api/llm/models", json={"provider_id": str(world.provider), "model_code": "m1", "display_name": "x"})
-    assert r.status_code == 409
+    body = {"provider_id": str(world.provider), "model_code": "m1", "display_name": "x", "api_base_url": "https://api.example.com/v1"}
+    assert world.client.post("/api/llm/models", json=body).status_code == 409  # the same model at the same URL
+    # A model is its code AT its URL: the same code at another URL of the same provider is a different model.
+    assert world.client.post("/api/llm/models", json={**body, "api_base_url": "https://api.example.com/anthropic"}).status_code == 201
 
 
 def test_same_model_code_allowed_under_another_provider(world):
@@ -182,7 +184,8 @@ def test_provider_update_without_key_keeps_the_key(world):
 
 def test_replacing_a_key_clears_last_validated(world, monkeypatch):
     world.activate_provider()
-    monkeypatch.setattr(validators, "validate_key", lambda *a, **k: validators.ValidationResult(True, "ok", "valid"))
+    world.make_model()  # the key is checked at a model's URL
+    monkeypatch.setattr(catalog, "list_provider_models", lambda *a, **k: catalog.ModelListing("valid", "ok", "available", frozenset()))
     assert world.client.post(f"/api/llm/providers/{world.provider}/credential/validate").json()["valid"] is True
     provider = world.client.get(f"/api/llm/providers/{world.provider}").json()
     assert provider["last_validated_at"] is not None
@@ -197,7 +200,8 @@ def test_validate_without_a_key_is_409(world):
 def test_an_inconclusive_check_saves_nothing(world, monkeypatch):
     """A rate limit or an outage says nothing about the key, so the status does not change."""
     world.activate_provider()
-    monkeypatch.setattr(validators, "validate_key", lambda *a, **k: validators.ValidationResult(False, "The provider could not be reached"))
+    world.make_model()
+    monkeypatch.setattr(catalog, "list_provider_models", lambda *a, **k: catalog.ModelListing("inconclusive", "The provider could not be reached"))
     r = world.client.post(f"/api/llm/providers/{world.provider}/credential/validate").json()
     assert r["valid"] is False and r["last_validated_at"] is None and r["key_status"] == "unchecked"
 
@@ -236,7 +240,7 @@ def test_key_and_nonce_must_be_set_together(world):
 # ---------------------------------------------------------------- models API
 def test_reasoning_rules(world):
     pid = str(world.provider)
-    base = {"provider_id": pid, "display_name": "x"}
+    base = {"provider_id": pid, "display_name": "x", "api_base_url": "https://api.example.com/v1"}
     bad = [
         {"model_code": "a", "default_reasoning_effort": "low"},
         {"model_code": "b", "supports_reasoning": True, "supported_reasoning_efforts": ["low"], "default_reasoning_effort": "high"},
@@ -264,12 +268,14 @@ def test_empty_patch_is_400(world):
     assert world.client.patch(f"/api/llm/providers/{world.provider}", json={}).status_code == 400
 
 
-def test_nothing_is_hard_deleted(world):
-    """No delete route exists for providers, models or allocations. The key is the only thing that can be removed."""
+def test_models_and_allocations_have_no_delete_route(world):
+    """Only a whole provider can be hard deleted (see test_delete.py). A single model or allocation cannot: switch it off instead."""
     mid = world.make_model()
     assert world.client.delete(f"/api/llm/models/{mid}").status_code == 405
-    assert world.client.delete(f"/api/llm/providers/{world.provider}").status_code == 405
-    with world.engine.begin() as c, pytest.raises(Exception):  # foreign key RESTRICT
+    world.activate_provider()
+    allocation = world.allocate(world.tenant_a, mid).json()["id"]
+    assert world.client.delete(f"/api/llm-allocations/{allocation}").status_code == 405
+    with world.engine.begin() as c, pytest.raises(Exception):  # foreign key RESTRICT is still the safety net
         c.execute(text("DELETE FROM sa_llm_providers WHERE id=:i"), {"i": world.provider})
 
 
@@ -284,14 +290,26 @@ def test_provider_code_validation(world):
     ["http://api.example.com", "https://localhost/v1", "https://127.0.0.1", "https://10.0.0.5", "https://192.168.1.1",
      "https://169.254.169.254/latest", "https://[::1]/", "https://user:pw@api.example.com", "ftp://x.com", "https://db.internal"],
 )
-def test_unsafe_base_urls_are_refused(world, url):
-    assert world.client.post("/api/llm/providers", json={"provider_code": "bad", "display_name": "x", "api_base_url": url}).status_code == 422
-    assert world.client.patch(f"/api/llm/providers/{world.provider}", json={"api_base_url": url}).status_code == 422
+def test_unsafe_model_urls_are_refused(world, url):
+    body = {"provider_id": str(world.provider), "model_code": "m", "display_name": "m", "api_base_url": url}
+    assert world.client.post("/api/llm/models", json=body).status_code == 422
 
 
-def test_public_url_is_accepted_and_trailing_slash_trimmed(world):
-    r = world.client.post("/api/llm/providers", json={"provider_code": "good", "display_name": "x", "api_base_url": "https://api.example.com/v1/"})
-    assert r.status_code == 201 and r.json()["api_base_url"] == "https://api.example.com/v1"
+def test_a_provider_has_no_url_of_its_own(world):
+    """The URL belongs to the model. The provider routes neither take nor return one."""
+    assert world.client.patch(f"/api/llm/providers/{world.provider}", json={"api_base_url": "https://api.example.com/v1"}).status_code == 422
+    assert "api_base_url" not in world.client.get(f"/api/llm/providers/{world.provider}").json()
+
+
+def test_public_model_url_is_accepted_and_trailing_slash_trimmed(world):
+    mid = world.make_model("good", url="https://api.example.com/v1/")
+    assert world.client.get(f"/api/llm/models/{mid}").json()["api_base_url"] == "https://api.example.com/v1"
+
+
+def test_a_model_needs_a_url(world):
+    body = {"provider_id": str(world.provider), "model_code": "m", "display_name": "m"}
+    assert world.client.post("/api/llm/models", json=body).status_code == 422
+    assert world.client.post("/api/llm/models", json={**body, "api_base_url": "   "}).status_code == 422
 
 
 def test_host_that_resolves_to_a_private_address_is_refused(monkeypatch):
@@ -309,7 +327,7 @@ def test_validate_never_sends_the_key_to_a_private_host(monkeypatch):
 
 
 ROUTES = [
-    ("get", "/api/llm/providers"), ("post", "/api/llm/providers"), ("patch", "/api/llm/providers/{p}"),
+    ("get", "/api/llm/providers"), ("post", "/api/llm/providers"), ("post", "/api/llm/providers/setup"), ("get", "/api/llm/providers/{p}/delete-impact"), ("delete", "/api/llm/providers/{p}"), ("patch", "/api/llm/providers/{p}"),
     ("patch", "/api/llm/providers/{p}/status"), ("put", "/api/llm/providers/{p}/credential"),
     ("delete", "/api/llm/providers/{p}/credential"), ("post", "/api/llm/providers/{p}/credential/validate"),
     ("get", "/api/llm/models"), ("post", "/api/llm/models"), ("patch", "/api/llm/models/{p}"),
