@@ -1,8 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
+import { BlueButton } from "@/app/components/ui/blue-button";
+import { LlmDeleteDialog } from "@/app/components/settings/llm-delete-dialog";
+import { LlmFormModal } from "@/app/components/settings/llm-form-modal";
 import { LLM_LIST_COLUMNS, LlmProviderRow } from "@/app/components/settings/llm-provider-row";
 import { countModelsByProvider, listLlmProviders, type LlmProvider } from "@/app/components/settings/llm-providers-api";
 import { StatusToast, type ToastMessage } from "@/app/components/ui/status-toast";
@@ -20,6 +24,10 @@ export function LlmSettingsTab() {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  /** The Add or Edit form, when open. */
+  const [form, setForm] = useState<{ mode: "add" } | { mode: "edit"; provider: LlmProvider } | null>(null);
+  /** The provider whose hard delete dialog is open. */
+  const [deleting, setDeleting] = useState<LlmProvider | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,6 +49,15 @@ export function LlmSettingsTab() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  /** Reload the list after the form saved something, so the rows show the new state. */
+  const reload = () =>
+    Promise.all([listLlmProviders(), countModelsByProvider()])
+      .then(([list, byProvider]) => {
+        setProviders(list);
+        setCounts(byProvider);
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : t("superAdmin.llms.loadFailed", "Could not load the providers.")));
+
   const replace = (next: LlmProvider) => setProviders((list) => (list ?? []).map((p) => (p.id === next.id ? next : p)));
 
   return (
@@ -50,12 +67,12 @@ export function LlmSettingsTab() {
           {error}
         </p>
       )}
-      <p className="rounded-2xl border border-white bg-white/60 px-4 py-3 text-[12.5px] leading-snug text-ink-muted">
-        {t(
-          "superAdmin.llms.note",
-          "Provider API keys and which providers are on. Applies to every tenant. A provider switches on when its first key is added, and you can switch it off by hand at any time. Keys are encrypted before they are stored and are never shown again. To change a key, paste a new one. A tenant can use a model only when its provider is on and the model is given to that tenant in Agent Config."
-        )}
-      </p>
+      <div className="flex justify-end">
+        <BlueButton onClick={() => setForm({ mode: "add" })} className="h-10 px-4">
+          <Plus size={16} aria-hidden="true" />
+          {t("superAdmin.llms.add", "Add LLM")}
+        </BlueButton>
+      </div>
       {providers === null ? (
         !error && <p className="py-12 text-center text-sm text-ink-muted">{t("superAdmin.modules.loading", "Loading...")}</p>
       ) : providers.length === 0 ? (
@@ -73,14 +90,39 @@ export function LlmSettingsTab() {
             <span>{t("superAdmin.llms.col.credit", "Credit")}</span>
             <span>{t("superAdmin.llms.col.checked", "Last checked")}</span>
             <span>{t("superAdmin.llms.col.enabled", "Enabled")}</span>
-            <span className="text-right">{t("superAdmin.llms.col.action", "Key")}</span>
+            <span className="text-right">{t("superAdmin.llms.col.action", "Actions")}</span>
           </div>
           <ul aria-label={t("superAdmin.llms.label2", "LLM providers")} className="divide-y divide-ink/10">
             {providers.map((provider) => (
-              <LlmProviderRow key={provider.id} provider={provider} modelCount={counts[provider.id] ?? 0} onChanged={replace} onNotify={setToast} />
+              <LlmProviderRow key={provider.id} provider={provider} modelCount={counts[provider.id] ?? 0} onChanged={replace} onNotify={setToast} onEdit={() => setForm({ mode: "edit", provider })} onDelete={() => setDeleting(provider)} />
             ))}
           </ul>
         </div>
+      )}
+      {form && (
+        <LlmFormModal
+          key={form.mode === "edit" ? form.provider.id : "add"}
+          mode={form.mode}
+          provider={form.mode === "edit" ? form.provider : undefined}
+          onClose={() => setForm(null)}
+          onSaved={() => void reload()}
+          onNotify={setToast}
+        />
+      )}
+      {deleting && (
+        <LlmDeleteDialog
+          provider={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={(result) => {
+            const name = deleting.display_name;
+            setDeleting(null);
+            void reload();
+            setToast({
+              tone: "success",
+              text: `${name} ${t("superAdmin.llms.delete.done", "deleted:")} ${result.models_deleted} ${t("superAdmin.llms.delete.modelsAnd", "models, and")} ${result.tenants_affected} ${t("superAdmin.llms.delete.tenantsLost", "tenants lost access.")}`,
+            });
+          }}
+        />
       )}
       <StatusToast toast={toast} onClose={() => setToast(null)} />
     </div>

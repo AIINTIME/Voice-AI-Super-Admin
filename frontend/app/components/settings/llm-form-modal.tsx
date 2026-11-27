@@ -1,0 +1,566 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AlertTriangle, CheckCircle2, Plus, ShieldCheck, Trash2, XCircle } from "lucide-react";
+import { useT } from "@/app/common/lib/i18n/language-provider";
+import { FieldSelect, ToggleSwitch } from "@/app/components/agent-studio/controls";
+import { Modal } from "@/app/components/modal";
+import { BlueButton } from "@/app/components/ui/blue-button";
+import {
+  listLlmModels,
+  removeLlmProviderKey,
+  setupLlm,
+  validateLlmProviderKey,
+  type KeyCheck,
+  type LlmProvider,
+  type SetupInput,
+} from "@/app/components/settings/llm-providers-api";
+
+const INPUT = "glass-pill h-10 w-full rounded-xl px-3 text-[13px] text-ink outline-none disabled:opacity-60";
+const CODE_PATTERN = /^[a-z0-9][a-z0-9_-]{1,49}$/;
+const MIN_KEY = 8;
+const ADD_URL = "__add_url__";
+
+/** One model row of the form. `modelId` is set for a model that is already in the registry. */
+interface Row {
+  key: string;
+  modelId?: string;
+  code: string;
+  name: string;
+  /** The URL this model is called at. */
+  url: string;
+  /** The URL box is showing as a text box (a new URL), not as the list of known URLs. */
+  typingUrl: boolean;
+  active: boolean;
+  /** The code and URL the model had when the form opened. A different one is checked against its URL again. */
+  originalCode?: string;
+  originalUrl?: string;
+  /** Why the last save did not take this row. */
+  reason?: string;
+}
+
+let rowCounter = 0;
+const blankRow = (url = ""): Row => ({ key: `row-${++rowCounter}`, code: "", name: "", url, typingUrl: url === "", active: true });
+
+const slug = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 50);
+
+/** A visible label above a field, with an optional one-line hint below it. Every input in the form uses it, so no box is unlabelled. */
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1.5">
+      <span className="text-[12.5px] font-medium text-ink">{label}</span>
+      {children}
+      {hint && <span className="text-[12px] leading-snug text-ink-muted">{hint}</span>}
+    </label>
+  );
+}
+
+/** A URL that is complete enough to offer to the other rows. */
+const looksLikeUrl = (value: string) => /^https:\/\/[^\s/]+\.[^\s/]+/i.test(value.trim());
+const cleanUrl = (value: string) => value.trim().replace(/\/+$/, "");
+
+const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+
+/**
+ * Add LLM and Edit, one form. A provider, its API key and its models are saved together.
+ *
+ * The URL belongs to each model. A provider has ONE key, and its models can be at several URLs (DeepSeek has one address for the
+ * OpenAI style and another for the Anthropic style). In a model row you pick a URL already used by this provider, or add a new one.
+ *
+ * On save the server asks every URL, with the key, for its real model list, and saves only the models their own URL lists. The ones
+ * a URL does not list are skipped and shown here with the reason, so they can be fixed and saved again. Any error (the key is
+ * rejected, a URL does not answer, no credit) saves nothing.
+ *
+ * Add always creates a NEW provider. To add models to one that exists, use Edit. The key is write only and starts empty.
+ */
+export function LlmFormModal({
+  mode,
+  provider,
+  onClose,
+  onSaved,
+  onNotify,
+}: {
+  mode: "add" | "edit";
+  /** The provider being edited. */
+  provider?: LlmProvider;
+  onClose: () => void;
+  /** Called after anything was saved, checked or removed, so the list can reload. */
+  onSaved: () => void;
+  onNotify: (toast: { tone: "success" | "error"; text: string }) => void;
+}) {
+  const t = useT();
+  const startsEditing = mode === "edit" && !!provider;
+
+  // The provider this form works on. In Add it is empty until the first save creates it, and then the form behaves as Edit.
+  const [target, setTarget] = useState<LlmProvider | null>(startsEditing ? provider : null);
+  const editing = target !== null;
+  const [hasKey, setHasKey] = useState(startsEditing ? provider.has_credential : false);
+
+  const [name, setName] = useState(startsEditing ? provider.display_name : "");
+  const [code, setCode] = useState("");
+  const codeTouched = useRef(false);
+  const [apiKey, setApiKey] = useState("");
+  const [label, setLabel] = useState("");
+  /** The result of "Check key now", and the two-step Remove key. */
+  const [keyCheck, setKeyCheck] = useState<KeyCheck | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [rows, setRows] = useState<Row[]>(startsEditing ? [] : [blankRow()]);
+  const [loadingRows, setLoadingRows] = useState(startsEditing);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  /** The result of the last save, to explain what was and was not saved. */
+  const [outcome, setOutcome] = useState<{ saved: boolean; detail: string } | null>(null);
+  /** True once something was saved, so closing the form reloads the list. */
+  const [dirty, setDirty] = useState(false);
+
+  // Edit: load the provider's models into the rows.
+  const editId = startsEditing ? provider.id : null;
+  useEffect(() => {
+    if (!editId) return;
+    let cancelled = false;
+    listLlmModels(editId)
+      .then((models) => {
+        if (cancelled) return;
+        setRows(
+          models.map((m) => ({
+            key: `row-${++rowCounter}`,
+            modelId: m.id,
+            code: m.model_code,
+            name: m.display_name,
+            url: m.api_base_url,
+            typingUrl: false,
+            active: m.is_active,
+            originalCode: m.model_code,
+            originalUrl: m.api_base_url,
+          }))
+        );
+      })
+      .catch((e) => !cancelled && setProblem(messageOf(e, t("superAdmin.llms.form.loadFailed", "Could not load the models."))))
+      .finally(() => !cancelled && setLoadingRows(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [editId, t]);
+
+  const keyRequired = !hasKey;
+  const changedRows = rows.filter((r) => r.modelId && ((r.originalCode && r.code.trim() !== r.originalCode) || (r.originalUrl && cleanUrl(r.url) !== r.originalUrl)));
+
+  /** Every complete URL in the form, in order. The dropdown of each row offers these. */
+  const knownUrls = useMemo(() => {
+    const seen: string[] = [];
+    for (const r of rows) {
+      const u = cleanUrl(r.url);
+      if (looksLikeUrl(u) && !seen.includes(u)) seen.push(u);
+    }
+    return seen;
+  }, [rows]);
+
+  const setRow = (key: string, patch: Partial<Row>) => setRows((all) => all.map((r) => (r.key === key ? { ...r, ...patch, reason: undefined } : r)));
+
+  const addRow = () => setRows((all) => [...all, blankRow(knownUrls.length > 0 ? knownUrls[knownUrls.length - 1] : "")]);
+
+  const submit = async () => {
+    setProblem(null);
+    const filled = rows.filter((r) => r.modelId || r.code.trim() || r.name.trim() || r.url.trim());
+    const key = apiKey.trim();
+    if (!editing) {
+      if (!name.trim()) return setProblem(t("superAdmin.llms.form.needName", "Enter the provider name."));
+      if (!CODE_PATTERN.test(code.trim())) return setProblem(t("superAdmin.llms.form.badCode", "The provider code uses lower case letters, numbers, - and _ (2 to 50 characters)."));
+      if (filled.length === 0) return setProblem(t("superAdmin.llms.form.needModel", "Add at least one model. Its URL is used to check the key."));
+    }
+    if (keyRequired && !key) return setProblem(t("superAdmin.llms.form.needKey", "Enter the API key. A provider needs one so its models can be checked."));
+    if (key && (key.length < MIN_KEY || /\s/.test(key))) return setProblem(t("superAdmin.llms.keyShort", "A key has at least 8 characters and no spaces."));
+    if (filled.some((r) => !r.code.trim() || /\s/.test(r.code.trim()))) return setProblem(t("superAdmin.llms.form.badModelCode", "Each model needs a code with no spaces."));
+    if (filled.some((r) => !looksLikeUrl(r.url))) return setProblem(t("superAdmin.llms.form.badUrl", "Each model needs an API URL that starts with https://"));
+    const pairs = filled.map((r) => `${r.code.trim()}\n${cleanUrl(r.url)}`);
+    if (new Set(pairs).size !== pairs.length) return setProblem(t("superAdmin.llms.form.dupModels", "The same model can appear once for each URL."));
+
+    const models = filled.map((r) => ({
+      ...(r.modelId ? { model_id: r.modelId, is_active: r.active } : {}),
+      model_code: r.code.trim(),
+      display_name: r.name.trim() || r.code.trim(),
+      api_base_url: cleanUrl(r.url),
+    }));
+    const input: SetupInput = { models, ...(key ? { api_key: key, ...(label.trim() ? { credential_name: label.trim() } : {}) } : {}) };
+    if (target) {
+      input.provider_id = target.id;
+      if (name.trim() && name.trim() !== target.display_name) input.provider_edit = { display_name: name.trim() };
+    } else {
+      input.provider = { provider_code: code.trim(), display_name: name.trim() };
+    }
+
+    setBusy(true);
+    try {
+      const result = await setupLlm(input);
+      // The server's reason for a model is keyed by its code and URL, so two rows with one code get their own.
+      const reasons = new Map(result.rejected.map((r) => [r.model_code, r.reason]));
+      setOutcome({ saved: result.saved, detail: result.detail });
+      if (!result.saved) {
+        // Nothing was written. Keep everything as typed, key included, so it can be retried, and say why next to each model.
+        setRows((all) => all.map((r) => (reasons.has(r.code.trim()) ? { ...r, reason: reasons.get(r.code.trim()) } : r)));
+        return;
+      }
+
+      setApiKey("");
+      setLabel("");
+      setKeyCheck(null);
+      setDirty(true);
+      onSaved();
+      if (result.provider) {
+        setTarget(result.provider);
+        setHasKey(result.provider.has_credential);
+        setName(result.provider.display_name);
+      }
+      const refused = filled.filter((r) => reasons.has(r.code.trim()));
+      if (refused.length === 0) {
+        onNotify({ tone: "success", text: `${result.provider?.display_name ?? name}: ${result.detail}.` });
+        return onClose();
+      }
+      // Some models were refused. Show the models that exist now, and the refused rows with the reason, to fix and save again.
+      // A refused change to an existing model keeps that model's row, with the code and URL as typed.
+      const refusedExisting = new Map(refused.filter((r) => r.modelId).map((r) => [r.modelId as string, r]));
+      const stored: Row[] = result.models.map((m) => {
+        const typed = refusedExisting.get(m.id);
+        return {
+          key: typed?.key ?? `row-${++rowCounter}`,
+          modelId: m.id,
+          code: typed ? typed.code : m.model_code,
+          name: typed ? typed.name : m.display_name,
+          url: typed ? typed.url : m.api_base_url,
+          typingUrl: false,
+          active: typed ? typed.active : m.is_active,
+          originalCode: m.model_code,
+          originalUrl: m.api_base_url,
+          reason: typed ? reasons.get(typed.code.trim()) : undefined,
+        };
+      });
+      const fresh = refused.filter((r) => !r.modelId).map((r) => ({ ...r, reason: reasons.get(r.code.trim()) }));
+      setRows([...stored, ...fresh]);
+    } catch (e) {
+      setProblem(messageOf(e, t("superAdmin.llms.failed", "That did not work. Try again.")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Check the stored key now, with one read-only call at a model's URL. The row behind this form updates too. */
+  const checkKey = async () => {
+    if (!target) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      setKeyCheck(await validateLlmProviderKey(target.id));
+      onSaved();
+    } catch (e) {
+      setProblem(messageOf(e, t("superAdmin.llms.failed", "That did not work. Try again.")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Delete the stored key. The backend also switches the provider off, because a provider cannot be on without a key. */
+  const removeKey = async () => {
+    if (!target) return;
+    setBusy(true);
+    setProblem(null);
+    setConfirmRemove(false);
+    try {
+      const next = await removeLlmProviderKey(target.id);
+      setHasKey(next.has_credential);
+      setKeyCheck(null);
+      setDirty(true);
+      onSaved();
+      onNotify({ tone: "success", text: `${next.display_name} ${t("superAdmin.llms.keyRemoved", "key removed and the provider is switched off. Its models are unavailable until a new key is added.")}` });
+    } catch (e) {
+      setProblem(messageOf(e, t("superAdmin.llms.failed", "That did not work. Try again.")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const title = editing ? `${t("superAdmin.llms.form.editTitle", "Edit")} ${target.display_name}` : t("superAdmin.llms.form.addTitle", "Add LLM");
+  const rejectedCount = rows.filter((r) => r.reason).length;
+  const close = () => (busy ? undefined : onClose());
+
+  return (
+    <Modal
+      open
+      onClose={close}
+      dismissOnOverlay={false}
+      width="max-w-[820px]"
+      title={title}
+      description={
+        editing
+          ? t("superAdmin.llms.form.hintEdit", "Every new model or changed URL is checked against that URL's own model list. Only models it lists are saved.")
+          : t("superAdmin.llms.form.hintAdd", "Creates a new provider. To add models to a provider that already exists, use Edit on its row. Every model is checked against its own URL.")
+      }
+      footer={
+        <>
+          <BlueButton variant="outline" onClick={close} disabled={busy}>
+            {dirty ? t("superAdmin.llms.form.done", "Done") : t("common.cancel", "Cancel")}
+          </BlueButton>
+          <BlueButton onClick={() => void submit()} disabled={busy || loadingRows}>
+            {busy ? t("superAdmin.llms.form.checking", "Checking and saving...") : t("superAdmin.llms.form.save", "Check and save")}
+          </BlueButton>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-5">
+        {/* Provider */}
+        <fieldset className="flex flex-col gap-3" disabled={busy}>
+          <legend className="mb-1 text-[13px] font-semibold text-ink">{t("superAdmin.llms.form.provider", "Provider")}</legend>
+          <div className="grid gap-3 md:grid-cols-2">
+            <label className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-[12.5px] font-medium text-ink">{t("superAdmin.llms.form.name", "Provider name")}</span>
+              <input
+                className={INPUT}
+                value={name}
+                maxLength={100}
+                placeholder="e.g. Mistral AI"
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (!editing && !codeTouched.current) setCode(slug(e.target.value));
+                }}
+              />
+              <span className="text-[12px] leading-snug text-ink-muted">{t("superAdmin.llms.form.nameHelp", "Shown on screen, for example in Settings and Agent Config. You can change it later.")}</span>
+            </label>
+            {!editing && (
+              <label className="flex min-w-0 flex-col gap-1.5">
+                <span className="text-[12.5px] font-medium text-ink">{t("superAdmin.llms.form.code", "Provider code")}</span>
+                <input
+                  className={INPUT}
+                  value={code}
+                  maxLength={50}
+                  placeholder="e.g. mistral"
+                  onChange={(e) => {
+                    codeTouched.current = true;
+                    setCode(e.target.value.toLowerCase());
+                  }}
+                />
+                <span className="text-[12px] leading-snug text-ink-muted">
+                  {t("superAdmin.llms.form.codeHelp", "A short internal id: lower case letters, numbers, - and _. It cannot be changed later.")}
+                </span>
+              </label>
+            )}
+          </div>
+        </fieldset>
+
+        {/* Key */}
+        <fieldset className="flex flex-col gap-1.5" disabled={busy}>
+          <legend className="mb-1 text-[13px] font-semibold text-ink">{t("superAdmin.llms.form.key", "API key")}</legend>
+          <Field
+            label={t("superAdmin.llms.form.keyField", "API key")}
+            hint={t("superAdmin.llms.form.keyFieldHint", "Create it in the provider's console and paste it here. It is hidden as you type and never shown again.")}
+          >
+            <input
+              type="password"
+              className={`${INPUT} font-mono tracking-wide`}
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              autoComplete="new-password"
+              spellCheck={false}
+              maxLength={4096}
+              placeholder={hasKey ? t("superAdmin.llms.keepKey", "Leave empty to keep the current key") : t("superAdmin.llms.pasteKey", "Paste the key here")}
+            />
+          </Field>
+          <Field
+            label={t("superAdmin.llms.form.labelField", "Key label (optional)")}
+            hint={t("superAdmin.llms.form.labelHint", "A name only you see, to tell keys apart, for example Production.")}
+          >
+            <input className={INPUT} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={100} placeholder={t("superAdmin.llms.labelExample", "e.g. Production")} />
+          </Field>
+          <p className="text-[12px] leading-snug text-ink-muted">
+            {hasKey
+              ? t("superAdmin.llms.form.keyKept", "This provider has one key for all its URLs. It is used to check the models unless you paste a new one.")
+              : t("superAdmin.llms.form.keyNew", "One key for all of this provider's URLs. It is encrypted, never shown again, and used now to ask each URL which models it has. The first key switches the provider on.")}
+          </p>
+          {hasKey && editing && (
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <BlueButton variant="outline" onClick={() => void checkKey()} disabled={busy} className="h-9 px-3.5 text-[13px]">
+                <ShieldCheck size={14} aria-hidden="true" />
+                {t("superAdmin.llms.validate", "Check key now")}
+              </BlueButton>
+              {confirmRemove ? (
+                <span className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink">
+                  {t("superAdmin.llms.form.removeAsk", "Delete the key and switch the provider off?")}
+                  <BlueButton variant="danger" onClick={() => void removeKey()} disabled={busy} className="h-9 px-3.5 text-[13px]">
+                    {t("superAdmin.llms.removeConfirm", "Remove key")}
+                  </BlueButton>
+                  <BlueButton variant="outline" onClick={() => setConfirmRemove(false)} disabled={busy} className="h-9 px-3.5 text-[13px]">
+                    {t("superAdmin.llms.form.keep", "Keep")}
+                  </BlueButton>
+                </span>
+              ) : (
+                <BlueButton variant="danger" onClick={() => setConfirmRemove(true)} disabled={busy} className="h-9 px-3.5 text-[13px]">
+                  <Trash2 size={14} aria-hidden="true" />
+                  {t("superAdmin.llms.removeKey", "Remove key")}
+                </BlueButton>
+              )}
+            </div>
+          )}
+          {keyCheck && (
+            <p
+              role="status"
+              className={`flex items-start gap-2 rounded-xl px-3 py-2 text-[12.5px] leading-snug ${keyCheck.valid ? "bg-status-success-bg text-status-success-text" : "bg-status-danger-bg text-status-danger-text"}`}
+            >
+              {keyCheck.valid ? <CheckCircle2 size={15} aria-hidden="true" className="mt-0.5 shrink-0" /> : <XCircle size={15} aria-hidden="true" className="mt-0.5 shrink-0" />}
+              <span>{keyCheck.detail}</span>
+            </p>
+          )}
+        </fieldset>
+
+        {/* Models */}
+        <fieldset className="flex flex-col gap-3" disabled={busy}>
+          <legend className="mb-1 text-[13px] font-semibold text-ink">{t("superAdmin.llms.form.models", "Models")}</legend>
+          <div className="flex flex-col gap-1.5 rounded-xl bg-white/60 px-3 py-2.5 text-[12px] leading-snug text-ink-muted">
+            <p>
+              <span className="font-semibold text-ink">{t("superAdmin.llms.form.codeWhat", "Model code")}</span>{" "}
+              {t("superAdmin.llms.form.codeWhatBody", "is the exact id the provider uses for the model. Copy it from the provider's own model list. Examples:")}{" "}
+              <span className="font-mono text-ink">gpt-4o</span> (OpenAI), <span className="font-mono text-ink">claude-sonnet-5</span> (Anthropic),{" "}
+              <span className="font-mono text-ink">gemini-2.5-flash</span> (Google), <span className="font-mono text-ink">openai/gpt-oss-120b</span> (Groq).
+            </p>
+            <p>
+              <span className="font-semibold text-ink">{t("superAdmin.llms.form.urlWhat", "API URL")}</span>{" "}
+              {t("superAdmin.llms.form.urlWhatBody", "is where that model is called. Most models of a provider share one URL. If some use another, add it on any row with Add new URL, then pick it for those models.")}
+            </p>
+            <p>{t("superAdmin.llms.form.checkWhat", "On save every code is checked against its URL. A code the provider does not list is marked in red and not saved.")}</p>
+          </div>
+          {loadingRows ? (
+            <p className="py-4 text-center text-sm text-ink-muted">{t("superAdmin.llms.form.loading", "Loading models...")}</p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {rows.map((row) => {
+                const own = cleanUrl(row.url);
+                // The URLs this row can pick: every complete URL in the form, and its own current one so the box never shows blank.
+                const options = [...new Set([...knownUrls, ...(own ? [own] : [])])];
+                const showList = !row.typingUrl && options.length > 0;
+                return (
+                  <li key={row.key} className="flex flex-col gap-1.5 rounded-2xl border border-white bg-white/50 p-3">
+                    <div className="grid gap-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] md:items-start">
+                      <Field label={t("superAdmin.llms.form.modelCodeLabel", "Model code")} hint={t("superAdmin.llms.form.modelCodeHint", "Exactly as the provider names it")}>
+                        <input
+                          className={`${INPUT} font-mono ${row.reason ? "!border-status-danger" : ""}`}
+                          value={row.code}
+                          maxLength={150}
+                          placeholder="e.g. gpt-4o"
+                          aria-invalid={row.reason ? true : undefined}
+                          onChange={(e) => setRow(row.key, { code: e.target.value })}
+                        />
+                      </Field>
+                      <Field label={t("superAdmin.llms.form.modelNameLabel", "Display name (optional)")} hint={t("superAdmin.llms.form.modelNameHint", "Shown on screen. Empty uses the model code")}>
+                        <input
+                          className={INPUT}
+                          value={row.name}
+                          maxLength={150}
+                          placeholder="e.g. GPT-4o"
+                          onChange={(e) => setRow(row.key, { name: e.target.value })}
+                        />
+                      </Field>
+                      <div className="flex flex-col items-end gap-1.5">
+                        <span className="text-[12.5px] font-medium text-ink">{row.modelId ? t("superAdmin.llms.form.enabledLabel", "Enabled") : t("superAdmin.llms.form.removeLabel", "Remove")}</span>
+                        <span className="flex h-10 items-center">
+                          {row.modelId ? (
+                            <ToggleSwitch checked={row.active} onChange={(next) => setRow(row.key, { active: next })} label={`${row.code} ${t("superAdmin.llms.form.modelOn", "enabled")}`} />
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setRows((all) => all.filter((r) => r.key !== row.key))}
+                              aria-label={t("superAdmin.llms.form.removeRow", "Remove this row")}
+                              title={t("superAdmin.llms.form.removeRow", "Remove this row")}
+                              className="flex h-9 w-9 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text"
+                            >
+                              <Trash2 size={16} aria-hidden="true" />
+                            </button>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* The URL of this model */}
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-[12.5px] font-medium text-ink">{t("superAdmin.llms.form.urlLabel", "API URL")}</span>
+                      {showList ? (
+                        <FieldSelect
+                          label={t("superAdmin.llms.form.urlLabel", "API URL")}
+                          value={own}
+                          onChange={(next) => (next === ADD_URL ? setRow(row.key, { typingUrl: true, url: "" }) : setRow(row.key, { url: next }))}
+                          options={[...options.map((u) => ({ value: u, label: u })), { value: ADD_URL, label: t("superAdmin.llms.form.addUrl", "Add new URL...") }]}
+                          className="w-full"
+                        />
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <input
+                            className={`${INPUT} font-mono`}
+                            value={row.url}
+                            maxLength={500}
+                            placeholder="e.g. https://api.openai.com/v1"
+                            aria-label={t("superAdmin.llms.form.urlLabel", "API URL")}
+                            onChange={(e) => setRow(row.key, { url: e.target.value })}
+                          />
+                          {options.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setRow(row.key, { typingUrl: false, url: knownUrls[0] ?? "" })}
+                              className="shrink-0 rounded-full border border-accent-violet-500/25 bg-white/70 px-3 py-1.5 text-xs font-medium text-[#345746] transition-all duration-200 hover:border-accent-violet-500"
+                            >
+                              {t("superAdmin.llms.form.pickUrl", "Pick a URL")}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                      <span className="text-[12px] leading-snug text-ink-muted">{t("superAdmin.llms.form.urlHint", "Where this model is called. Starts with https://")}</span>
+                    </div>
+                    {row.reason && (
+                      <p role="alert" className="flex items-start gap-1.5 text-[12px] leading-snug text-status-danger-text">
+                        <AlertTriangle size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
+                        <span>{row.reason}</span>
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <div>
+            <BlueButton variant="outline" onClick={addRow} className="h-9 px-3.5 text-[13px]">
+              <Plus size={14} aria-hidden="true" />
+              {t("superAdmin.llms.form.addModel", "Add model")}
+            </BlueButton>
+          </div>
+          {changedRows.length > 0 && (
+            <p className="rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px] leading-snug text-ink">
+              {t(
+                "superAdmin.llms.form.codeChange",
+                "You are changing the code or URL of an existing model. Tenants keep their allocation, but anything that refers to the old code or URL must use the new one."
+              )}
+            </p>
+          )}
+        </fieldset>
+
+        {outcome && (
+          <p
+            role="status"
+            className={`flex items-start gap-2 rounded-xl px-3 py-2 text-[12.5px] leading-snug ${outcome.saved && rejectedCount === 0 ? "bg-status-success-bg text-status-success-text" : "bg-status-warning-bg/70 text-ink"}`}
+          >
+            {outcome.saved && rejectedCount === 0 ? <CheckCircle2 size={15} aria-hidden="true" className="mt-0.5 shrink-0" /> : <AlertTriangle size={15} aria-hidden="true" className="mt-0.5 shrink-0" />}
+            <span>
+              {outcome.saved
+                ? `${outcome.detail}. ${rejectedCount > 0 ? t("superAdmin.llms.form.fixRest", "Fix the models marked in red and save again.") : ""}`
+                : `${t("superAdmin.llms.form.notSaved", "Nothing was saved.")} ${outcome.detail}.`}
+            </span>
+          </p>
+        )}
+        {problem && (
+          <p role="alert" className="rounded-xl bg-status-danger-bg px-3 py-2 text-[12.5px] leading-snug text-status-danger-text">
+            {problem}
+          </p>
+        )}
+      </div>
+    </Modal>
+  );
+}

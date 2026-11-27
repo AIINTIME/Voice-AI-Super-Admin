@@ -11,9 +11,10 @@ export interface LlmProvider {
   provider_code: string;
   display_name: string;
   description: string | null;
-  api_base_url: string | null;
   is_active: boolean;
   sort_order: number;
+  /** The distinct API URLs of this provider's models. The URL belongs to the model; a provider has as many as its models use. */
+  model_urls: string[];
   has_credential: boolean;
   credential_name: string | null;
   key_status: KeyStatus;
@@ -62,3 +63,85 @@ export const removeLlmProviderKey = (id: string) => request<LlmProvider>(`/llm/p
 
 /** Makes one read-only call to the provider with the stored key. */
 export const validateLlmProviderKey = (id: string) => request<KeyCheck>(`/llm/providers/${id}/credential/validate`, { method: "POST" });
+
+/** A model of a provider, as the registry holds it. */
+export interface LlmModelRow {
+  id: string;
+  provider_id: string;
+  provider_code: string;
+  model_code: string;
+  display_name: string;
+  description: string | null;
+  /** The full URL this model is called at. */
+  api_base_url: string;
+  is_active: boolean;
+  is_deprecated: boolean;
+}
+
+export const listLlmModels = (providerId: string) => request<LlmModelRow[]>(`/llm/models?provider_id=${providerId}`);
+
+/** One model row of the Add or Edit form. model_id is set for a model that already exists. */
+export interface SetupModelInput {
+  model_id?: string;
+  model_code: string;
+  display_name: string;
+  description?: string | null;
+  /** The URL this model is called at. Every model has one. The model is checked by asking that URL for its model list. */
+  api_base_url: string;
+  is_active?: boolean;
+}
+
+/** Add or edit an LLM. Send provider_id for an existing provider, or provider for a new one. */
+export interface SetupInput {
+  provider_id?: string;
+  provider?: { provider_code: string; display_name: string; description?: string | null };
+  provider_edit?: { display_name?: string };
+  /** Needed for a new provider and for one without a key. Leave out to keep the stored key. */
+  api_key?: string | null;
+  /** A label for the key, for example "Production". Only used when a key is sent. */
+  credential_name?: string | null;
+  models: SetupModelInput[];
+}
+
+export interface SetupResult {
+  /** False when nothing was written: the key was rejected, or the provider could not be asked. */
+  saved: boolean;
+  /** One short sentence. It never holds text from the provider's reply. */
+  detail: string;
+  provider: LlmProvider | null;
+  models: LlmModelRow[];
+  saved_model_codes: string[];
+  /** Models that were not saved, with the reason. */
+  rejected: { model_code: string; reason: string }[];
+}
+
+/** Saves the provider, its key and its models together. Each new model code is checked against the provider's own list. */
+export const setupLlm = (input: SetupInput) =>
+  request<SetupResult>("/llm/providers/setup", { method: "POST", body: JSON.stringify(input) });
+
+/** What a hard delete of a provider would remove. Asking changes nothing. */
+export interface DeleteImpact {
+  provider_id: string;
+  provider_code: string;
+  display_name: string;
+  has_credential: boolean;
+  model_count: number;
+  model_codes: string[];
+  allocation_count: number;
+  /** The tenants that would lose access to a model. */
+  tenants: { id: string; name: string }[];
+}
+
+export interface DeleteResult {
+  provider_code: string;
+  models_deleted: number;
+  allocations_deleted: number;
+  tenants_affected: number;
+}
+
+export const getLlmProviderDeleteImpact = (id: string) => request<DeleteImpact>(`/llm/providers/${id}/delete-impact`);
+
+/** HARD delete: the provider, its API key, its models and every tenant allocation of them. It cannot be undone.
+ *  `confirmName` must be the provider's name exactly; the server checks it too. */
+export const deleteLlmProvider = (id: string, confirmName: string) =>
+  request<DeleteResult>(`/llm/providers/${id}?confirm=${encodeURIComponent(confirmName)}`, { method: "DELETE" });

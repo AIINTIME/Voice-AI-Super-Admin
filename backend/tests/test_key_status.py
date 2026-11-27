@@ -5,7 +5,7 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from sqlalchemy import text
 
-from app.modules.llm_registry import validators
+from app.modules.llm_registry import catalog, validators
 from tests.conftest import MIGRATIONS, load_migration
 
 SECRET = "sk-test-SECRETVALUE123"
@@ -18,10 +18,12 @@ def provider(w):
 def check_returns(monkeypatch, outcome, detail="x", credit="auto"):
     """Stub the provider's answer. By default a valid key means credit is available, as the real checker says."""
     credit = ("available" if outcome == "valid" else None) if credit == "auto" else credit
-    monkeypatch.setattr(validators, "validate_key", lambda *a, **k: validators.ValidationResult(outcome == "valid", detail, outcome, credit))
+    monkeypatch.setattr(catalog, "list_provider_models", lambda *a, **k: catalog.ModelListing(outcome, detail, credit, frozenset()))
 
 
 def validate(w):
+    # The key is checked at a model's URL, so the provider needs a model. Adding it twice is harmless.
+    w.client.post("/api/llm/models", json={"provider_id": str(w.provider), "model_code": "kk", "display_name": "kk", "api_base_url": "https://api.example.com/v1"})
     return w.client.post(f"/api/llm/providers/{w.provider}/credential/validate").json()
 
 

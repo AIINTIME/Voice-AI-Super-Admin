@@ -21,7 +21,7 @@ from app.modules.llm_registry.schemas import AvailableModelOut
 _COLUMNS = (
     "model_id, provider_id, provider_code, provider_name, model_code, display_name, supports_reasoning, "
     "supported_reasoning_efforts, default_reasoning_effort, supports_vision, supports_tools, supports_streaming, "
-    "context_window, max_output_tokens, token_limit, period_start, period_end"
+    "context_window, max_output_tokens, token_limit, period_start, period_end, api_base_url"
 )
 
 

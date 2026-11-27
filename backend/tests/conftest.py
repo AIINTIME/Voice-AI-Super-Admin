@@ -27,8 +27,14 @@ pgserver = pytest.importorskip("pgserver")
 
 VERSIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
 # Migrations run in this order. The names are the revision files.
-MIGRATIONS = [VERSIONS / "b3f9d1a7c852_sa_llm_registry.py", VERSIONS / "c9a4e2d7f136_sa_llm_key_status.py"]
+MIGRATIONS = [
+    VERSIONS / "b3f9d1a7c852_sa_llm_registry.py",
+    VERSIONS / "c9a4e2d7f136_sa_llm_key_status.py",
+    VERSIONS / "d3e7b1f5a924_sa_llm_delete_audit_actions.py",
+    VERSIONS / "e5a1c8d2f937_sa_llm_model_url.py",
+]
 ACTOR = "super@example.com"
+DEFAULT_URL = "https://api.example.com/v1"
 TEST_KEY = base64.b64encode(bytes(range(32))).decode()
 
 # What exists before the migration: the SaaS tenants table and sa_audit_log as the previous revision left it.
@@ -111,6 +117,18 @@ def clean(engine):
                 "credential_name = NULL, last_validated_at = NULL, credit_available_status = 'unknown', credit_status_checked_at = NULL, key_status = 'unchecked'"
             )
         )
+        # A test may have deleted a seeded provider (hard delete). Put back any that are missing, and the seeded names and URLs.
+        connection.execute(
+            text(
+                "INSERT INTO sa_llm_providers (provider_code, display_name, sort_order, is_active) VALUES "
+                "('openai','OpenAI',10,false),"
+                "('anthropic','Anthropic',20,false),"
+                "('google','Google',30,false),"
+                "('groq','Groq',40,false),"
+                "('openrouter','OpenRouter',50,false) "
+                "ON CONFLICT (provider_code) DO UPDATE SET display_name = EXCLUDED.display_name, sort_order = EXCLUDED.sort_order"
+            )
+        )
 
 
 @pytest.fixture()
@@ -191,8 +209,8 @@ def world(engine, app_client):
         if not response.json()["is_active"]:
             assert app_client.patch(f"/api/llm/providers/{pid}/status", json={"is_active": True}).status_code == 200
 
-    def make_model(code="gpt-test", provider_id=None, **extra):
-        body = {"provider_id": str(provider_id or w.provider), "model_code": code, "display_name": code, **extra}
+    def make_model(code="gpt-test", provider_id=None, url=DEFAULT_URL, **extra):
+        body = {"provider_id": str(provider_id or w.provider), "model_code": code, "display_name": code, "api_base_url": url, **extra}
         response = app_client.post("/api/llm/models", json=body)
         assert response.status_code == 201, response.text
         return response.json()["id"]

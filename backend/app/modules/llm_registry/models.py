@@ -49,7 +49,6 @@ class LlmProvider(Base):
     provider_code: Mapped[str] = mapped_column(String(50), nullable=False)
     display_name: Mapped[str] = mapped_column(String(100), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    api_base_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     credential_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -70,7 +69,7 @@ class LlmModel(Base):
 
     __tablename__ = "sa_llm_models"
     __table_args__ = (
-        UniqueConstraint("provider_id", "model_code", name="uq_sa_llm_models_provider_code"),
+        UniqueConstraint("provider_id", "model_code", "api_base_url", name="uq_sa_llm_models_provider_code_url"),
         CheckConstraint("context_window IS NULL OR context_window > 0", name="ck_sa_llm_models_context_window"),
         CheckConstraint("max_output_tokens IS NULL OR max_output_tokens > 0", name="ck_sa_llm_models_max_output"),
         CheckConstraint(
@@ -87,6 +86,8 @@ class LlmModel(Base):
     model_code: Mapped[str] = mapped_column(String(150), nullable=False)
     display_name: Mapped[str] = mapped_column(String(150), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The full API URL this model is called at. A provider can have models at several URLs, with one key for all of them.
+    api_base_url: Mapped[str] = mapped_column(Text, nullable=False)
     supports_reasoning: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     supported_reasoning_efforts: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     default_reasoning_effort: Mapped[str | None] = mapped_column(String(30), nullable=True)

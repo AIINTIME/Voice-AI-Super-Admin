@@ -11,15 +11,19 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.audit import write_audit
 from app.core.crypto import CryptoError, decrypt_secret, encrypt_secret
-from app.modules.llm_registry import validators
+from app.modules.llm_allocations.models import TenantLlmAllocation
+from app.modules.llm_registry import catalog, validators
 from app.modules.llm_registry.models import LlmModel, LlmProvider
 from app.modules.llm_registry.schemas import (
+    DeleteImpact,
+    DeleteImpactTenant,
+    DeleteResult,
     CredentialSet,
     ModelCreate,
     ModelOut,
@@ -44,15 +48,30 @@ def _commit(db: Session) -> None:
         raise
 
 
-def _provider_out(p: LlmProvider) -> ProviderOut:
+def _model_urls(db: Session, provider_ids: list[UUID]) -> dict[UUID, list[str]]:
+    """The distinct API URLs of each provider's models, in the order of the models. The URL belongs to the model."""
+    rows = db.execute(
+        select(LlmModel.provider_id, LlmModel.api_base_url)
+        .where(LlmModel.provider_id.in_(provider_ids))
+        .order_by(LlmModel.sort_order, LlmModel.model_code)
+    ).all()
+    urls: dict[UUID, list[str]] = {pid: [] for pid in provider_ids}
+    for provider_id, url in rows:
+        if url not in urls[provider_id]:
+            urls[provider_id].append(url)
+    return urls
+
+
+def _provider_out(db: Session, p: LlmProvider, urls: dict[UUID, list[str]] | None = None) -> ProviderOut:
+    model_urls = (urls or _model_urls(db, [p.id])).get(p.id, [])
     return ProviderOut(
         id=p.id,
         provider_code=p.provider_code,
         display_name=p.display_name,
         description=p.description,
-        api_base_url=p.api_base_url,
         is_active=p.is_active,
         sort_order=p.sort_order,
+        model_urls=model_urls,
         has_credential=p.encrypted_api_key is not None,
         credential_name=p.credential_name,
         key_status=p.key_status,  # type: ignore[arg-type]
@@ -73,6 +92,7 @@ def _model_out(m: LlmModel, p: LlmProvider) -> ModelOut:
         model_code=m.model_code,
         display_name=m.display_name,
         description=m.description,
+        api_base_url=m.api_base_url,
         supports_reasoning=m.supports_reasoning,
         supported_reasoning_efforts=m.supported_reasoning_efforts,
         default_reasoning_effort=m.default_reasoning_effort,
@@ -107,11 +127,12 @@ def _get_model(db: Session, model_id: UUID, lock: bool = False) -> LlmModel:
 # ---------------------------------------------------------------- providers
 def list_providers(db: Session) -> list[ProviderOut]:
     rows = db.scalars(select(LlmProvider).order_by(LlmProvider.sort_order, LlmProvider.provider_code)).all()
-    return [_provider_out(p) for p in rows]
+    urls = _model_urls(db, [p.id for p in rows])
+    return [_provider_out(db, p, urls) for p in rows]
 
 
 def get_provider(db: Session, provider_id: UUID) -> ProviderOut:
-    return _provider_out(_get_provider(db, provider_id))
+    return _provider_out(db, _get_provider(db, provider_id))
 
 
 def create_provider(db: Session, payload: ProviderCreate, actor: str) -> ProviderOut:
@@ -124,7 +145,6 @@ def create_provider(db: Session, payload: ProviderCreate, actor: str) -> Provide
         provider_code=payload.provider_code,
         display_name=payload.display_name,
         description=payload.description,
-        api_base_url=payload.api_base_url,
         sort_order=payload.sort_order,
         is_active=payload.is_active,
     )
@@ -137,7 +157,7 @@ def create_provider(db: Session, payload: ProviderCreate, actor: str) -> Provide
         db.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A provider with this code already exists") from None
     db.refresh(provider)
-    return _provider_out(provider)
+    return _provider_out(db, provider)
 
 
 def update_provider(db: Session, provider_id: UUID, payload: ProviderUpdate, actor: str) -> ProviderOut:
@@ -158,7 +178,7 @@ def update_provider(db: Session, provider_id: UUID, payload: ProviderUpdate, act
     write_audit(db, actor, "llm_provider_updated", entity_type="llm_provider", entity_id=provider.id, new=", ".join(sorted(changes)))
     _commit(db)
     db.refresh(provider)
-    return _provider_out(provider)
+    return _provider_out(db, provider)
 
 
 def set_provider_status(db: Session, provider_id: UUID, is_active: bool, actor: str) -> ProviderOut:
@@ -178,7 +198,7 @@ def set_provider_status(db: Session, provider_id: UUID, is_active: bool, actor: 
         )
         _commit(db)
         db.refresh(provider)
-    return _provider_out(provider)
+    return _provider_out(db, provider)
 
 
 # --------------------------------------------------------------- credential
@@ -212,7 +232,7 @@ def set_credential(db: Session, provider_id: UUID, payload: CredentialSet, actor
         write_audit(db, actor, "llm_provider_enabled", entity_type="llm_provider", entity_id=provider.id, old="off", new="on")
     _commit(db)
     db.refresh(provider)
-    return _provider_out(provider)
+    return _provider_out(db, provider)
 
 
 def remove_credential(db: Session, provider_id: UUID, actor: str) -> ProviderOut:
@@ -231,7 +251,7 @@ def remove_credential(db: Session, provider_id: UUID, actor: str) -> ProviderOut
             write_audit(db, actor, "llm_provider_disabled", entity_type="llm_provider", entity_id=provider.id, old="on", new="off")
         _commit(db)
         db.refresh(provider)
-    return _provider_out(provider)
+    return _provider_out(db, provider)
 
 
 def validate_credential(db: Session, provider_id: UUID, actor: str) -> ValidateResult:
@@ -243,13 +263,23 @@ def validate_credential(db: Session, provider_id: UUID, actor: str) -> ValidateR
     provider = _get_provider(db, provider_id)
     if provider.encrypted_api_key is None or provider.encryption_nonce is None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This provider has no API key")
+    # The URL belongs to the model, so the key is checked at the URL of the provider's first model.
+    url = db.scalar(select(LlmModel.api_base_url).where(LlmModel.provider_id == provider.id).order_by(LlmModel.sort_order, LlmModel.model_code).limit(1))
+    if url is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Add a model first. The key is checked at a model's API URL")
     try:
         api_key = decrypt_secret(provider.encrypted_api_key, provider.encryption_nonce, aad=str(provider.id))
     except CryptoError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from None
 
-    result = validators.validate_key(provider.provider_code, provider.api_base_url, api_key)
+    listing = catalog.list_provider_models(provider.provider_code, url, api_key)
     del api_key
+    result = validators.ValidationResult(
+        listing.outcome == "valid",
+        "The provider accepted the key" if listing.outcome == "valid" else listing.detail,
+        listing.outcome,
+        listing.credit,
+    )
 
     if result.outcome in ("valid", "rejected") or result.credit is not None:
         provider = _get_provider(db, provider_id, lock=True)
@@ -300,10 +330,12 @@ def get_model(db: Session, model_id: UUID) -> ModelOut:
 def create_model(db: Session, payload: ModelCreate, actor: str) -> ModelOut:
     provider = _get_provider(db, payload.provider_id)
     exists = db.scalar(
-        select(LlmModel.id).where(LlmModel.provider_id == payload.provider_id, LlmModel.model_code == payload.model_code)
+        select(LlmModel.id).where(
+            LlmModel.provider_id == payload.provider_id, LlmModel.model_code == payload.model_code, LlmModel.api_base_url == payload.api_base_url
+        )
     )
     if exists is not None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This provider already has a model with this code")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This provider already has this model at this URL")
     model = LlmModel(**payload.model_dump())
     try:
         db.add(model)
@@ -312,7 +344,7 @@ def create_model(db: Session, payload: ModelCreate, actor: str) -> ModelOut:
         _commit(db)
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This provider already has a model with this code") from None
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This provider already has this model at this URL") from None
     db.refresh(model)
     return _model_out(model, provider)
 
@@ -376,3 +408,80 @@ def set_model_deprecated(db: Session, model_id: UUID, is_deprecated: bool, actor
         _commit(db)
         db.refresh(model)
     return _model_out(model, provider)
+
+
+# ------------------------------------------------------------- hard delete
+def delete_provider_impact(db: Session, provider_id: UUID) -> DeleteImpact:
+    """What deleting this provider would remove. Changes nothing."""
+    provider = _get_provider(db, provider_id)
+    codes = list(db.scalars(select(LlmModel.model_code).where(LlmModel.provider_id == provider.id).order_by(LlmModel.model_code)))
+    allocations = db.scalar(
+        select(func.count(TenantLlmAllocation.id)).join(LlmModel, LlmModel.id == TenantLlmAllocation.model_id).where(LlmModel.provider_id == provider.id)
+    )
+    tenants = db.execute(
+        text(
+            "SELECT t.id::text AS id, t.name FROM tenants t WHERE t.id IN ("
+            "SELECT a.tenant_id FROM sa_tenant_llm_allocations a JOIN sa_llm_models m ON m.id = a.model_id WHERE m.provider_id = :p"
+            ") ORDER BY t.name"
+        ),
+        {"p": provider.id},
+    ).mappings().all()
+    return DeleteImpact(
+        provider_id=provider.id,
+        provider_code=provider.provider_code,
+        display_name=provider.display_name,
+        has_credential=provider.encrypted_api_key is not None,
+        model_count=len(codes),
+        model_codes=codes,
+        allocation_count=int(allocations or 0),
+        tenants=[DeleteImpactTenant(**row) for row in tenants],
+    )
+
+
+def delete_provider(db: Session, provider_id: UUID, confirm: str, actor: str) -> DeleteResult:
+    """Hard delete a provider and everything under it. It cannot be undone.
+
+    Removes, in one transaction and in this order: every tenant allocation of the provider's models, the models, then the
+    provider row, which holds the encrypted key, so the key goes with it. All of it is deleted or none of it. The foreign keys stay
+    RESTRICT as a safety net: a step that was missed would fail loudly instead of leaving orphans.
+
+    The caller must send the provider's name as `confirm`. The screen asks for it too, but a wrong call must not delete anything.
+    Audit rows are written for the provider, each model and each tenant that lost an allocation. They name no key.
+    """
+    provider = _get_provider(db, provider_id, lock=True)
+    if confirm.strip() != provider.display_name:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Type the provider's name exactly to confirm the delete")
+    try:
+        models = list(db.scalars(select(LlmModel).where(LlmModel.provider_id == provider.id).with_for_update()))
+        model_ids = [m.id for m in models]
+        code_by_id = {m.id: m.model_code for m in models}
+        allocations = (
+            list(db.scalars(select(TenantLlmAllocation).where(TenantLlmAllocation.model_id.in_(model_ids)).with_for_update())) if model_ids else []
+        )
+        tenants = {a.tenant_id for a in allocations}
+
+        for a in allocations:
+            write_audit(
+                db, actor, "llm_alloc_deleted", tenant_id=a.tenant_id, entity_type="llm_allocation", entity_id=a.id,
+                old=f"{provider.provider_code}/{code_by_id[a.model_id]}",
+            )
+        for m in models:
+            write_audit(db, actor, "llm_model_deleted", entity_type="llm_model", entity_id=m.id, old=f"{provider.provider_code}/{m.model_code}")
+        write_audit(
+            db, actor, "llm_provider_deleted", entity_type="llm_provider", entity_id=provider.id,
+            old=provider.provider_code, new=f"{len(models)} models, {len(tenants)} tenants",
+        )
+        result = DeleteResult(
+            provider_code=provider.provider_code, models_deleted=len(models), allocations_deleted=len(allocations), tenants_affected=len(tenants)
+        )
+
+        if model_ids:
+            db.execute(delete(TenantLlmAllocation).where(TenantLlmAllocation.model_id.in_(model_ids)))
+            db.execute(delete(LlmModel).where(LlmModel.provider_id == provider.id))
+        db.execute(delete(LlmProvider).where(LlmProvider.id == provider.id))
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return result

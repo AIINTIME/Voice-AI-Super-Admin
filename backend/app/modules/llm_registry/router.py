@@ -1,13 +1,15 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import require_super_admin
-from app.modules.llm_registry import service
+from app.modules.llm_registry import service, setup
 from app.modules.llm_registry.schemas import (
     CredentialSet,
+    DeleteImpact,
+    DeleteResult,
     DeprecateRequest,
     ModelCreate,
     ModelOut,
@@ -15,6 +17,8 @@ from app.modules.llm_registry.schemas import (
     ProviderCreate,
     ProviderOut,
     ProviderUpdate,
+    SetupRequest,
+    SetupResult,
     StatusRequest,
     ValidateResult,
 )
@@ -26,6 +30,17 @@ router = APIRouter()
 def _no_store(response: Response) -> None:
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
+
+
+# ------------------------------------------------- add or edit an LLM in one go
+@router.post("/providers/setup", response_model=SetupResult)
+def setup_llm(
+    payload: SetupRequest, response: Response, actor: str = Depends(require_super_admin), db: Session = Depends(get_db)
+) -> SetupResult:
+    """Save a provider, its API key and its models together. Each new model code is checked against the provider's own list;
+    only valid ones are saved. The reply never contains the key."""
+    _no_store(response)
+    return setup.setup_llm(db, payload, actor)
 
 
 # ---------------------------------------------------------------- providers
@@ -57,6 +72,24 @@ def set_provider_status(
 ) -> ProviderOut:
     """Switch a provider on or off. Its models keep their own status."""
     return service.set_provider_status(db, provider_id, payload.is_active, actor)
+
+
+@router.get("/providers/{provider_id}/delete-impact", response_model=DeleteImpact)
+def provider_delete_impact(provider_id: UUID, _: str = Depends(require_super_admin), db: Session = Depends(get_db)) -> DeleteImpact:
+    """What a hard delete of this provider would remove: its models, and the tenants that would lose access. Changes nothing."""
+    return service.delete_provider_impact(db, provider_id)
+
+
+@router.delete("/providers/{provider_id}", response_model=DeleteResult)
+def delete_provider(
+    provider_id: UUID,
+    confirm: str = Query(default="", max_length=100),
+    actor: str = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> DeleteResult:
+    """HARD delete: the provider, its API key, its models and every tenant allocation of them. Cannot be undone.
+    `confirm` must be the provider's name."""
+    return service.delete_provider(db, provider_id, confirm, actor)
 
 
 # --------------------------------------------------------------- credential
