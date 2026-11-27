@@ -7,6 +7,9 @@ const PROVIDER_LOGOS: Record<string, string> = {
   OpenAI: "openai",
   Google: "google",
   Anthropic: "anthropic",
+  // grok.svg is the xAI Grok mark, used for Groq at the Super Admin's request. Replace it with groq.svg when the Groq logo is added.
+  Groq: "grok",
+  OpenRouter: "openrouter",
   Sarvam: "sarvam",
   Inworld: "inworld",
   Deepgram: "deepgram",
@@ -16,6 +19,9 @@ const PROVIDER_LOGOS: Record<string, string> = {
   Soniox: "soniox",
   "Fish Audio": "fish-audio",
 };
+
+/** Logos drawn in a light colour that would vanish on the white tile. They sit on a dark tile instead. openrouter.svg is lime (#C8FF00). */
+const DARK_TILE = new Set(["OpenRouter"]);
 
 /** Fill colours for the initial of a provider that has no logo yet. All hold white text at 4.5:1 or better. */
 const MONOGRAM_COLOURS = ["#1F6F5C", "#3B5BA9", "#8A4FB0", "#B5532B", "#2D7D9A", "#7A6A1E"];
@@ -45,7 +51,7 @@ export function ProviderMark({ name, faded, large }: { name: string; faded?: boo
   return (
     <span
       aria-hidden="true"
-      className={cn("flex shrink-0 items-center justify-center border border-white bg-white transition-opacity", large ? "h-11 w-11 rounded-2xl shadow-[0_5px_14px_rgba(19,43,32,0.08)]" : "h-10 w-10 rounded-xl shadow-[0_3px_10px_rgba(19,43,32,0.06)]", faded && "opacity-50")}
+      className={cn("flex shrink-0 items-center justify-center border transition-opacity", DARK_TILE.has(name) ? "border-ink/80 bg-ink" : "border-white bg-white", large ? "h-11 w-11 rounded-2xl shadow-[0_5px_14px_rgba(19,43,32,0.08)]" : "h-10 w-10 rounded-xl shadow-[0_3px_10px_rgba(19,43,32,0.06)]", faded && "opacity-50")}
     >
       <ProviderIcon name={name} />
     </span>

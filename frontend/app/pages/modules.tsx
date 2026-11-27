@@ -25,7 +25,7 @@ const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.mess
  *
  * Toggling only changes a draft in this browser. Nothing is written until Save changes is pressed. Save sends the changed pages
  * in one request: all of it is applied or none of it, and one audit entry is written for each page that changed.
- * Reset to defaults also only changes the draft.
+ * Reset to defaults also only changes the draft. The default is All Off.
  */
 export default function ModulesPage() {
   const t = useT();
@@ -91,7 +91,8 @@ export default function ModulesPage() {
   /** Page keys whose draft differs from what is saved. */
   const changed = Object.keys(saved).filter((key) => (draft[key] ?? false) !== saved[key]);
   const dirty = changed.length > 0;
-  const atDefaults = Object.keys(saved).every((key) => draft[key] === true);
+  // The default is All Off: a tenant has only the modules the Super Admin switches on.
+  const atDefaults = Object.keys(saved).every((key) => !draft[key]);
 
   // Closing the tab with unsaved toggles asks first.
   useEffect(() => {
@@ -135,7 +136,7 @@ export default function ModulesPage() {
     setDraft((previous) => ({ ...previous, [pageKeyOf(moduleId)]: enabled }));
   };
 
-  const reset = () => setDraft(Object.fromEntries(Object.keys(saved).map((key) => [key, true])));
+  const reset = () => setDraft(Object.fromEntries(Object.keys(saved).map((key) => [key, false])));
 
   const turningOff = changed.filter((key) => !draft[key]).map((key) => nameOf[key] ?? key);
 

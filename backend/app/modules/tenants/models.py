@@ -5,20 +5,56 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.database import Base
 
 
+TENANT_ACTIONS = (
+    "password_generated",
+    "password_regenerated",
+    "status_changed",
+    "page_enabled",
+    "page_disabled",
+    "password_emailed",
+    "password_email_failed",
+)
+
+# LLM registry actions. Each is 32 characters or fewer, because the column is VARCHAR(32).
+LLM_ACTIONS = (
+    "llm_provider_created",
+    "llm_provider_updated",
+    "llm_provider_enabled",
+    "llm_provider_disabled",
+    "llm_key_set",
+    "llm_key_replaced",
+    "llm_key_removed",
+    "llm_key_validated",
+    "llm_key_rejected",
+    "llm_credit_status",
+    "llm_model_created",
+    "llm_model_updated",
+    "llm_model_enabled",
+    "llm_model_disabled",
+    "llm_model_deprecated",
+    "llm_model_undeprecated",
+    "llm_alloc_created",
+    "llm_alloc_updated",
+    "llm_alloc_enabled",
+    "llm_alloc_disabled",
+)
+
+ALL_ACTIONS = TENANT_ACTIONS + LLM_ACTIONS
+_ACTION_CHECK = "action IN (" + ",".join(f"'{a}'" for a in ALL_ACTIONS) + ")"
+
+
 class AuditLog(Base):
-    """What the Super Admin did to a tenant. Never holds a password. Owned by the Super Admin backend.
+    """What the Super Admin did to a tenant, a provider, a model or an allocation. Never holds a password or an API key.
+    Owned by the Super Admin backend.
 
     For page_enabled and page_disabled, new_value is the page name and `snapshot` holds the state of every page after that
     save ({"save_id": ..., "pages": {"<page key>": true or false}}). Other actions leave `snapshot` empty.
+    tenant_id is empty for platform-level events (a provider or a model). entity_type and entity_id say which record changed.
     """
 
     __tablename__ = "sa_audit_log"
     __table_args__ = (
-        CheckConstraint(
-            "action IN ('password_generated','password_regenerated','status_changed','page_enabled','page_disabled',"
-            "'password_emailed','password_email_failed')",
-            name="ck_sa_audit_log_action",
-        ),
+        CheckConstraint(_ACTION_CHECK, name="ck_sa_audit_log_action"),
         Index("idx_sa_audit_log_tenant_id", "tenant_id"),
         Index("idx_sa_audit_log_created_at", "created_at"),
     )
@@ -26,7 +62,9 @@ class AuditLog(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     actor_email: Mapped[str] = mapped_column(String(320), nullable=False)
     action: Mapped[str] = mapped_column(String(32), nullable=False)
-    tenant_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    tenant_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    entity_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    entity_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     old_value: Mapped[str | None] = mapped_column(String(64), nullable=True)
     new_value: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[int] = mapped_column(BigInteger, nullable=False)

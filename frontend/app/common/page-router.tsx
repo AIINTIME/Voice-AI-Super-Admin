@@ -6,6 +6,7 @@ import ManageTenantsPage from "@/app/pages/manage-tenants";
 import AgentConfigPage from "@/app/pages/agent-config";
 import TokensPage from "@/app/pages/tokens";
 import ModulesPage from "@/app/pages/modules";
+import SettingsPage from "@/app/pages/settings";
 import AiServiceConsolePage from "@/app/pages/ai-service-console";
 import SupportTicketsPage from "@/app/pages/support-tickets";
 import FounderOverviewPage from "@/app/pages/founder-overview";
@@ -22,6 +23,7 @@ const pageRoutes = {
   "agent-config": { component: AgentConfigPage, title: "Agent Config | Super Admin" },
   tokens: { component: TokensPage, title: "Tokens | Super Admin" },
   modules: { component: ModulesPage, title: "Enable Modules | Super Admin" },
+  settings: { component: SettingsPage, title: "Settings | Super Admin" },
   "ai-service-console": { component: AiServiceConsolePage, title: "AI Service Console | Super Admin" },
   "support-tickets": { component: SupportTicketsPage, title: "Support Tickets | Super Admin" },
   "founder-overview": { component: FounderOverviewPage, title: "Founder Overview | Super Admin" },

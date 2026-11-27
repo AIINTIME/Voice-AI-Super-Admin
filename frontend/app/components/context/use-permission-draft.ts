@@ -14,14 +14,17 @@ export function usePermissionDraft<T>({
   initialFor,
   defaults,
   same,
+  subjectId,
 }: {
+  /** Use this id instead of the admin picked in the top bar. For pages that pick real tenants. */
+  subjectId?: string;
   scope: string;
   initialFor: (adminId: string) => T;
   defaults: T;
   same: (a: T, b: T) => boolean;
 }) {
   const { selectedAdmin, entries, setEntries } = useSuperAdmin();
-  const adminId = selectedAdmin?.id ?? "";
+  const adminId = subjectId ?? selectedAdmin?.id ?? "";
   const key = `${scope}:${adminId}`;
   const entry = entries[key];
 

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { AudioLines, Cpu, Database, FlaskConical, Mic, Wrench } from "lucide-react";
 import { InactiveTenantNotice } from "@/app/components/inactive-tenant-notice";
 import { tabButtonId, tabPanelId } from "@/app/components/pill-tabs";
@@ -20,16 +21,26 @@ export function PermissionsPanel({
   tab,
   permissions: stored,
   onChange,
+  llmCard,
+  locked: lockedProp,
+  showTenantNotice = true,
 }: {
   /** The tab to show. */
   tab: AgentStudioTab;
   permissions: AgentStudioPermissions;
   onChange: (patch: Partial<AgentStudioPermissions>) => void;
+  /** Replaces the sample Language models card, for example with the one that reads the registry. */
+  llmCard?: ReactNode;
+  /** Overrides the "tenant is switched off" state of the sample admin picker, for pages that pick real tenants. */
+  locked?: boolean;
+  /** The sample admin notice. Pages with a real tenant picker show their own. */
+  showTenantNotice?: boolean;
 }) {
   const t = useT();
   // A tenant that is switched off has every option off and locked. What was chosen before is kept in `stored` and comes back
   // when the tenant is switched on again.
-  const locked = useTenantLocked();
+  const sampleLocked = useTenantLocked();
+  const locked = lockedProp ?? sampleLocked;
   const permissions: AgentStudioPermissions = locked
     ? { ...stored, tools: false, regressionTests: false, knowledgeBase: false, models: Object.fromEntries(ALL_MODELS.map((m) => [m.id, false])) }
     : stored;
@@ -52,11 +63,12 @@ export function PermissionsPanel({
       className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-1"
     >
       <div className="flex flex-col gap-4">
-        <InactiveTenantNotice />
+        {showTenantNotice && <InactiveTenantNotice />}
         <div role="tabpanel" id={tabPanelId(AGENT_STUDIO_TABS_ID, tab)} aria-labelledby={tabButtonId(AGENT_STUDIO_TABS_ID, tab)} className="flex flex-col gap-4">
           {/* Models: LLM, STT and TTS, each by provider */}
           {tab === "models" && (
             <>
+              {llmCard ?? (
               <SettingsCard
                 icon={Cpu}
                 title={t("superAdmin.agentStudio.models.title", "Language models (LLM)")}
@@ -70,11 +82,12 @@ export function PermissionsPanel({
                   models={LLM_MODELS}
                   rowIcon={Cpu}
                   lastOneHint={t("superAdmin.agentStudio.models.lastOne", "At least one model must stay enabled.")}
-                  permissions={permissions}
-                  onChange={onChange}
+                  enabled={permissions.models}
+                  onChange={(models) => onChange({ models })}
                   locked={locked}
                 />
               </SettingsCard>
+              )}
 
               {/* STT and TTS side by side: two tall cards, each a single column of providers. They stack on a narrow screen. */}
               <div className="grid gap-4 lg:grid-cols-2">

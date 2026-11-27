@@ -59,5 +59,5 @@ export const MODULE_GROUPS: ModuleGroup[] = [
 
 export const ALL_MODULES: ModuleDef[] = MODULE_GROUPS.flatMap((group) => group.modules);
 
-/** Platform default: every module on. Reset to defaults restores this. */
-export const DEFAULT_MODULES: ModuleSettings = Object.fromEntries(ALL_MODULES.map(({ id }) => [id, true]));
+/** Platform default: every module off. Reset to defaults restores this. */
+export const DEFAULT_MODULES: ModuleSettings = Object.fromEntries(ALL_MODULES.map(({ id }) => [id, false]));

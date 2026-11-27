@@ -48,6 +48,8 @@ class Settings:
         origin.strip() for origin in os.getenv("FRONTEND_ORIGINS", "http://localhost:3001").split(",") if origin.strip()
     )
     cookie_secure: bool = _as_bool(os.getenv("COOKIE_SECURE"))
+    # Base64 of exactly 32 random bytes. Locks the provider API keys stored in sa_llm_providers. Never store it in the database.
+    llm_key_encryption_key: str = os.getenv("LLM_KEY_ENCRYPTION_KEY", "")
     mailtrap_host: str = os.getenv("MAILTRAP_HOST", "")
     mailtrap_api_token: str = os.getenv("MAILTRAP_API_TOKEN", "")
     mailtrap_from_email: str = os.getenv("MAILTRAP_FROM_EMAIL", "")

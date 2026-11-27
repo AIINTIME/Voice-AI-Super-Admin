@@ -3,5 +3,7 @@ uvicorn[standard]==0.34.0
 sqlalchemy==2.0.36
 alembic==1.14.0
 psycopg[binary]==3.2.3
+# AES-256-GCM for the LLM provider API keys.
+cryptography>=43,<50
 # Imported by the platform migrations copied into alembic/versions.
 pgvector==0.3.6

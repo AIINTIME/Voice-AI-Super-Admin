@@ -39,6 +39,11 @@ export interface ModelOption {
   vendor: string;
   /** One line shown under the model name. */
   summary: string;
+  /** True when this model cannot be switched ON for now, for example because its provider is off in Settings. A model that is
+   *  already on can still be switched off. */
+  unavailable?: boolean;
+  /** Why it is unavailable. Shown as the hint on the locked switch. */
+  unavailableHint?: string;
 }
 
 /** Everything the Super Admin can control for one admin inside Agent Studio. Nothing else belongs here. */
