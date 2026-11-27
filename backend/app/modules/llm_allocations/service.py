@@ -1,7 +1,7 @@
 """Which models a tenant may use, and the token ceiling for each pair, as the Super Admin sets them.
 
 This is assignment and a ceiling only. Nothing here counts, reserves or deducts tokens.
-A tenant is always named in the URL by the Super Admin. Tenant-side reads go through the database view instead
+A tenant is always named in the URL by the Super Admin. Whether a tenant can use a model right now is worked out by llm_registry/access.py instead
 (see app/modules/llm_registry/access.py).
 """
 
@@ -22,6 +22,7 @@ from app.modules.llm_allocations.schemas import (
     TenantModelOut,
     TenantModelsOut,
 )
+from app.modules.llm_registry import access
 from app.modules.llm_registry.models import LlmModel, LlmProvider
 
 
@@ -185,7 +186,7 @@ def list_tenant_models(db: Session, tenant_id: UUID) -> TenantModelsOut:
     Models that are switched off or deprecated are hidden, unless this tenant still has them on, so they can be switched off.
     """
     tenant_status = _tenant_status(db, tenant_id)
-    usable = {r[0] for r in db.execute(text("SELECT model_id FROM sa_llm_tenant_available_models WHERE tenant_id = :t"), {"t": tenant_id})}
+    usable = access.usable_model_ids(db, tenant_id)
     rows = db.execute(
         select(LlmModel, LlmProvider, TenantLlmAllocation)
         .join(LlmProvider, LlmProvider.id == LlmModel.provider_id)

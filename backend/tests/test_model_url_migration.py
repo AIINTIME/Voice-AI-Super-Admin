@@ -170,6 +170,7 @@ def test_up_down_up_gives_the_same_urls(old_db):
 
 
 def test_a_fresh_database_runs_the_whole_chain_and_ends_in_the_new_shape(engine):
-    """The shared test database ran every migration in order. Its seeded providers have no URL column, and views are in place."""
+    """The shared test database ran every migration in order: the URL is on the model, and the view is gone (see test_drop_view_migration)."""
     assert scalar(engine, "SELECT count(*) FROM information_schema.columns WHERE table_name='sa_llm_providers' AND column_name='api_base_url'") == 0
-    assert view_columns(engine) == OLD_VIEW_COLUMNS + ["api_base_url"]
+    assert scalar(engine, "SELECT count(*) FROM information_schema.columns WHERE table_name='sa_llm_models' AND column_name='api_base_url'") == 1
+    assert view_columns(engine) == []

@@ -14,8 +14,6 @@ from app.modules.llm_allocations.schemas import (
     TenantModelsOut,
     TenantModelsSave,
 )
-from app.modules.llm_registry import access
-from app.modules.llm_registry.schemas import AvailableModelOut
 
 # Super Admin only. The tenant comes from the URL the Super Admin chose, never from a request body.
 router = APIRouter()
@@ -45,14 +43,6 @@ def save_tenant_models(
 ) -> TenantModelsOut:
     """Save the models staged on the Agent Config page, in one transaction."""
     return service.save_tenant_models(db, tenant_id, payload.enabled, actor)
-
-
-@router.get("/tenants/{tenant_id}/llm-available-models", response_model=list[AvailableModelOut])
-def preview_available_models(
-    tenant_id: UUID, _: str = Depends(require_super_admin), db: Session = Depends(get_db)
-) -> list[AvailableModelOut]:
-    """What this tenant can use right now, by the one access rule in the database. A preview for the Super Admin."""
-    return access.list_available_models(db, tenant_id)
 
 
 @router.patch("/llm-allocations/{allocation_id}", response_model=AllocationOut)

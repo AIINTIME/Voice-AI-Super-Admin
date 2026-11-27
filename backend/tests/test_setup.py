@@ -418,17 +418,17 @@ def test_a_refused_setup_writes_no_audit_rows(world, monkeypatch):
 
 
 # ====================================== the model's URL reaches the tenant side
-def test_the_tenant_list_and_the_view_carry_the_models_own_url(world, monkeypatch):
+def test_each_model_keeps_its_own_url_and_is_usable_once_given(world, monkeypatch):
     stub(monkeypatch, by_url={U1: listing(codes={"a"}), U2: listing(codes={"b"})})
     pid = setup(world, {"provider": new_provider(), "api_key": SECRET, "models": [model("a", U1), model("b", U2)]}).json()["provider"]["id"]
     ids = {m["model_code"]: m["id"] for m in world.client.get(f"/api/llm/models?provider_id={pid}").json()}
     for mid in ids.values():
         assert world.allocate(world.tenant_a, mid).status_code == 201
-    available = {m["model_code"]: m["api_base_url"] for m in world.client.get(f"/api/tenants/{world.tenant_a}/llm-available-models").json()}
-    assert available == {"a": U1, "b": U2}
-    with world.engine.connect() as c:
-        in_view = dict(c.execute(text("SELECT model_code, api_base_url FROM sa_llm_tenant_available_models")).all())
-    assert in_view == {"a": U1, "b": U2}
+    given = {m["model_code"]: m["is_usable"] for m in world.client.get(f"/api/tenants/{world.tenant_a}/llm-models").json()["models"]}
+    assert given == {"a": True, "b": True}
+    with world.engine.connect() as c:  # the URL is a column of sa_llm_models: the one place to read it
+        urls = dict(c.execute(text("SELECT model_code, api_base_url FROM sa_llm_models")).all())
+    assert urls == {"a": U1, "b": U2}
 
 
 def test_provider_model_urls_lists_each_url_once(world):

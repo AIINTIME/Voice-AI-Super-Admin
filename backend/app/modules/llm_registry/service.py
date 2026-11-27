@@ -2,7 +2,7 @@
 
 Rules this module keeps:
 - Nothing is hard-deleted. Off is is_active = false, old is is_deprecated = true.
-- Switching a provider off never writes to its models. Availability is worked out from both, in the database view.
+- Switching a provider off never writes to its models. Availability is worked out from both, by the one rule in access.py.
 - The API key is encrypted before it is stored, decrypted only in memory to validate it, and never returned or logged.
 - Every change writes sa_audit_log in the same transaction as the change.
 """
@@ -182,7 +182,7 @@ def update_provider(db: Session, provider_id: UUID, payload: ProviderUpdate, act
 
 
 def set_provider_status(db: Session, provider_id: UUID, is_active: bool, actor: str) -> ProviderOut:
-    """Switch a provider on or off. Its models are not touched: the database view works out availability.
+    """Switch a provider on or off. Its models are not touched: the rule in access.py works out availability.
 
     Off is always allowed, even while a key is stored. On needs a stored key.
     """
