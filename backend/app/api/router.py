@@ -7,6 +7,8 @@ from app.modules.stt.router import router as stt_router
 from app.modules.stt_allocations.router import router as stt_allocations_router
 from app.modules.tenant_modules.router import router as tenant_modules_router
 from app.modules.tenants.router import router as tenants_router
+from app.modules.tts.router import router as tts_router
+from app.modules.tts_allocations.router import router as tts_allocations_router
 
 api_router = APIRouter()
 api_router.include_router(auth_router, prefix="/auth", tags=["authentication"])
@@ -16,3 +18,5 @@ api_router.include_router(llm_registry_router, prefix="/llm", tags=["llm registr
 api_router.include_router(llm_allocations_router, tags=["llm allocations"])
 api_router.include_router(stt_router, prefix="/stt", tags=["stt registry"])
 api_router.include_router(stt_allocations_router, tags=["stt allocations"])
+api_router.include_router(tts_router, prefix="/tts", tags=["tts registry"])
+api_router.include_router(tts_allocations_router, tags=["tts allocations"])

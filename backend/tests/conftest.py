@@ -37,6 +37,7 @@ MIGRATIONS = [
     VERSIONS / "h9e4f2c6d130_sa_stt_model_url_required.py",
     VERSIONS / "i1f5a3c7e842_sa_stt_simple_save.py",
     VERSIONS / "j2a6b4d8f953_sa_stt_provider_versions.py",
+    VERSIONS / "k3b7c5e9a064_sa_tts_registry.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (
@@ -45,6 +46,9 @@ STT_SEED_NAMES = (
 )
 # A provider has no code any more, so the tests find a seeded provider by its display name.
 STT_SEED_NAME_OF = dict(STT_SEED_NAMES)
+# TTS is seeded with the same nine provider names.
+TTS_SEED_NAMES = STT_SEED_NAMES
+TTS_SEED_NAME_OF = STT_SEED_NAME_OF
 ACTOR = "super@example.com"
 DEFAULT_URL = "https://api.example.com/v1"
 TEST_KEY = base64.b64encode(bytes(range(32))).decode()
@@ -123,7 +127,8 @@ def clean(engine):
     with engine.begin() as connection:
         connection.execute(
             text(
-                "TRUNCATE sa_tenant_stt_allocations, sa_stt_models, sa_stt_provider_versions, sa_tenant_llm_allocations, sa_llm_models, "
+                "TRUNCATE sa_tenant_tts_allocations, sa_tts_models, sa_tts_provider_versions, "
+                "sa_tenant_stt_allocations, sa_stt_models, sa_stt_provider_versions, sa_tenant_llm_allocations, sa_llm_models, "
                 "sa_audit_log, tenants CASCADE"
             )
         )
@@ -134,6 +139,13 @@ def clean(engine):
             text(
                 "INSERT INTO sa_stt_providers (display_name, sort_order, is_active) VALUES "
                 + ",".join(f"('{n}',{(i + 1) * 10},false)" for i, (_, n) in enumerate(STT_SEED_NAMES))
+            )
+        )
+        connection.execute(text("DELETE FROM sa_tts_providers"))
+        connection.execute(
+            text(
+                "INSERT INTO sa_tts_providers (display_name, sort_order, is_active) VALUES "
+                + ",".join(f"('{n}',{(i + 1) * 10},false)" for i, (_, n) in enumerate(TTS_SEED_NAMES))
             )
         )
         connection.execute(text("DELETE FROM sa_llm_providers WHERE provider_code NOT IN ('openai','anthropic','google','groq','openrouter')"))
@@ -331,3 +343,76 @@ def stt_usable(s, tenant, model_id) -> bool:
 
     with Session(s.engine) as db:
         return access.is_stt_model_allowed(db, uuid.UUID(str(tenant)), uuid.UUID(str(model_id)))
+
+
+# ------------------------------------------------------------- TTS helpers
+@pytest.fixture()
+def tts(engine, app_client):
+    """Two tenants and builders for the TTS registry. The app calls no provider, so nothing here needs a fake network."""
+
+    class Tts:
+        pass
+
+    s = Tts()
+    s.engine, s.client, s.SECRET = engine, app_client, SECRET
+    with engine.begin() as connection:
+        s.tenant_a = connection.execute(text("INSERT INTO tenants (name) VALUES ('A') RETURNING id")).scalar()
+        s.tenant_b = connection.execute(text("INSERT INTO tenants (name) VALUES ('B') RETURNING id")).scalar()
+
+    def _name(code):
+        """The tests say "deepgram"; the table knows the display name "Deepgram". Any other value is taken as a display name."""
+        return TTS_SEED_NAME_OF.get(code, code)
+
+    def pid(code):
+        with engine.connect() as connection:
+            return connection.execute(text("SELECT id FROM sa_tts_providers WHERE lower(display_name) = lower(:n)"), {"n": _name(code)}).scalar()
+
+    def provider_state(code):
+        with engine.connect() as connection:
+            return dict(
+                connection.execute(text("SELECT * FROM sa_tts_providers WHERE lower(display_name) = lower(:n)"), {"n": _name(code)}).mappings().one()
+            )
+
+    def set_key(code, key=SECRET, **extra):
+        return app_client.put(f"/api/tts/providers/{pid(code)}/credentials", json={"api_key": key, **extra})
+
+    def save(code, models=(), key=None, **extra):
+        """The Add or Edit save for a provider that exists: optional key, optional model names."""
+        body = {"provider_id": str(pid(code)), "models": [{"model_code": m} for m in models], **({"api_key": key} if key else {}), **extra}
+        return app_client.post("/api/tts/providers/setup", json=body)
+
+    def new_provider(name, key=SECRET, models=(), **extra):
+        """The Add save for a provider that does not exist yet."""
+        body = {"provider_name": name, "models": [{"model_code": m} for m in models], **({"api_key": key} if key else {}), **extra}
+        return app_client.post("/api/tts/providers/setup", json=body)
+
+    def make_model(code, model_code="model-a"):
+        """Save one model name for the provider (giving it a key first if it has none). Returns the model id."""
+        if provider_state(code)["encrypted_credentials"] is None:
+            assert set_key(code).status_code == 200
+        response = save(code, [model_code])
+        assert response.status_code == 200, response.text
+        return next(m["id"] for m in response.json()["models"] if m["model_code"] == model_code)
+
+    def switch(model_id, on=True):
+        return app_client.patch(f"/api/tts/models/{model_id}/status", json={"is_active": on})
+
+    def ready(code="deepgram", model_code="model-a"):
+        """A key saved (provider on) and a model saved and switched on. Returns the model id."""
+        model_id = make_model(code, model_code)
+        assert switch(model_id).status_code == 200
+        return model_id
+
+    def grant(tenant, model_id, enabled=True):
+        return app_client.post(f"/api/tenants/{tenant}/tts-allocations", json={"model_id": str(model_id), "is_enabled": enabled})
+
+    s.pid, s.provider_state, s.set_key, s.save, s.new_provider = pid, provider_state, set_key, save, new_provider
+    s.make_model, s.switch, s.ready, s.grant = make_model, switch, ready, grant
+    return s
+
+
+def tts_usable(s, tenant, model_id) -> bool:
+    from app.modules.tts import access
+
+    with Session(s.engine) as db:
+        return access.is_tts_model_allowed(db, uuid.UUID(str(tenant)), uuid.UUID(str(model_id)))

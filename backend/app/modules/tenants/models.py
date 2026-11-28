@@ -74,7 +74,39 @@ STT_ACTIONS = (
     "stt_version_deleted",
 )
 
-ALL_ACTIONS = TENANT_ACTIONS + LLM_ACTIONS + STT_ACTIONS
+# TTS registry actions. Each is 32 characters or fewer, because the column is VARCHAR(32).
+TTS_ACTIONS = (
+    "tts_provider_created",
+    "tts_provider_updated",
+    "tts_provider_enabled",
+    "tts_provider_disabled",
+    "tts_provider_deleted",
+    "tts_cred_set",
+    "tts_cred_replaced",
+    "tts_cred_removed",
+    "tts_cred_checked",
+    "tts_credit_checked",
+    "tts_model_created",
+    "tts_model_updated",
+    "tts_model_enabled",
+    "tts_model_disabled",
+    "tts_model_deprecated",
+    "tts_model_undeprecated",
+    "tts_model_deleted",
+    "tts_model_checked",
+    "tts_model_accepted",
+    "tts_alloc_created",
+    "tts_alloc_enabled",
+    "tts_alloc_disabled",
+    "tts_alloc_deleted",
+    "tts_alloc_bulk",
+    "tts_access_denied",
+    "tts_version_created",
+    "tts_version_updated",
+    "tts_version_deleted",
+)
+
+ALL_ACTIONS = TENANT_ACTIONS + LLM_ACTIONS + STT_ACTIONS + TTS_ACTIONS
 _ACTION_CHECK = "action IN (" + ",".join(f"'{a}'" for a in ALL_ACTIONS) + ")"
 
 

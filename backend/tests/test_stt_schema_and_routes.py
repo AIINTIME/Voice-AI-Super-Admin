@@ -158,18 +158,19 @@ def test_the_stt_migrations_form_one_chain_with_no_fork():
         ("g8d3e1b5c029", "f7c2d9a4b618"), ("h9e4f2c6d130", "g8d3e1b5c029"), ("i1f5a3c7e842", "h9e4f2c6d130"), ("j2a6b4d8f953", "i1f5a3c7e842"),
     ]
     revisers = [p.name for p in VERSIONS.glob("*.py") if re.search(r'^down_revision: .*?= "j2a6b4d8f953"', p.read_text(encoding="utf8"), re.M)]
-    assert revisers == [], f"something else revises the STT head: {revisers}"
+    # Only the TTS migration builds on the STT head, and it does not change an STT table.
+    assert revisers == ["k3b7c5e9a064_sa_tts_registry.py"], f"something else revises the STT head: {revisers}"
 
 
 # ------------------------------------------------------------------ audit
 def test_the_audit_check_knows_every_stt_action_and_matches_the_model(engine):
-    from app.modules.tenants.models import ALL_ACTIONS, STT_ACTIONS
+    from app.modules.tenants.models import ALL_ACTIONS, STT_ACTIONS, TTS_ACTIONS
 
     migration, versions = load_migration(MIGRATION), load_migration(VERSION_MIGRATION)
     assert tuple(migration.STT_ACTIONS) + tuple(versions.VERSION_ACTIONS) == STT_ACTIONS
     assert tuple(versions.STT_ACTIONS) == tuple(migration.STT_ACTIONS) and tuple(versions.OLD_ACTIONS) == tuple(migration.OLD_ACTIONS)
     assert all(len(a) <= 32 for a in ALL_ACTIONS) and len(set(ALL_ACTIONS)) == len(ALL_ACTIONS)
-    assert set(migration.OLD_ACTIONS) | set(migration.STT_ACTIONS) | set(versions.VERSION_ACTIONS) == set(ALL_ACTIONS)
+    assert set(migration.OLD_ACTIONS) | set(migration.STT_ACTIONS) | set(versions.VERSION_ACTIONS) | set(TTS_ACTIONS) == set(ALL_ACTIONS)
     with engine.begin() as c:
         for n, action in enumerate(ALL_ACTIONS):
             c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES (:i, 'a@b.c', :a, 1)"), {"i": str(uuid.uuid4()), "a": action})

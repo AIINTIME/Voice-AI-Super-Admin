@@ -15,6 +15,8 @@ from app.modules.stt_allocations import models as _stt_allocations_models  # noq
 from app.modules.support import models as _support_models  # noqa: F401
 from app.modules.tenant_modules import models as _tenant_modules_models  # noqa: F401
 from app.modules.tenants import models as _tenants_models  # noqa: F401
+from app.modules.tts import models as _tts_models  # noqa: F401
+from app.modules.tts_allocations import models as _tts_allocations_models  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:
