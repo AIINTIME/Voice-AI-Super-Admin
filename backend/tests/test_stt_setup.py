@@ -51,8 +51,8 @@ def test_no_model_name_saves_one_no_model_provided_row(stt):
     assert _codes(response) == [PLACEHOLDER] and body["models"][0]["display_name"] == PLACEHOLDER and body["models"][0]["is_active"] is False
     assert PLACEHOLDER in body["detail"]
     with stt.engine.connect() as c:
-        row = c.execute(text("SELECT model_code, display_name, api_base_url FROM sa_stt_models")).one()
-    assert row == (PLACEHOLDER, PLACEHOLDER, None)  # the model name is text, never NULL
+        row = c.execute(text("SELECT model_code, display_name FROM sa_stt_models")).one()
+    assert row == (PLACEHOLDER, PLACEHOLDER)  # the model name is text, never NULL
 
 
 def test_the_placeholder_is_a_real_model_that_a_tenant_can_be_given(stt):

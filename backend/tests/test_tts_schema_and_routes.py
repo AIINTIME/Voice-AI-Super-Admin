@@ -12,6 +12,7 @@ from sqlalchemy.exc import DataError, IntegrityError
 from tests.conftest import TTS_SEED_NAMES, VERSIONS, load_migration
 
 MIGRATION = VERSIONS / "k3b7c5e9a064_sa_tts_registry.py"
+DROP_MIGRATION = VERSIONS / "l4c8d6f0b175_sa_stt_tts_drop_unused_columns.py"
 TTS_TABLES = ("sa_tts_providers", "sa_tts_provider_versions", "sa_tts_models", "sa_tenant_tts_allocations")
 
 
@@ -36,23 +37,20 @@ def _columns(engine, table):
 def test_tables_columns_and_seed(engine):
     assert set(TTS_TABLES) <= _tables(engine)
     assert _columns(engine, "sa_tts_providers") == {
-        "id", "display_name", "description", "is_active", "sort_order", "auth_type", "credential_name",
-        "encrypted_credentials", "encryption_nonce", "key_status", "last_validated_at", "credit_status", "credit_check_method",
-        "credit_checked_at", "created_at", "updated_at",
+        "id", "display_name", "description", "is_active", "sort_order", "credential_name",
+        "encrypted_credentials", "encryption_nonce", "created_at", "updated_at",
     }
     assert _columns(engine, "sa_tts_provider_versions") == {
         "id", "provider_id", "version_code", "display_name", "description", "sort_order", "created_at", "updated_at",
     }
     assert _columns(engine, "sa_tts_models") == {
-        "id", "provider_id", "version_id", "model_code", "display_name", "description", "api_base_url", "streaming_endpoint", "api_version",
-        "transport_protocol", "is_active", "is_deprecated", "supports_streaming", "supports_batch", "supports_multilingual",
-        "supported_languages", "provider_config", "model_status", "model_checked_at", "unverified_accepted", "sort_order",
+        "id", "provider_id", "version_id", "model_code", "display_name", "description", "is_active", "is_deprecated", "sort_order",
         "created_at", "updated_at",
     }
     with engine.connect() as c:
-        rows = c.execute(text("SELECT display_name, is_active, encrypted_credentials, key_status FROM sa_tts_providers ORDER BY sort_order")).all()
+        rows = c.execute(text("SELECT display_name, is_active, encrypted_credentials FROM sa_tts_providers ORDER BY sort_order")).all()
     assert [r[0] for r in rows] == [name for _, name in TTS_SEED_NAMES]
-    assert all(r[1] is False and r[2] is None and r[3] == "unchecked" for r in rows)
+    assert all(r[1] is False and r[2] is None for r in rows)
 
 
 def test_every_new_table_starts_with_sa_(engine):
@@ -73,6 +71,7 @@ def test_downgrade_then_upgrade_again_round_trips(make_database):
             c.execute(text(
                 "INSERT INTO sa_audit_log (id, actor_email, action, tenant_id, created_at) VALUES (:i, 'a@b.c', :a, NULL, 1)"), {"i": i * 8 + "-1111-1111-1111-" + i * 12, "a": action}
             )
+    _one(engine, "downgrade", DROP_MIGRATION)  # the TTS tables go in two steps: the column drop first, then the tables
     _one(engine, "downgrade")  # must not fail even though a tts_* audit row exists
     assert not set(TTS_TABLES) & _tables(engine)
     assert {"sa_stt_providers", "sa_stt_provider_versions", "sa_stt_models", "sa_tenant_stt_allocations"} <= _tables(engine)  # STT is untouched
@@ -83,6 +82,7 @@ def test_downgrade_then_upgrade_again_round_trips(make_database):
         with engine.begin() as c:
             c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES ('44444444-4444-4444-4444-444444444444', 'a@b.c', 'tts_model_created', 1)"))
     _one(engine, "upgrade")
+    _one(engine, "upgrade", DROP_MIGRATION)
     assert set(TTS_TABLES) <= _tables(engine)
     with engine.connect() as c:
         assert c.execute(text("SELECT count(*) FROM sa_tts_providers")).scalar() == 9
@@ -92,8 +92,10 @@ def test_the_upgrade_does_not_change_the_stt_tables_or_double_the_seed(make_data
     engine = make_database("seedonce")
     with engine.connect() as c:
         before = c.execute(text("SELECT count(*) FROM sa_stt_providers")).scalar()
+    _one(engine, "downgrade", DROP_MIGRATION)
     _one(engine, "downgrade")
     _one(engine, "upgrade")
+    _one(engine, "upgrade", DROP_MIGRATION)
     with engine.connect() as c:
         assert c.execute(text("SELECT count(*) FROM sa_stt_providers")).scalar() == before
         assert c.execute(text("SELECT count(*) FROM sa_tts_providers")).scalar() == 9
@@ -107,7 +109,7 @@ def test_the_tts_migration_is_one_link_on_the_stt_chain_with_no_fork():
     assert re.search(r'^revision: str = "(\w+)"', text_, re.M).group(1) == "k3b7c5e9a064"
     assert re.search(r'^down_revision: .*?= "(\w+)"', text_, re.M).group(1) == "j2a6b4d8f953"
     revisers = [p.name for p in VERSIONS.glob("*.py") if re.search(r'^down_revision: .*?= "k3b7c5e9a064"', p.read_text(encoding="utf8"), re.M)]
-    assert revisers == [], f"something else revises the TTS head: {revisers}"
+    assert revisers == ["l4c8d6f0b175_sa_stt_tts_drop_unused_columns.py"], f"something else revises the TTS migration: {revisers}"
 
 
 
@@ -139,14 +141,9 @@ def _provider(**over):
     [
         {"display_name": "OpenAI"},  # the name is unique
         {"display_name": "OPENAI"},  # and case does not make it different
-        {"auth_type": "password"},
-        {"key_status": "good"},
-        {"credit_status": "rich"},
-        {"credit_check_method": "guess"},
-        {"encrypted_credentials": b"\x01"},  # a ciphertext without a nonce
+        {"encrypted_credentials": b""},  # a ciphertext without a nonce
         {"encryption_nonce": bytes(12)},  # a nonce without a ciphertext
-        {"encrypted_credentials": b"\x01", "encryption_nonce": bytes(5)},  # wrong nonce length
-        {"auth_type": "application_default_credentials", "encrypted_credentials": b"\x01", "encryption_nonce": bytes(12)},
+        {"encrypted_credentials": b"", "encryption_nonce": bytes(5)},  # wrong nonce length
     ],
 )
 def test_provider_constraints(engine, over):
@@ -158,7 +155,7 @@ def test_provider_constraints(engine, over):
 
 @pytest.mark.parametrize(
     "over",
-    [{"transport_protocol": "smoke"}, {"model_status": "great"}, {"model_code": None}, {"display_name": None}, {"version_id": None}],
+    [{"model_code": None}, {"display_name": None}, {"version_id": None}],
 )
 def test_model_constraints(engine, over):
     with engine.begin() as c:
@@ -221,11 +218,11 @@ def test_defaults_are_safe(engine):
         pid = c.execute(text("SELECT id FROM sa_tts_providers LIMIT 1")).scalar()
         version = _insert_version(c, pid, "defaults-version", "Defaults")
         c.execute(text("INSERT INTO sa_tts_models (provider_id, version_id, model_code, display_name) VALUES (:p, :v, 'x', 'x')"), {"p": pid, "v": version})
-        row = c.execute(text("SELECT is_active, is_deprecated, model_status, unverified_accepted, transport_protocol FROM sa_tts_models")).one()
+        row = c.execute(text("SELECT is_active, is_deprecated FROM sa_tts_models")).one()
         tenant = c.execute(text("INSERT INTO tenants (name) VALUES ('T') RETURNING id")).scalar()
         c.execute(text("INSERT INTO sa_tenant_tts_allocations (tenant_id, model_id) SELECT :t, id FROM sa_tts_models"), {"t": tenant})
         alloc = c.execute(text("SELECT is_enabled FROM sa_tenant_tts_allocations")).scalar()
-    assert row == (False, False, "unchecked", False, "http") and alloc is False  # everything starts OFF and unchecked
+    assert row == (False, False) and alloc is False  # everything starts OFF
 
 
 # -------------------------------------------------- every route needs sign-in

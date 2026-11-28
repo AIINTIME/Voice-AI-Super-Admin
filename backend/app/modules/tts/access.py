@@ -7,8 +7,7 @@ this tenant". Whether the tenant can use it RIGHT NOW also depends on the model 
     AND the model is on (is_active) AND not deprecated
     AND the provider is on (is_active) AND has an API key
 
-Nothing is checked with the provider when a key or a model is saved, so there is no "valid" or "rejected" state to look at. The columns
-that once held such a state (key_status, model_status, unverified_accepted, credit_*) are ignored.
+Nothing is checked with the provider when a key or a model is saved, so there is no "valid" or "rejected" state to look at.
 
 Switching a provider or a model off never changes the allocation rows: the rule simply stops returning them, and they come back when the
 switch is turned on again.

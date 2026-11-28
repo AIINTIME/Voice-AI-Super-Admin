@@ -15,6 +15,7 @@ MIGRATION = VERSIONS / "g8d3e1b5c029_sa_stt_registry.py"
 URL_MIGRATION = VERSIONS / "h9e4f2c6d130_sa_stt_model_url_required.py"
 SIMPLE_MIGRATION = VERSIONS / "i1f5a3c7e842_sa_stt_simple_save.py"
 VERSION_MIGRATION = VERSIONS / "j2a6b4d8f953_sa_stt_provider_versions.py"
+DROP_MIGRATION = VERSIONS / "l4c8d6f0b175_sa_stt_tts_drop_unused_columns.py"
 STT_TABLES = ("sa_stt_providers", "sa_stt_provider_versions", "sa_stt_models", "sa_tenant_stt_allocations")
 
 
@@ -39,23 +40,20 @@ def _columns(engine, table):
 def test_tables_columns_and_seed(engine):
     assert set(STT_TABLES) <= _tables(engine)
     assert _columns(engine, "sa_stt_providers") == {
-        "id", "display_name", "description", "is_active", "sort_order", "auth_type", "credential_name",
-        "encrypted_credentials", "encryption_nonce", "key_status", "last_validated_at", "credit_status", "credit_check_method",
-        "credit_checked_at", "created_at", "updated_at",
+        "id", "display_name", "description", "is_active", "sort_order", "credential_name",
+        "encrypted_credentials", "encryption_nonce", "created_at", "updated_at",
     }
     assert _columns(engine, "sa_stt_provider_versions") == {
         "id", "provider_id", "version_code", "display_name", "description", "sort_order", "created_at", "updated_at",
     }
     assert _columns(engine, "sa_stt_models") == {
-        "id", "provider_id", "version_id", "model_code", "display_name", "description", "api_base_url", "streaming_endpoint", "api_version",
-        "transport_protocol", "is_active", "is_deprecated", "supports_streaming", "supports_batch", "supports_multilingual",
-        "supported_languages", "provider_config", "model_status", "model_checked_at", "unverified_accepted", "sort_order",
+        "id", "provider_id", "version_id", "model_code", "display_name", "description", "is_active", "is_deprecated", "sort_order",
         "created_at", "updated_at",
     }
     with engine.connect() as c:
-        rows = c.execute(text("SELECT display_name, is_active, encrypted_credentials, key_status FROM sa_stt_providers ORDER BY sort_order")).all()
+        rows = c.execute(text("SELECT display_name, is_active, encrypted_credentials FROM sa_stt_providers ORDER BY sort_order")).all()
     assert [r[0] for r in rows] == [name for _, name in STT_SEED_NAMES]
-    assert all(r[1] is False and r[2] is None and r[3] == "unchecked" for r in rows)
+    assert all(r[1] is False and r[2] is None for r in rows)
 
 
 def test_every_new_table_starts_with_sa_(engine):
@@ -125,6 +123,7 @@ def test_downgrade_then_upgrade_again_round_trips(make_database):
         c.execute(text(
             "INSERT INTO sa_audit_log (id, actor_email, action, tenant_id, created_at) VALUES ('22222222-2222-2222-2222-222222222222', 'a@b.c', 'llm_provider_created', NULL, 1)"
         ))
+    _one(engine, "downgrade", DROP_MIGRATION)  # the older steps need the columns it dropped
     _one(engine, "downgrade", VERSION_MIGRATION)
     _one(engine, "downgrade", SIMPLE_MIGRATION)
     _one(engine, "downgrade", URL_MIGRATION)
@@ -140,6 +139,7 @@ def test_downgrade_then_upgrade_again_round_trips(make_database):
     _one(engine, "upgrade", URL_MIGRATION)
     _one(engine, "upgrade", SIMPLE_MIGRATION)
     _one(engine, "upgrade", VERSION_MIGRATION)
+    _one(engine, "upgrade", DROP_MIGRATION)
     assert set(STT_TABLES) <= _tables(engine)
     with engine.connect() as c:
         assert c.execute(text("SELECT count(*) FROM sa_stt_providers")).scalar() == 9
@@ -160,6 +160,8 @@ def test_the_stt_migrations_form_one_chain_with_no_fork():
     revisers = [p.name for p in VERSIONS.glob("*.py") if re.search(r'^down_revision: .*?= "j2a6b4d8f953"', p.read_text(encoding="utf8"), re.M)]
     # Only the TTS migration builds on the STT head, and it does not change an STT table.
     assert revisers == ["k3b7c5e9a064_sa_tts_registry.py"], f"something else revises the STT head: {revisers}"
+    drop = [p.name for p in VERSIONS.glob("*.py") if re.search(r'^down_revision: .*?= "k3b7c5e9a064"', p.read_text(encoding="utf8"), re.M)]
+    assert drop == ["l4c8d6f0b175_sa_stt_tts_drop_unused_columns.py"], drop
 
 
 # ------------------------------------------------------------------ audit
@@ -190,14 +192,9 @@ def _provider(**over):
     [
         {"display_name": "OpenAI"},  # the name is unique
         {"display_name": "OPENAI"},  # and case does not make it different
-        {"auth_type": "password"},
-        {"key_status": "good"},
-        {"credit_status": "rich"},
-        {"credit_check_method": "guess"},
         {"encrypted_credentials": b"\x01"},  # a ciphertext without a nonce
         {"encryption_nonce": bytes(12)},  # a nonce without a ciphertext
         {"encrypted_credentials": b"\x01", "encryption_nonce": bytes(5)},  # wrong nonce length
-        {"auth_type": "application_default_credentials", "encrypted_credentials": b"\x01", "encryption_nonce": bytes(12)},
     ],
 )
 def test_provider_constraints(engine, over):
@@ -209,7 +206,7 @@ def test_provider_constraints(engine, over):
 
 @pytest.mark.parametrize(
     "over",
-    [{"transport_protocol": "smoke"}, {"model_status": "great"}, {"model_code": None}, {"display_name": None}, {"version_id": None}],
+    [{"model_code": None}, {"display_name": None}, {"version_id": None}],
 )
 def test_model_constraints(engine, over):
     with engine.begin() as c:
@@ -272,11 +269,86 @@ def test_defaults_are_safe(engine):
         pid = c.execute(text("SELECT id FROM sa_stt_providers LIMIT 1")).scalar()
         version = _insert_version(c, pid, "defaults-version", "Defaults")
         c.execute(text("INSERT INTO sa_stt_models (provider_id, version_id, model_code, display_name) VALUES (:p, :v, 'x', 'x')"), {"p": pid, "v": version})
-        row = c.execute(text("SELECT is_active, is_deprecated, model_status, unverified_accepted, transport_protocol FROM sa_stt_models")).one()
+        row = c.execute(text("SELECT is_active, is_deprecated FROM sa_stt_models")).one()
         tenant = c.execute(text("INSERT INTO tenants (name) VALUES ('T') RETURNING id")).scalar()
         c.execute(text("INSERT INTO sa_tenant_stt_allocations (tenant_id, model_id) SELECT :t, id FROM sa_stt_models"), {"t": tenant})
         alloc = c.execute(text("SELECT is_enabled FROM sa_tenant_stt_allocations")).scalar()
-    assert row == (False, False, "unchecked", False, "http") and alloc is False  # everything starts OFF and unchecked
+    assert row == (False, False) and alloc is False  # everything starts OFF
+
+
+# ------------------------------------------------------- the unused columns are gone
+DROPPED_PROVIDER = {"auth_type", "key_status", "last_validated_at", "credit_status", "credit_check_method", "credit_checked_at"}
+DROPPED_MODEL = {
+    "api_base_url", "streaming_endpoint", "api_version", "transport_protocol", "supports_streaming", "supports_batch",
+    "supports_multilingual", "supported_languages", "provider_config", "model_status", "model_checked_at", "unverified_accepted",
+}
+
+
+@pytest.mark.parametrize("kind", ["stt", "tts"])
+def test_the_unused_columns_are_gone_from_both_kinds(engine, kind):
+    assert not DROPPED_PROVIDER & _columns(engine, f"sa_{kind}_providers")
+    assert not DROPPED_MODEL & _columns(engine, f"sa_{kind}_models")
+
+
+@pytest.mark.parametrize("kind", ["stt", "tts"])
+def test_a_model_name_is_unique_inside_a_provider_and_may_repeat_across_providers(engine, kind):
+    with engine.begin() as c:
+        a, b = [r[0] for r in c.execute(text(f"SELECT id FROM sa_{kind}_providers ORDER BY sort_order LIMIT 2"))]
+        va = c.execute(text(f"INSERT INTO sa_{kind}_provider_versions (provider_id, version_code, display_name) VALUES (:p, :c, 'V') RETURNING id"), {"p": a, "c": f"u-a-{kind}"}).scalar()
+        vb = c.execute(text(f"INSERT INTO sa_{kind}_provider_versions (provider_id, version_code, display_name) VALUES (:p, :c, 'V') RETURNING id"), {"p": b, "c": f"u-b-{kind}"}).scalar()
+        insert = f"INSERT INTO sa_{kind}_models (provider_id, version_id, model_code, display_name) VALUES (:p, :v, 'same', 'same')"
+        c.execute(text(insert), {"p": a, "v": va})
+        c.execute(text(insert), {"p": b, "v": vb})  # another provider: fine
+    with pytest.raises(IntegrityError):
+        with engine.begin() as c:
+            c.execute(text(insert), {"p": a, "v": va})
+
+
+def _old_shape(make_database, name):
+    """A database one step back (the dropped columns present), so the upgrade can be run on data."""
+    engine = make_database(name)
+    _one(engine, "downgrade", DROP_MIGRATION)
+    return engine
+
+
+def _seed_old_rows(engine, kind, versions_of_same_name=False):
+    with engine.begin() as c:
+        pid = c.execute(text(f"SELECT id FROM sa_{kind}_providers ORDER BY sort_order LIMIT 1")).scalar()
+        vid = c.execute(text(f"INSERT INTO sa_{kind}_provider_versions (provider_id, version_code, display_name) VALUES (:p, :c, 'V') RETURNING id"), {"p": pid, "c": f"seed-{kind}"}).scalar()
+        c.execute(
+            text(f"INSERT INTO sa_{kind}_models (provider_id, version_id, model_code, display_name, api_base_url, api_version, model_status) VALUES (:p, :v, 'm1', 'm1', 'https://x.example.com', '1', 'valid')"),
+            {"p": pid, "v": vid},
+        )
+        if versions_of_same_name:  # the old index allowed this: same name, another api_version
+            c.execute(text(f"INSERT INTO sa_{kind}_models (provider_id, version_id, model_code, display_name, api_version) VALUES (:p, :v, 'm1', 'm1', '2')"), {"p": pid, "v": vid})
+
+
+@pytest.mark.parametrize("kind", ["stt", "tts"])
+def test_the_drop_keeps_every_row_and_the_downgrade_brings_the_columns_back_empty(make_database, kind):
+    engine = _old_shape(make_database, "dropdata_" + kind)
+    _seed_old_rows(engine, kind)
+    with engine.connect() as c:
+        providers, models = c.execute(text(f"SELECT count(*) FROM sa_{kind}_providers")).scalar(), c.execute(text(f"SELECT count(*) FROM sa_{kind}_models")).scalar()
+    _one(engine, "upgrade", DROP_MIGRATION)
+    assert not DROPPED_MODEL & _columns(engine, f"sa_{kind}_models") and not DROPPED_PROVIDER & _columns(engine, f"sa_{kind}_providers")
+    with engine.connect() as c:
+        assert (c.execute(text(f"SELECT count(*) FROM sa_{kind}_providers")).scalar(), c.execute(text(f"SELECT count(*) FROM sa_{kind}_models")).scalar()) == (providers, models)
+    _one(engine, "downgrade", DROP_MIGRATION)
+    assert DROPPED_MODEL <= _columns(engine, f"sa_{kind}_models") and DROPPED_PROVIDER <= _columns(engine, f"sa_{kind}_providers")
+    with engine.connect() as c:
+        row = c.execute(text(f"SELECT api_base_url, model_status, transport_protocol FROM sa_{kind}_models")).one()
+        assert row == (None, "unchecked", "http")  # the old values are not restored, the defaults are
+
+
+@pytest.mark.parametrize("kind", ["stt", "tts"])
+def test_the_drop_stops_and_changes_nothing_when_a_provider_has_a_repeated_model_name(make_database, kind):
+    engine = _old_shape(make_database, "dropdup_" + kind)
+    _seed_old_rows(engine, kind, versions_of_same_name=True)
+    with pytest.raises(RuntimeError, match="more than once"):
+        _one(engine, "upgrade", DROP_MIGRATION)
+    assert DROPPED_MODEL <= _columns(engine, f"sa_{kind}_models") and DROPPED_PROVIDER <= _columns(engine, f"sa_{kind}_providers")
+    for other in ("stt", "tts"):  # neither kind was touched, even the one with no duplicate
+        assert DROPPED_MODEL <= _columns(engine, f"sa_{other}_models")
 
 
 # -------------------------------------------------- every route needs sign-in

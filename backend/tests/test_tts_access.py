@@ -67,24 +67,6 @@ def test_each_condition_alone_blocks_access(given, name):
     assert given.model not in _usable_set(given, given.tenant_a)
 
 
-def test_the_old_check_columns_no_longer_matter(given):
-    """Nothing is checked any more, so whatever those columns hold decides nothing. Rows saved earlier keep working."""
-    for sql in (
-        "UPDATE sa_tts_providers SET key_status = 'rejected'",
-        "UPDATE sa_tts_providers SET key_status = 'unchecked'",
-        "UPDATE sa_tts_providers SET credit_status = 'exhausted', credit_check_method = 'balance_api'",
-        "UPDATE sa_tts_providers SET credit_status = 'restricted'",
-        "UPDATE sa_tts_models SET model_status = 'invalid'",
-        "UPDATE sa_tts_models SET model_status = 'access_denied'",
-        "UPDATE sa_tts_models SET model_status = 'unverified', unverified_accepted = false",
-        "UPDATE sa_tts_models SET model_status = 'unchecked'",
-        "UPDATE sa_tts_models SET supports_streaming = false, supports_batch = false",
-        "UPDATE sa_tts_models SET api_base_url = NULL",
-    ):
-        _sql(given, sql)
-        assert tts_usable(given, given.tenant_a, given.model), sql
-
-
 def test_the_tenant_part_and_the_global_part_of_the_rule_agree(given):
     """globally_available() is the rule without a tenant. It must give the same answer as the query for every state."""
     cred = "encrypted_credentials = '\\x01', encryption_nonce = '\\x000102030405060708090a0b'"
@@ -253,9 +235,8 @@ def test_a_deprecated_model_cannot_be_newly_given_but_taking_it_away_is_not_refu
 
 
 def test_a_model_with_no_check_of_any_kind_can_be_given(tts):
-    """A model is only a name that was typed. It can be given to a tenant, whatever its old check columns say."""
+    """A model is only a name that was typed. It can be given to a tenant."""
     model = tts.make_model("deepgram", "typed-by-hand")
-    _sql(tts, "UPDATE sa_tts_models SET model_status = 'invalid'")
     assert tts.grant(tts.tenant_a, model).status_code == 201
 
 

@@ -36,7 +36,7 @@ def test_a_saved_model_is_exactly_what_was_typed_and_starts_off(stt):
     assert (body["model_code"], body["display_name"], body["is_active"], body["is_deprecated"]) == ("nova-3", "nova-3", False, False)
     assert body["is_globally_available"] is False
     row = _rows(stt)[0]
-    assert row["api_base_url"] is None and row["supports_streaming"] is False  # unused columns keep their empty defaults
+    assert not {"api_base_url", "streaming_endpoint", "api_version", "model_status", "supports_streaming"} & set(row)  # those columns no longer exist
 
 
 def test_a_model_name_is_never_looked_up_anywhere(stt):

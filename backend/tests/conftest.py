@@ -38,6 +38,7 @@ MIGRATIONS = [
     VERSIONS / "i1f5a3c7e842_sa_stt_simple_save.py",
     VERSIONS / "j2a6b4d8f953_sa_stt_provider_versions.py",
     VERSIONS / "k3b7c5e9a064_sa_tts_registry.py",
+    VERSIONS / "l4c8d6f0b175_sa_stt_tts_drop_unused_columns.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (

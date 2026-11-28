@@ -252,7 +252,6 @@ def store_key(db: Session, provider: TtsProvider, api_key: str, credential_name:
     except CryptoError:
         # The reason (key missing, wrong size) goes to the operator through the logs of the failing call, not to the client.
         raise _fail(status.HTTP_503_SERVICE_UNAVAILABLE, "Key encryption is not configured on the server") from None
-    provider.auth_type = "api_key"
     if credential_name is not None:
         provider.credential_name = credential_name.strip() or None
     provider.updated_at = _now()

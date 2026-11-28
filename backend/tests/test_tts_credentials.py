@@ -21,7 +21,7 @@ def assert_no_secret(tts, *secrets):
         dump = ""
         for table in ("sa_audit_log", "sa_tts_models"):
             dump += str(connection.execute(text(f"SELECT * FROM {table}")).all())
-        dump += str(connection.execute(text("SELECT id, display_name, description, auth_type, credential_name FROM sa_tts_providers")).all())
+        dump += str(connection.execute(text("SELECT id, display_name, description, credential_name FROM sa_tts_providers")).all())
     for secret in secrets or (SECRET,):
         assert secret not in dump
 
