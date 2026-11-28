@@ -3,6 +3,8 @@ from fastapi import APIRouter
 from app.modules.auth.router import router as auth_router
 from app.modules.llm_allocations.router import router as llm_allocations_router
 from app.modules.llm_registry.router import router as llm_registry_router
+from app.modules.stt.router import router as stt_router
+from app.modules.stt_allocations.router import router as stt_allocations_router
 from app.modules.tenant_modules.router import router as tenant_modules_router
 from app.modules.tenants.router import router as tenants_router
 
@@ -12,3 +14,5 @@ api_router.include_router(tenants_router, prefix="/tenants", tags=["tenants"])
 api_router.include_router(tenant_modules_router, prefix="/tenants", tags=["tenant modules"])
 api_router.include_router(llm_registry_router, prefix="/llm", tags=["llm registry"])
 api_router.include_router(llm_allocations_router, tags=["llm allocations"])
+api_router.include_router(stt_router, prefix="/stt", tags=["stt registry"])
+api_router.include_router(stt_allocations_router, tags=["stt allocations"])

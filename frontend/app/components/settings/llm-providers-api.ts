@@ -130,6 +130,8 @@ export interface DeleteImpact {
   allocation_count: number;
   /** The tenants that would lose access to a model. */
   tenants: { id: string; name: string }[];
+  /** False when the server would refuse the delete (speech to text: a tenant still has one of the models). Absent means allowed. */
+  can_delete?: boolean;
 }
 
 export interface DeleteResult {

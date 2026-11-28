@@ -42,7 +42,39 @@ LLM_ACTIONS = (
     "llm_alloc_disabled",
 )
 
-ALL_ACTIONS = TENANT_ACTIONS + LLM_ACTIONS
+# STT registry actions. Each is 32 characters or fewer, because the column is VARCHAR(32).
+STT_ACTIONS = (
+    "stt_provider_created",
+    "stt_provider_updated",
+    "stt_provider_enabled",
+    "stt_provider_disabled",
+    "stt_provider_deleted",
+    "stt_cred_set",
+    "stt_cred_replaced",
+    "stt_cred_removed",
+    "stt_cred_checked",
+    "stt_credit_checked",
+    "stt_model_created",
+    "stt_model_updated",
+    "stt_model_enabled",
+    "stt_model_disabled",
+    "stt_model_deprecated",
+    "stt_model_undeprecated",
+    "stt_model_deleted",
+    "stt_model_checked",
+    "stt_model_accepted",
+    "stt_alloc_created",
+    "stt_alloc_enabled",
+    "stt_alloc_disabled",
+    "stt_alloc_deleted",
+    "stt_alloc_bulk",
+    "stt_access_denied",
+    "stt_version_created",
+    "stt_version_updated",
+    "stt_version_deleted",
+)
+
+ALL_ACTIONS = TENANT_ACTIONS + LLM_ACTIONS + STT_ACTIONS
 _ACTION_CHECK = "action IN (" + ",".join(f"'{a}'" for a in ALL_ACTIONS) + ")"
 
 

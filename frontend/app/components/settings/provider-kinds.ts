@@ -34,8 +34,9 @@ export const KIND_COPY: Record<SettingsKind, KindCopy> = {
     empty: "No speech to text providers are set up yet.",
     examples: [
       { code: "whisper-1", provider: "OpenAI" },
-      { code: "gpt-4o-transcribe", provider: "OpenAI" },
       { code: "nova-3", provider: "Deepgram" },
+      { code: "scribe_v1", provider: "ElevenLabs" },
+      { code: "saaras:v3", provider: "Sarvam" },
     ],
   },
   tts: {

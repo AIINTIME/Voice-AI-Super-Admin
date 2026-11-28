@@ -9,6 +9,7 @@ import { llmApi } from "@/app/components/settings/llm-providers-api";
 import { KIND_COPY, type SettingsKind } from "@/app/components/settings/provider-kinds";
 import { ProviderSettingsTab } from "@/app/components/settings/provider-settings-tab";
 import { createSampleApi } from "@/app/components/settings/speech-sample-api";
+import { SttSettingsTab } from "@/app/components/settings/stt-settings-tab";
 
 const SETTINGS_TABS_ID = "settings";
 
@@ -16,7 +17,7 @@ const SETTINGS_TABS_ID = "settings";
  * Super Admin > Settings. Platform wide settings, one tab each: LLMs, STT (speech to text) and TTS (text to speech). All three
  * work the same way: providers with an API key and models, each model with its own URL.
  *
- * LLMs are live. STT and TTS show sample data in memory until their backend exists.
+ * LLMs and STT are live. TTS shows sample data in memory until its backend exists.
  */
 export default function SettingsPage() {
   const t = useT();
@@ -26,8 +27,8 @@ export default function SettingsPage() {
     { key: "stt", label: t("superAdmin.settings.tabs.stt", KIND_COPY.stt.tab), icon: Mic },
     { key: "tts", label: t("superAdmin.settings.tabs.tts", KIND_COPY.tts.tab), icon: AudioLines },
   ];
-  // One sample server for each of the two speech tabs, made once, so switching tabs keeps what was done in the session.
-  const sampleApis = useMemo(() => ({ stt: createSampleApi("stt"), tts: createSampleApi("tts") }), []);
+  // The sample server for the TTS tab, made once, so switching tabs keeps what was done in the session.
+  const sampleApis = useMemo(() => ({ tts: createSampleApi("tts") }), []);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -44,7 +45,7 @@ export default function SettingsPage() {
         <div role="tabpanel" id={tabPanelId(SETTINGS_TABS_ID, tab)} aria-labelledby={tabButtonId(SETTINGS_TABS_ID, tab)}>
           {/* key: each tab starts from its own state, so a form left open in one never shows in another. */}
           {tab === "llm" && <ProviderSettingsTab key="llm" kind="llm" api={llmApi} />}
-          {tab === "stt" && <ProviderSettingsTab key="stt" kind="stt" api={sampleApis.stt} sample />}
+          {tab === "stt" && <SttSettingsTab key="stt" />}
           {tab === "tts" && <ProviderSettingsTab key="tts" kind="tts" api={sampleApis.tts} sample />}
         </div>
       </section>

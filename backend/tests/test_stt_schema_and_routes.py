@@ -1,0 +1,359 @@
+"""The STT migration, the database constraints, the sign-in check on every route, and what no reply may ever contain."""
+
+import uuid
+from pathlib import Path
+
+import pytest
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
+from sqlalchemy import text
+from sqlalchemy.exc import DataError, IntegrityError
+
+from tests.conftest import STT_SEED_NAMES, VERSIONS, load_migration
+
+MIGRATION = VERSIONS / "g8d3e1b5c029_sa_stt_registry.py"
+URL_MIGRATION = VERSIONS / "h9e4f2c6d130_sa_stt_model_url_required.py"
+SIMPLE_MIGRATION = VERSIONS / "i1f5a3c7e842_sa_stt_simple_save.py"
+VERSION_MIGRATION = VERSIONS / "j2a6b4d8f953_sa_stt_provider_versions.py"
+STT_TABLES = ("sa_stt_providers", "sa_stt_provider_versions", "sa_stt_models", "sa_tenant_stt_allocations")
+
+
+def _one(engine, direction, path=MIGRATION):
+    migration = load_migration(path)
+    with engine.begin() as connection:
+        with Operations.context(MigrationContext.configure(connection)):
+            getattr(migration, direction)()
+
+
+def _tables(engine):
+    with engine.connect() as c:
+        return {r[0] for r in c.execute(text("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"))}
+
+
+def _columns(engine, table):
+    with engine.connect() as c:
+        return {r[0] for r in c.execute(text("SELECT column_name FROM information_schema.columns WHERE table_name = :t"), {"t": table})}
+
+
+# ------------------------------------------------------------------ migration
+def test_tables_columns_and_seed(engine):
+    assert set(STT_TABLES) <= _tables(engine)
+    assert _columns(engine, "sa_stt_providers") == {
+        "id", "display_name", "description", "is_active", "sort_order", "auth_type", "credential_name",
+        "encrypted_credentials", "encryption_nonce", "key_status", "last_validated_at", "credit_status", "credit_check_method",
+        "credit_checked_at", "created_at", "updated_at",
+    }
+    assert _columns(engine, "sa_stt_provider_versions") == {
+        "id", "provider_id", "version_code", "display_name", "description", "sort_order", "created_at", "updated_at",
+    }
+    assert _columns(engine, "sa_stt_models") == {
+        "id", "provider_id", "version_id", "model_code", "display_name", "description", "api_base_url", "streaming_endpoint", "api_version",
+        "transport_protocol", "is_active", "is_deprecated", "supports_streaming", "supports_batch", "supports_multilingual",
+        "supported_languages", "provider_config", "model_status", "model_checked_at", "unverified_accepted", "sort_order",
+        "created_at", "updated_at",
+    }
+    with engine.connect() as c:
+        rows = c.execute(text("SELECT display_name, is_active, encrypted_credentials, key_status FROM sa_stt_providers ORDER BY sort_order")).all()
+    assert [r[0] for r in rows] == [name for _, name in STT_SEED_NAMES]
+    assert all(r[1] is False and r[2] is None and r[3] == "unchecked" for r in rows)
+
+
+def test_every_new_table_starts_with_sa_(engine):
+    assert all(t.startswith("sa_") for t in STT_TABLES)
+
+
+def _insert_version(c, provider_id, code, name):
+    return c.execute(
+        text("INSERT INTO sa_stt_provider_versions (provider_id, version_code, display_name) VALUES (:p, :c, :n) RETURNING id"),
+        {"p": provider_id, "c": code, "n": name},
+    ).scalar()
+
+
+def test_the_migration_gives_existing_models_a_version_and_drops_the_provider_code(make_database):
+    """Run on a database that already has providers and models, as the real one does: nothing is lost, every model gets a version."""
+    engine = make_database("backfill")
+    _one(engine, "downgrade", VERSION_MIGRATION)  # back to the state before versions, with provider_code
+    with engine.begin() as c:
+        c.execute(text("INSERT INTO sa_stt_providers (provider_code, display_name) VALUES ('my-prov', 'My Prov')"))
+        ids = {r[0]: r[1] for r in c.execute(text("SELECT provider_code, id FROM sa_stt_providers"))}
+        for provider, model in (("openai", "m1"), ("openai", "m2"), ("smallest_ai", "s1")):
+            c.execute(text("INSERT INTO sa_stt_models (provider_id, model_code, display_name) VALUES (:p, :m, :m)"), {"p": ids[provider], "m": model})
+    _one(engine, "upgrade", VERSION_MIGRATION)
+    assert "provider_code" not in _columns(engine, "sa_stt_providers")
+    with engine.connect() as c:
+        versions = c.execute(
+            text("SELECT p.display_name, v.version_code, v.display_name FROM sa_stt_provider_versions v JOIN sa_stt_providers p ON p.id = v.provider_id ORDER BY 1")
+        ).all()
+        # One version per provider that has models, none for the providers with no model.
+        assert versions == [("OpenAI", "openai-default", "no version provided"), ("Smallest AI", "smallest_ai-default", "no version provided")]
+        models = c.execute(
+            text("SELECT m.model_code, v.version_code FROM sa_stt_models m JOIN sa_stt_provider_versions v ON v.id = m.version_id ORDER BY 1")
+        ).all()
+        assert models == [("m1", "openai-default"), ("m2", "openai-default"), ("s1", "smallest_ai-default")]
+        assert c.execute(text("SELECT count(*) FROM sa_stt_providers")).scalar() == 10
+    # The downgrade gives the nine seeded providers their original codes and the other one a code made from its name.
+    _one(engine, "downgrade", VERSION_MIGRATION)
+    with engine.connect() as c:
+        codes = {r[0]: r[1] for r in c.execute(text("SELECT display_name, provider_code FROM sa_stt_providers"))}
+        assert codes["OpenAI"] == "openai" and codes["Smallest AI"] == "smallest_ai" and codes["My Prov"] == "my-prov"
+        assert c.execute(text("SELECT count(*) FROM sa_stt_models")).scalar() == 3  # the models stay
+    assert "sa_stt_provider_versions" not in _tables(engine) and "version_id" not in _columns(engine, "sa_stt_models")
+    _one(engine, "upgrade", VERSION_MIGRATION)
+    assert "sa_stt_provider_versions" in _tables(engine)
+
+
+def test_a_long_provider_code_still_gets_a_valid_default_version_code(make_database):
+    engine = make_database("longcode")
+    _one(engine, "downgrade", VERSION_MIGRATION)
+    long_code = "a" * 50
+    with engine.begin() as c:
+        c.execute(text("INSERT INTO sa_stt_providers (provider_code, display_name) VALUES (:c, 'Long')"), {"c": long_code})
+        pid = c.execute(text("SELECT id FROM sa_stt_providers WHERE provider_code = :c"), {"c": long_code}).scalar()
+        c.execute(text("INSERT INTO sa_stt_models (provider_id, model_code, display_name) VALUES (:p, 'm', 'm')"), {"p": pid})
+    _one(engine, "upgrade", VERSION_MIGRATION)
+    with engine.connect() as c:
+        code = c.execute(text("SELECT version_code FROM sa_stt_provider_versions")).scalar()
+    assert code == "a" * 41 + "-default" and len(code) <= 50
+
+
+def test_downgrade_then_upgrade_again_round_trips(make_database):
+    engine = make_database("roundtrip")
+    with engine.begin() as c:
+        c.execute(text(
+            "INSERT INTO sa_audit_log (id, actor_email, action, tenant_id, created_at) VALUES ('11111111-1111-1111-1111-111111111111', 'a@b.c', 'stt_model_created', NULL, 1)"
+        ))
+        c.execute(text(
+            "INSERT INTO sa_audit_log (id, actor_email, action, tenant_id, created_at) VALUES ('22222222-2222-2222-2222-222222222222', 'a@b.c', 'llm_provider_created', NULL, 1)"
+        ))
+    _one(engine, "downgrade", VERSION_MIGRATION)
+    _one(engine, "downgrade", SIMPLE_MIGRATION)
+    _one(engine, "downgrade", URL_MIGRATION)
+    _one(engine, "downgrade")  # must not fail even though an stt_* audit row exists
+    assert not set(STT_TABLES) & _tables(engine)
+    with engine.connect() as c:
+        actions = {r[0] for r in c.execute(text("SELECT action FROM sa_audit_log"))}
+    assert actions == {"llm_provider_created"}  # the stt row went, the LLM row stayed
+    with pytest.raises(IntegrityError):  # the old check no longer knows stt actions
+        with engine.begin() as c:
+            c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES ('33333333-3333-3333-3333-333333333333', 'a@b.c', 'stt_model_created', 1)"))
+    _one(engine, "upgrade")
+    _one(engine, "upgrade", URL_MIGRATION)
+    _one(engine, "upgrade", SIMPLE_MIGRATION)
+    _one(engine, "upgrade", VERSION_MIGRATION)
+    assert set(STT_TABLES) <= _tables(engine)
+    with engine.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM sa_stt_providers")).scalar() == 9
+
+
+def test_the_stt_migrations_form_one_chain_with_no_fork():
+    """Read from the four files themselves. It does not load the whole migration folder, so a stray file elsewhere cannot hide a fork here."""
+    import re
+
+    def link(path):
+        text_ = path.read_text(encoding="utf8")
+        return re.search(r'^revision: str = "(\w+)"', text_, re.M).group(1), re.search(r'^down_revision: .*?= "(\w+)"', text_, re.M).group(1)
+
+    chain = [link(MIGRATION), link(URL_MIGRATION), link(SIMPLE_MIGRATION), link(VERSION_MIGRATION)]
+    assert chain == [
+        ("g8d3e1b5c029", "f7c2d9a4b618"), ("h9e4f2c6d130", "g8d3e1b5c029"), ("i1f5a3c7e842", "h9e4f2c6d130"), ("j2a6b4d8f953", "i1f5a3c7e842"),
+    ]
+    revisers = [p.name for p in VERSIONS.glob("*.py") if re.search(r'^down_revision: .*?= "j2a6b4d8f953"', p.read_text(encoding="utf8"), re.M)]
+    assert revisers == [], f"something else revises the STT head: {revisers}"
+
+
+# ------------------------------------------------------------------ audit
+def test_the_audit_check_knows_every_stt_action_and_matches_the_model(engine):
+    from app.modules.tenants.models import ALL_ACTIONS, STT_ACTIONS
+
+    migration, versions = load_migration(MIGRATION), load_migration(VERSION_MIGRATION)
+    assert tuple(migration.STT_ACTIONS) + tuple(versions.VERSION_ACTIONS) == STT_ACTIONS
+    assert tuple(versions.STT_ACTIONS) == tuple(migration.STT_ACTIONS) and tuple(versions.OLD_ACTIONS) == tuple(migration.OLD_ACTIONS)
+    assert all(len(a) <= 32 for a in ALL_ACTIONS) and len(set(ALL_ACTIONS)) == len(ALL_ACTIONS)
+    assert set(migration.OLD_ACTIONS) | set(migration.STT_ACTIONS) | set(versions.VERSION_ACTIONS) == set(ALL_ACTIONS)
+    with engine.begin() as c:
+        for n, action in enumerate(ALL_ACTIONS):
+            c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES (:i, 'a@b.c', :a, 1)"), {"i": str(uuid.uuid4()), "a": action})
+    with pytest.raises(IntegrityError):
+        with engine.begin() as c:
+            c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES (:i, 'a@b.c', 'stt_made_up', 1)"), {"i": str(uuid.uuid4())})
+
+
+# ------------------------------------------------------------ constraints
+def _provider(**over):
+    values = {"display_name": "Extra One", **over}
+    return "INSERT INTO sa_stt_providers (" + ",".join(values) + ") VALUES (" + ",".join(f":{k}" for k in values) + ")", values
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"display_name": "OpenAI"},  # the name is unique
+        {"display_name": "OPENAI"},  # and case does not make it different
+        {"auth_type": "password"},
+        {"key_status": "good"},
+        {"credit_status": "rich"},
+        {"credit_check_method": "guess"},
+        {"encrypted_credentials": b"\x01"},  # a ciphertext without a nonce
+        {"encryption_nonce": bytes(12)},  # a nonce without a ciphertext
+        {"encrypted_credentials": b"\x01", "encryption_nonce": bytes(5)},  # wrong nonce length
+        {"auth_type": "application_default_credentials", "encrypted_credentials": b"\x01", "encryption_nonce": bytes(12)},
+    ],
+)
+def test_provider_constraints(engine, over):
+    sql, values = _provider(**over)
+    with pytest.raises(IntegrityError):
+        with engine.begin() as c:
+            c.execute(text(sql), values)
+
+
+@pytest.mark.parametrize(
+    "over",
+    [{"transport_protocol": "smoke"}, {"model_status": "great"}, {"model_code": None}, {"display_name": None}, {"version_id": None}],
+)
+def test_model_constraints(engine, over):
+    with engine.begin() as c:
+        pid = c.execute(text("SELECT id FROM sa_stt_providers LIMIT 1")).scalar()
+        version = _insert_version(c, pid, "constraint-version", "Constraint Version")
+    values = {"provider_id": pid, "version_id": version, "model_code": "m", "display_name": "m", **over}
+    sql = "INSERT INTO sa_stt_models (" + ",".join(values) + ") VALUES (" + ",".join(f":{k}" for k in values) + ")"
+    with pytest.raises(IntegrityError):
+        with engine.begin() as c:
+            c.execute(text(sql), values)
+
+
+@pytest.mark.parametrize(
+    "code",
+    ["Upper", "a", "-lead", "_lead", "has space", "x" * 51, "", "semi;colon"],
+)
+def test_version_code_constraint(engine, code):
+    with engine.connect() as c:
+        pid = c.execute(text("SELECT id FROM sa_stt_providers LIMIT 1")).scalar()
+    with pytest.raises((IntegrityError, DataError)):  # a code that is too long is stopped by the column, the rest by the check
+        with engine.begin() as c:
+            _insert_version(c, pid, code, "A Version")
+
+
+def test_a_version_code_is_unique_across_all_providers_and_a_name_inside_one_provider(engine):
+    with engine.begin() as c:
+        a, b = [r[0] for r in c.execute(text("SELECT id FROM sa_stt_providers ORDER BY sort_order LIMIT 2"))]
+        _insert_version(c, a, "one-code", "Turbo")
+        _insert_version(c, b, "another-code", "Turbo")  # the same name under another provider is fine
+        _insert_version(c, a, "second-code", "Other")
+    with pytest.raises(IntegrityError):  # the same code under another provider is refused
+        with engine.begin() as c:
+            _insert_version(c, b, "one-code", "Different")
+    with pytest.raises(IntegrityError):  # the same name inside the provider is refused, case ignored
+        with engine.begin() as c:
+            _insert_version(c, a, "third-code", "TURBO")
+
+
+def test_a_provider_with_versions_cannot_be_deleted_underneath_them(engine):
+    with engine.begin() as c:
+        pid = c.execute(text("SELECT id FROM sa_stt_providers LIMIT 1")).scalar()
+        _insert_version(c, pid, "keeps-provider", "Keeps")
+    with pytest.raises(IntegrityError):
+        with engine.begin() as c:
+            c.execute(text("DELETE FROM sa_stt_providers WHERE id = :p"), {"p": pid})
+
+
+def test_a_version_with_models_cannot_be_deleted_underneath_them(engine):
+    with engine.begin() as c:
+        pid = c.execute(text("SELECT id FROM sa_stt_providers LIMIT 1")).scalar()
+        version = _insert_version(c, pid, "has-models", "Has Models")
+        c.execute(text("INSERT INTO sa_stt_models (provider_id, version_id, model_code, display_name) VALUES (:p, :v, 'm', 'm')"), {"p": pid, "v": version})
+    with pytest.raises(IntegrityError):
+        with engine.begin() as c:
+            c.execute(text("DELETE FROM sa_stt_provider_versions WHERE id = :v"), {"v": version})
+
+
+def test_defaults_are_safe(engine):
+    with engine.begin() as c:
+        pid = c.execute(text("SELECT id FROM sa_stt_providers LIMIT 1")).scalar()
+        version = _insert_version(c, pid, "defaults-version", "Defaults")
+        c.execute(text("INSERT INTO sa_stt_models (provider_id, version_id, model_code, display_name) VALUES (:p, :v, 'x', 'x')"), {"p": pid, "v": version})
+        row = c.execute(text("SELECT is_active, is_deprecated, model_status, unverified_accepted, transport_protocol FROM sa_stt_models")).one()
+        tenant = c.execute(text("INSERT INTO tenants (name) VALUES ('T') RETURNING id")).scalar()
+        c.execute(text("INSERT INTO sa_tenant_stt_allocations (tenant_id, model_id) SELECT :t, id FROM sa_stt_models"), {"t": tenant})
+        alloc = c.execute(text("SELECT is_enabled FROM sa_tenant_stt_allocations")).scalar()
+    assert row == (False, False, "unchecked", False, "http") and alloc is False  # everything starts OFF and unchecked
+
+
+# -------------------------------------------------- every route needs sign-in
+def _stt_routes():
+    from app.main import app
+
+    seen = []
+    for route in app.routes:
+        path = getattr(route, "path", "")
+        if "/stt" in path or "stt-allocations" in path:
+            for method in sorted(route.methods - {"HEAD", "OPTIONS"}):
+                seen.append((method, path))
+    return seen
+
+
+def test_there_are_stt_routes_to_check():
+    assert len(_stt_routes()) == 24  # a route added or removed must be a deliberate change, and protected below
+
+
+@pytest.mark.parametrize("method,path", _stt_routes())
+def test_every_stt_route_refuses_a_request_with_no_token(anonymous_client, method, path):
+    url = path
+    for name in ("provider_id", "model_id", "tenant_id", "allocation_id"):
+        url = url.replace("{" + name + "}", str(uuid.uuid4()))
+    response = anonymous_client.request(method, url, json={})
+    assert response.status_code == 401, (method, path, response.status_code)
+
+
+def test_a_bad_token_is_refused_too(anonymous_client):
+    for header in ("Bearer not-a-token", "Basic abc", ""):
+        response = anonymous_client.get("/api/stt/providers", headers={"Authorization": header})
+        assert response.status_code == 401
+
+
+# ---------------------------------------------- no reply can carry a credential
+FORBIDDEN_REPLY_FIELDS = {
+    "api_key", "encrypted_credentials", "encryption_nonce", "service_account_json", "private_key", "credentials",
+    "client_email", "token", "secret", "password",
+}
+
+
+def _field_names(model, seen=None):
+    seen = seen if seen is not None else set()
+    if model in seen:
+        return set()
+    seen.add(model)
+    names = set()
+    for name, field in model.model_fields.items():
+        names.add(name)
+        annotation = field.annotation
+        stack = [annotation]
+        while stack:
+            current = stack.pop()
+            args = getattr(current, "__args__", ())
+            stack.extend(args)
+            if hasattr(current, "model_fields"):
+                names |= _field_names(current, seen)
+    return names
+
+
+def test_no_reply_schema_has_a_field_for_a_credential():
+    from app.main import app
+
+    checked = 0
+    for route in app.routes:
+        path = getattr(route, "path", "")
+        model = getattr(route, "response_model", None)
+        if ("/stt" in path or "stt-allocations" in path) and model is not None:
+            origin = getattr(model, "__args__", (model,))[0]
+            if hasattr(origin, "model_fields"):
+                assert not (_field_names(origin) & FORBIDDEN_REPLY_FIELDS), (path, _field_names(origin) & FORBIDDEN_REPLY_FIELDS)
+                checked += 1
+    assert checked >= 15
+
+
+def test_request_schemas_that_carry_a_key_hide_it_when_printed():
+    from app.modules.stt.schemas import KeySet, SetupRequest
+
+    key = "sk-visible-in-repr-1234"
+    for body in (KeySet(api_key=key), SetupRequest(provider_name="Printed Co", api_key=key)):
+        assert key not in repr(body) and key not in str(body)

@@ -1,0 +1,150 @@
+"use client";
+
+import { useState } from "react";
+import { KeyRound, Pencil, Trash2 } from "lucide-react";
+import { useT } from "@/app/common/lib/i18n/language-provider";
+import { Tag, ToggleSwitch } from "@/app/components/agent-studio/controls";
+import { ProviderMark } from "@/app/components/agent-studio/provider-icon";
+import { Modal } from "@/app/components/modal";
+import { BlueButton } from "@/app/components/ui/blue-button";
+import { setSttProviderStatus, type SttProvider } from "@/app/components/settings/stt-api";
+import { keyBadge, switchOnBlock } from "@/app/components/settings/stt-view";
+import type { ToastMessage } from "@/app/components/ui/status-toast";
+
+/** The columns of the list: provider, models, key, on or off, actions. The header row in the tab uses the same one. */
+export const STT_LIST_COLUMNS = "lg:grid lg:grid-cols-[minmax(0,1.6fr)_76px_72px_150px_84px_196px] lg:items-center lg:gap-x-4";
+
+const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+
+/**
+ * One speech to text provider as a row: its state, the on/off switch, and Edit and Delete.
+ *
+ * The rules, which the server enforces too:
+ * - A provider can be switched on only while it has an API key. The first key added switches it on by itself.
+ * - It can always be switched off by hand. Its models and the tenants' choices are kept and come back when it is switched on again.
+ * - Nothing is checked with the provider, so a row shows only whether a key is saved, not whether it works.
+ */
+export function SttProviderRow({
+  provider,
+  onChanged,
+  onNotify,
+  onEdit,
+  onDelete,
+}: {
+  provider: SttProvider;
+  /** Called with the provider as the server returned it after a switch. */
+  onChanged: (next: SttProvider) => void;
+  onNotify: (toast: ToastMessage) => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [confirmOff, setConfirmOff] = useState(false);
+
+  const name = provider.display_name;
+  const key = keyBadge(provider);
+  const block = switchOnBlock(provider);
+  const blocked = !provider.is_active && block !== null;
+
+  const setStatus = async (on: boolean) => {
+    setBusy(true);
+    try {
+      const next = await setSttProviderStatus(provider.id, on);
+      onChanged(next);
+      onNotify({ tone: "success", text: `${name} ${on ? t("superAdmin.llms.switchedOn", "switched on.") : t("superAdmin.llms.switchedOff", "switched off.")}` });
+    } catch (e) {
+      onNotify({ tone: "error", text: messageOf(e, t("superAdmin.llms.failed", "That did not work. Try again.")) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <li className="px-4 py-3.5">
+      <div className={`flex flex-wrap items-center gap-x-4 gap-y-2.5 ${STT_LIST_COLUMNS}`}>
+        {/* Provider */}
+        <div className="flex min-w-0 items-center gap-3 max-lg:basis-full">
+          <ProviderMark name={name} faded={!provider.is_active} />
+          <div className="min-w-0">
+            <p className="truncate text-[14.5px] font-semibold text-ink">{name}</p>
+            {provider.credential_name && <p className="truncate text-[12px] text-ink-muted">{provider.credential_name}</p>}
+          </div>
+        </div>
+
+        {/* Versions */}
+        <p className="text-[13px] text-ink">
+          <span className="text-ink-muted lg:hidden">{t("superAdmin.stt.col.versions", "Versions")}: </span>
+          {provider.version_count}
+        </p>
+
+        {/* Models */}
+        <p className="text-[13px] text-ink">
+          <span className="text-ink-muted lg:hidden">{t("superAdmin.llms.col.models", "Models")}: </span>
+          {provider.model_count}
+        </p>
+
+        {/* Key */}
+        <div>
+          <Tag tone={key.tone}>
+            <KeyRound size={11} className="mr-1" aria-hidden="true" />
+            {t(key.id, key.text)}
+          </Tag>
+        </div>
+
+        {/* On or off */}
+        <div className="flex items-center">
+          <ToggleSwitch
+            checked={provider.is_active}
+            onChange={(next) => (next ? void setStatus(true) : setConfirmOff(true))}
+            label={`${name} ${t("superAdmin.llms.provider", "provider")}`}
+            disabled={busy || blocked}
+            title={blocked && block ? t(block.id, block.text) : undefined}
+          />
+        </div>
+
+        {/* Actions */}
+        <div className="flex items-center justify-end gap-2 max-lg:ml-auto">
+          <BlueButton variant="outline" onClick={onEdit} className="h-9 px-3.5 text-[13px]" title={t("superAdmin.stt.editHint", "Edit the key and the models of this provider")}>
+            <Pencil size={14} aria-hidden="true" />
+            {t("superAdmin.llms.edit", "Edit")}
+          </BlueButton>
+          <BlueButton variant="danger" onClick={onDelete} className="h-9 px-3.5 text-[13px]" title={t("superAdmin.llms.deleteHint", "Delete the provider, its key and its models for good")}>
+            <Trash2 size={14} aria-hidden="true" />
+            {t("superAdmin.llms.deleteButton", "Delete")}
+          </BlueButton>
+        </div>
+      </div>
+
+      <Modal
+        open={confirmOff}
+        onClose={() => setConfirmOff(false)}
+        width="max-w-[480px]"
+        title={t("superAdmin.llms.offTitle", "Switch this provider off?")}
+        footer={
+          <>
+            <BlueButton variant="outline" onClick={() => setConfirmOff(false)}>
+              {t("common.cancel", "Cancel")}
+            </BlueButton>
+            <BlueButton
+              variant="danger"
+              onClick={() => {
+                setConfirmOff(false);
+                void setStatus(false);
+              }}
+            >
+              {t("superAdmin.llms.offConfirm", "Switch off")}
+            </BlueButton>
+          </>
+        }
+      >
+        <p className="text-[13.5px] leading-snug text-ink">
+          {t(
+            "superAdmin.stt.offBody",
+            "Every model of this provider becomes unavailable to every tenant at once. The key, the models and the tenant choices are kept, and come back when you switch it on again."
+          )}
+        </p>
+      </Modal>
+    </li>
+  );
+}
