@@ -554,7 +554,7 @@ export function SttFormModal({
       <div className="flex flex-col gap-5 px-6 py-5">
         {/* Provider */}
         <fieldset className="flex flex-col gap-3" disabled={busy}>
-          <legend className="mb-1 text-[13px] font-semibold text-ink">{t("superAdmin.llms.form.provider", "Provider")}</legend>
+          {!(mode === "add" && !saved) && <legend className="mb-1 text-[13px] font-semibold text-ink">{t("superAdmin.llms.form.provider", "Provider")}</legend>}
           {mode === "add" && !saved ? (
             <Field label={t("superAdmin.llms.form.name", "Provider name")} hint={t("superAdmin.stt.form.nameHint", "Shown on screen, for example in Settings and Agent Config.")}>
               <input className={INPUT} value={name} maxLength={100} placeholder="e.g. OpenAI" onChange={(e) => setName(e.target.value)} data-autofocus />
@@ -576,10 +576,10 @@ export function SttFormModal({
 
         {/* API key */}
         <fieldset className="flex flex-col gap-3" disabled={busy}>
-          <legend className="mb-1 text-[13px] font-semibold text-ink">{t("superAdmin.stt.form.credential", "API key")}</legend>
+          {hasKey && <legend className="mb-1 text-[13px] font-semibold text-ink">{t("superAdmin.stt.form.credential", "API key")}</legend>}
           {!hasKey ? (
             <Field
-              label={t("superAdmin.stt.form.keyField", "Key")}
+              label={t("superAdmin.llms.form.keyField", "API key")}
               hint={t("superAdmin.stt.form.keyHint", "Paste the key from the provider's console. It is hidden as you type, saved as typed and never shown again. One key serves every version of this provider.")}
             >
               <input
