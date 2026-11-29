@@ -72,6 +72,7 @@ STT_ACTIONS = (
     "stt_version_created",
     "stt_version_updated",
     "stt_version_deleted",
+    "stt_balance_updated",
 )
 
 # TTS registry actions. Each is 32 characters or fewer, because the column is VARCHAR(32).
@@ -104,6 +105,7 @@ TTS_ACTIONS = (
     "tts_version_created",
     "tts_version_updated",
     "tts_version_deleted",
+    "tts_balance_updated",
 )
 
 ALL_ACTIONS = TENANT_ACTIONS + LLM_ACTIONS + STT_ACTIONS + TTS_ACTIONS

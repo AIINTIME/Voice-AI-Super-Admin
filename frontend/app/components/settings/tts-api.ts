@@ -24,6 +24,13 @@ export interface TtsProvider {
   credential_name: string | null;
   model_count: number;
   version_count: number;
+  /** The balance the Super Admin typed. All five are null for a provider saved before balances existed. */
+  balance_unit: string | null;
+  /** A decimal as text, for example "5000.00". */
+  balance_value: string | null;
+  amount_paid: string | null;
+  amount_currency: string | null;
+  balance_updated_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -94,6 +101,15 @@ export interface ModelChangeInput {
   delete?: boolean;
 }
 
+/** What was paid into the provider's account and what it bought. Typed by hand, never checked with the provider. Every field is needed. */
+export interface BalanceInput {
+  unit: "credits" | "minutes";
+  /** A number with at most 2 decimals, as text. */
+  value: string;
+  amount_paid: string;
+  currency: "USD" | "INR" | "AED" | "BDT";
+}
+
 /** Send provider_id for a provider that exists, or provider_name for a new one. Everything in it is saved together, or none of it. */
 export interface SetupInput {
   provider_id?: string;
@@ -110,6 +126,8 @@ export interface SetupInput {
   model_changes?: ModelChangeInput[];
   /** Delete the stored key and switch the provider off. Not together with api_key. */
   remove_key?: boolean;
+  /** Needed for a new provider and for one that has no balance yet. A provider that has one keeps it when this is left out. */
+  balance?: BalanceInput;
 }
 
 export interface RejectedModel {

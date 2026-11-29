@@ -7,6 +7,8 @@ Nothing here is checked with the provider: the screens save a provider name, an 
 
 import re
 from datetime import datetime
+from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -22,9 +24,25 @@ NO_VERSION = "no version provided"
 MAX_MODELS_PER_REQUEST = 50
 MAX_VERSIONS_PER_REQUEST = 30
 MAX_CHANGES_PER_REQUEST = 200
+# The account balance the Super Admin types for a provider.
+BALANCE_UNITS = ("credits", "minutes")
+BALANCE_CURRENCIES = ("USD", "INR", "AED", "BDT")
+MAX_BALANCE = Decimal("1000000000000")
 
 
 # ---------------------------------------------------------------- providers
+class BalanceInput(BaseModel):
+    """What was paid into the provider's account and what it bought: credits or minutes. Typed by hand, never checked with the provider.
+    Every field is needed. Two decimal places at most."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    unit: Literal["credits", "minutes"]
+    value: Decimal = Field(ge=0, le=MAX_BALANCE, decimal_places=2, allow_inf_nan=False)
+    amount_paid: Decimal = Field(ge=0, le=MAX_BALANCE, decimal_places=2, allow_inf_nan=False)
+    currency: Literal["USD", "INR", "AED", "BDT"]
+
+
 class ProviderUpdate(BaseModel):
     """Only the fields sent are changed. provider_code never changes."""
 
@@ -71,6 +89,12 @@ class ProviderOut(BaseModel):
     credential_name: str | None
     model_count: int
     version_count: int
+    # The balance the Super Admin typed. All five are empty for a provider saved before balances existed.
+    balance_unit: str | None
+    balance_value: Decimal | None
+    amount_paid: Decimal | None
+    amount_currency: str | None
+    balance_updated_at: datetime | None
     created_at: datetime
     updated_at: datetime
 
@@ -254,6 +278,8 @@ class SetupRequest(BaseModel):
     version_changes: list[VersionChange] = Field(default_factory=list, max_length=MAX_CHANGES_PER_REQUEST)
     model_changes: list[ModelChange] = Field(default_factory=list, max_length=MAX_CHANGES_PER_REQUEST)
     remove_key: bool = False
+    # Needed for a new provider, and for a provider that has no balance yet. A provider that has one keeps it when this is left out.
+    balance: BalanceInput | None = None
 
     @field_validator("api_key")
     @classmethod

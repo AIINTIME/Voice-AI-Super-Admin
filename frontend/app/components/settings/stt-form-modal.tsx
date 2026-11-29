@@ -36,6 +36,8 @@ import {
   type VersionCard,
   type VersionDraft,
 } from "@/app/components/settings/stt-view";
+import { balanceBodyOf, balanceChanged, balanceDraftOf, balanceProblem, type BalanceDraft } from "@/app/components/settings/provider-balance";
+import { BalanceFields } from "@/app/components/settings/provider-balance-fields";
 
 const INPUT = "glass-pill h-10 w-full rounded-xl px-3 text-[13px] text-ink outline-none disabled:opacity-60";
 
@@ -118,6 +120,8 @@ export function SttFormModal({
   const [versionDrafts, setVersionDrafts] = useState<Record<string, VersionDraft>>({});
   const [updatingKey, setUpdatingKey] = useState(false);
   const [removeKeyDraft, setRemoveKeyDraft] = useState(false);
+  /** The balance the Super Admin typed. Null until then: the form shows the provider's saved balance. */
+  const [balanceEdit, setBalanceEdit] = useState<BalanceDraft | null>(null);
 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -126,6 +130,7 @@ export function SttFormModal({
   const [dirty, setDirty] = useState(false);
 
   const existingId = existing?.id ?? null;
+  const balance = balanceEdit ?? balanceDraftOf(existing);
   const loadingModels = existingId !== null && loadedFor !== existingId;
   const models = useMemo(() => (existingId !== null && loadedFor === existingId ? modelList : []), [existingId, loadedFor, modelList]);
   const versions = useMemo(() => versionList.filter((v) => v.provider_id === existingId), [versionList, existingId]);
@@ -232,16 +237,18 @@ export function SttFormModal({
       versions,
       versionDrafts,
       otherVersionCodes,
-      changes: changes.length,
+      changes: changes.length + (balanceChanged(existing, balance) ? 1 : 0),
       removeKey: removeKeyDraft,
     });
-    if (wrong) return setProblem(t(wrong.id, wrong.text));
+    const wrongNow = wrong ?? balanceProblem(balance);
+    if (wrongNow) return setProblem(t(wrongNow.id, wrongNow.text));
 
     setBusy(true);
     try {
-      const result = await setupStt(
-        buildSetupInput({ providerId: existing?.id, providerName: name, apiKey, cards, versions, versionDrafts, modelChanges: changes, removeKey: removeKeyDraft })
-      );
+      const result = await setupStt({
+        ...buildSetupInput({ providerId: existing?.id, providerName: name, apiKey, cards, versions, versionDrafts, modelChanges: changes, removeKey: removeKeyDraft }),
+        balance: balanceBodyOf(balance) ?? undefined,
+      });
       const reading = readSetupResult(result);
       // Names the server did not take stay in the form, under the version they were typed for, each with its reason.
       const byName = (n: string) => result.versions.find((v) => v.display_name.toLowerCase() === n.toLowerCase());
@@ -259,6 +266,7 @@ export function SttFormModal({
       setApiKey("");
       setUpdatingKey(false);
       setRemoveKeyDraft(false);
+      setBalanceEdit(null);
       setDrafts({});
       setVersionDrafts({});
       setNewCards(result.versions.length > 0 ? [] : [newCard()]);
@@ -638,6 +646,9 @@ export function SttFormModal({
             </>
           )}
         </fieldset>
+
+        {/* Account balance: credits or minutes, how many, what was paid */}
+        <BalanceFields value={balance} onChange={setBalanceEdit} updatedAt={existing?.balance_updated_at ?? null} disabled={busy} />
 
         {/* Provider versions, each with its models */}
         <fieldset className="flex flex-col gap-3" disabled={busy}>

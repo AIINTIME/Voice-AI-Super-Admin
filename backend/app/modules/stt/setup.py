@@ -75,7 +75,7 @@ def _apply_version_changes(db: Session, provider: SttProvider, changes: list[Ver
 
 
 def setup_stt(db: Session, payload: SetupRequest, actor: str) -> SetupResult:
-    created = key_saved = key_removed = placeholder_created = default_version_created = False
+    created = key_saved = key_removed = placeholder_created = default_version_created = balance_changed = False
     changes_applied = version_changes_applied = versions_created = 0
     saved_codes: list[str] = []
     rejected: list[RejectedModel] = []
@@ -94,6 +94,15 @@ def setup_stt(db: Session, payload: SetupRequest, actor: str) -> SetupResult:
             db.flush()
             write_audit(db, actor, "stt_provider_created", entity_type="stt_provider", entity_id=provider.id, new=provider.display_name)
             created = True
+
+        # The balance is needed once: for a new provider, and for one saved before balances existed. After that it may be left out.
+        if payload.balance is None and not service.has_balance(provider):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Enter the account balance: credits or minutes, the value, the amount paid and its currency.",
+            )
+        if payload.balance is not None:
+            balance_changed = service.apply_balance(db, provider, payload.balance, actor)
 
         if payload.remove_key:
             key_removed = service.drop_key(db, provider, actor)
@@ -165,6 +174,8 @@ def setup_stt(db: Session, payload: SetupRequest, actor: str) -> SetupResult:
         parts.append("Key saved.")
     if key_removed:
         parts.append("Key removed, so the provider is switched off.")
+    if balance_changed:
+        parts.append("Balance saved.")
     if versions_created:
         parts.append(f"{versions_created} version(s) added.")
     if version_changes_applied:
@@ -183,6 +194,7 @@ def setup_stt(db: Session, payload: SetupRequest, actor: str) -> SetupResult:
         saved=created
         or key_saved
         or key_removed
+        or balance_changed
         or versions_created > 0
         or version_changes_applied > 0
         or changes_applied > 0

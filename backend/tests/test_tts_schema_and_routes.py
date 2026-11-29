@@ -13,6 +13,7 @@ from tests.conftest import TTS_SEED_NAMES, VERSIONS, load_migration
 
 MIGRATION = VERSIONS / "k3b7c5e9a064_sa_tts_registry.py"
 DROP_MIGRATION = VERSIONS / "l4c8d6f0b175_sa_stt_tts_drop_unused_columns.py"
+BALANCE_MIGRATION = VERSIONS / "m5d9e7a1c286_sa_stt_tts_provider_balance.py"
 TTS_TABLES = ("sa_tts_providers", "sa_tts_provider_versions", "sa_tts_models", "sa_tenant_tts_allocations")
 
 
@@ -39,6 +40,7 @@ def test_tables_columns_and_seed(engine):
     assert _columns(engine, "sa_tts_providers") == {
         "id", "display_name", "description", "is_active", "sort_order", "credential_name",
         "encrypted_credentials", "encryption_nonce", "created_at", "updated_at",
+        "balance_unit", "balance_value", "amount_paid", "amount_currency", "balance_updated_at",
     }
     assert _columns(engine, "sa_tts_provider_versions") == {
         "id", "provider_id", "version_code", "display_name", "description", "sort_order", "created_at", "updated_at",
@@ -118,10 +120,12 @@ def test_the_audit_check_knows_every_tts_action_and_matches_the_model(engine):
     from app.modules.tenants.models import ALL_ACTIONS, STT_ACTIONS, TTS_ACTIONS
 
     migration = load_migration(MIGRATION)
-    assert tuple(migration.TTS_ACTIONS) == TTS_ACTIONS
-    assert set(migration.OLD_ACTIONS) >= set(STT_ACTIONS)  # the TTS migration keeps every STT action the check already allowed
+    balance = load_migration(BALANCE_MIGRATION)
+    assert tuple(migration.TTS_ACTIONS) + ("tts_balance_updated",) == TTS_ACTIONS
+    assert set(balance.PRIOR_ACTIONS) | set(balance.BALANCE_ACTIONS) == set(ALL_ACTIONS)
+    assert set(migration.OLD_ACTIONS) >= set(STT_ACTIONS) - {"stt_balance_updated"}  # the TTS migration keeps every STT action the check then allowed
     assert all(len(a) <= 32 for a in ALL_ACTIONS) and len(set(ALL_ACTIONS)) == len(ALL_ACTIONS)
-    assert set(migration.OLD_ACTIONS) | set(migration.TTS_ACTIONS) == set(ALL_ACTIONS)
+    assert set(migration.OLD_ACTIONS) | set(migration.TTS_ACTIONS) | set(balance.BALANCE_ACTIONS) == set(ALL_ACTIONS)
     with engine.begin() as c:
         for n, action in enumerate(ALL_ACTIONS):
             c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES (:i, 'a@b.c', :a, 1)"), {"i": str(uuid.uuid4()), "a": action})

@@ -39,6 +39,7 @@ MIGRATIONS = [
     VERSIONS / "j2a6b4d8f953_sa_stt_provider_versions.py",
     VERSIONS / "k3b7c5e9a064_sa_tts_registry.py",
     VERSIONS / "l4c8d6f0b175_sa_stt_tts_drop_unused_columns.py",
+    VERSIONS / "m5d9e7a1c286_sa_stt_tts_provider_balance.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (
@@ -51,6 +52,8 @@ STT_SEED_NAME_OF = dict(STT_SEED_NAMES)
 TTS_SEED_NAMES = STT_SEED_NAMES
 TTS_SEED_NAME_OF = STT_SEED_NAME_OF
 ACTOR = "super@example.com"
+# The balance every test provider starts with, so a test about something else is not stopped by the "balance is needed" rule.
+DEFAULT_BALANCE = {"unit": "credits", "value": "100", "amount_paid": "10", "currency": "USD"}
 DEFAULT_URL = "https://api.example.com/v1"
 TEST_KEY = base64.b64encode(bytes(range(32))).decode()
 
@@ -138,15 +141,15 @@ def clean(engine):
         connection.execute(text("DELETE FROM sa_stt_providers"))
         connection.execute(
             text(
-                "INSERT INTO sa_stt_providers (display_name, sort_order, is_active) VALUES "
-                + ",".join(f"('{n}',{(i + 1) * 10},false)" for i, (_, n) in enumerate(STT_SEED_NAMES))
+                "INSERT INTO sa_stt_providers (display_name, sort_order, is_active, balance_unit, balance_value, amount_paid, amount_currency, balance_updated_at) VALUES "
+                + ",".join(f"('{n}',{(i + 1) * 10},false,'credits',100,10,'USD',now())" for i, (_, n) in enumerate(STT_SEED_NAMES))
             )
         )
         connection.execute(text("DELETE FROM sa_tts_providers"))
         connection.execute(
             text(
-                "INSERT INTO sa_tts_providers (display_name, sort_order, is_active) VALUES "
-                + ",".join(f"('{n}',{(i + 1) * 10},false)" for i, (_, n) in enumerate(TTS_SEED_NAMES))
+                "INSERT INTO sa_tts_providers (display_name, sort_order, is_active, balance_unit, balance_value, amount_paid, amount_currency, balance_updated_at) VALUES "
+                + ",".join(f"('{n}',{(i + 1) * 10},false,'credits',100,10,'USD',now())" for i, (_, n) in enumerate(TTS_SEED_NAMES))
             )
         )
         connection.execute(text("DELETE FROM sa_llm_providers WHERE provider_code NOT IN ('openai','anthropic','google','groq','openrouter')"))
@@ -311,7 +314,7 @@ def stt(engine, app_client):
 
     def new_provider(name, key=SECRET, models=(), **extra):
         """The Add save for a provider that does not exist yet."""
-        body = {"provider_name": name, "models": [{"model_code": m} for m in models], **({"api_key": key} if key else {}), **extra}
+        body = {"provider_name": name, "balance": DEFAULT_BALANCE, "models": [{"model_code": m} for m in models], **({"api_key": key} if key else {}), **extra}
         return app_client.post("/api/stt/providers/setup", json=body)
 
     def make_model(code, model_code="model-a"):
@@ -384,7 +387,7 @@ def tts(engine, app_client):
 
     def new_provider(name, key=SECRET, models=(), **extra):
         """The Add save for a provider that does not exist yet."""
-        body = {"provider_name": name, "models": [{"model_code": m} for m in models], **({"api_key": key} if key else {}), **extra}
+        body = {"provider_name": name, "balance": DEFAULT_BALANCE, "models": [{"model_code": m} for m in models], **({"api_key": key} if key else {}), **extra}
         return app_client.post("/api/tts/providers/setup", json=body)
 
     def make_model(code, model_code="model-a"):

@@ -83,7 +83,7 @@ def test_the_nine_seeded_providers_start_off_with_no_key(stt):
     assert [r["display_name"] for r in rows] == ["OpenAI", "Google", "Deepgram", "Cartesia", "ElevenLabs", "Inworld", "Smallest AI", "Soniox", "Sarvam"]
     assert all(r["is_active"] is False and r["has_credential"] is False and r["model_count"] == 0 and r["credential_name"] is None for r in rows)
     assert all(r["version_count"] == 0 for r in rows)
-    assert set(rows[0]) == {"id", "display_name", "description", "is_active", "sort_order", "has_credential", "credential_name", "model_count", "version_count", "created_at", "updated_at"}
+    assert set(rows[0]) == {"id", "display_name", "description", "is_active", "sort_order", "has_credential", "credential_name", "model_count", "version_count", "created_at", "updated_at", "balance_unit", "balance_value", "amount_paid", "amount_currency", "balance_updated_at"}
 
 
 # --------------------------------------------------------------- saving a key

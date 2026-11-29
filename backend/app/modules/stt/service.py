@@ -16,6 +16,7 @@ Rules this module keeps:
 import json
 import re
 from datetime import datetime, timezone
+from decimal import Decimal
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -25,6 +26,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import write_audit
 from app.core.crypto import CryptoError, encrypt_secret
 from app.modules.stt import access
+from app.modules.stt.schemas import BalanceInput
 from app.modules.stt.models import SttModel, SttProvider, SttProviderVersion
 from app.modules.stt.schemas import (
     NO_VERSION,
@@ -142,9 +144,39 @@ def provider_out(db: Session, p: SttProvider, counts: dict[UUID, int] | None = N
         credential_name=p.credential_name,
         model_count=n,
         version_count=nv,
+        balance_unit=p.balance_unit,
+        balance_value=p.balance_value,
+        amount_paid=p.amount_paid,
+        amount_currency=p.amount_currency,
+        balance_updated_at=p.balance_updated_at,
         created_at=p.created_at,
         updated_at=p.updated_at,
     )
+
+
+def balance_text(p: SttProvider) -> str | None:
+    """The balance as one short line for the audit log, for example "5000.00 minutes, 50.00 USD". None when the provider has none."""
+    if p.balance_unit is None:
+        return None
+    return f"{p.balance_value:f} {p.balance_unit}, {p.amount_paid:f} {p.amount_currency}"
+
+
+def has_balance(p: SttProvider) -> bool:
+    return p.balance_unit is not None
+
+
+def apply_balance(db: Session, provider: SttProvider, balance: BalanceInput, actor: str) -> bool:
+    """Set the typed balance of a locked provider row. The caller commits. Returns True when something changed: the same numbers again
+    change nothing, move no date and write no audit row."""
+    cent = Decimal("0.01")
+    value, paid = balance.value.quantize(cent), balance.amount_paid.quantize(cent)
+    if (provider.balance_unit, provider.balance_value, provider.amount_paid, provider.amount_currency) == (balance.unit, value, paid, balance.currency):
+        return False
+    old = balance_text(provider)
+    provider.balance_unit, provider.balance_value, provider.amount_paid, provider.amount_currency = balance.unit, value, paid, balance.currency
+    provider.balance_updated_at = provider.updated_at = _now()
+    write_audit(db, actor, "stt_balance_updated", entity_type="stt_provider", entity_id=provider.id, old=old, new=balance_text(provider))
+    return True
 
 
 def version_out(v: SttProviderVersion, p: SttProvider, model_count: int) -> VersionOut:

@@ -16,6 +16,7 @@ URL_MIGRATION = VERSIONS / "h9e4f2c6d130_sa_stt_model_url_required.py"
 SIMPLE_MIGRATION = VERSIONS / "i1f5a3c7e842_sa_stt_simple_save.py"
 VERSION_MIGRATION = VERSIONS / "j2a6b4d8f953_sa_stt_provider_versions.py"
 DROP_MIGRATION = VERSIONS / "l4c8d6f0b175_sa_stt_tts_drop_unused_columns.py"
+BALANCE_MIGRATION = VERSIONS / "m5d9e7a1c286_sa_stt_tts_provider_balance.py"
 STT_TABLES = ("sa_stt_providers", "sa_stt_provider_versions", "sa_stt_models", "sa_tenant_stt_allocations")
 
 
@@ -42,6 +43,7 @@ def test_tables_columns_and_seed(engine):
     assert _columns(engine, "sa_stt_providers") == {
         "id", "display_name", "description", "is_active", "sort_order", "credential_name",
         "encrypted_credentials", "encryption_nonce", "created_at", "updated_at",
+        "balance_unit", "balance_value", "amount_paid", "amount_currency", "balance_updated_at",
     }
     assert _columns(engine, "sa_stt_provider_versions") == {
         "id", "provider_id", "version_code", "display_name", "description", "sort_order", "created_at", "updated_at",
@@ -162,6 +164,8 @@ def test_the_stt_migrations_form_one_chain_with_no_fork():
     assert revisers == ["k3b7c5e9a064_sa_tts_registry.py"], f"something else revises the STT head: {revisers}"
     drop = [p.name for p in VERSIONS.glob("*.py") if re.search(r'^down_revision: .*?= "k3b7c5e9a064"', p.read_text(encoding="utf8"), re.M)]
     assert drop == ["l4c8d6f0b175_sa_stt_tts_drop_unused_columns.py"], drop
+    after_drop = [p.name for p in VERSIONS.glob("*.py") if re.search(r'^down_revision: .*?= "l4c8d6f0b175"', p.read_text(encoding="utf8"), re.M)]
+    assert after_drop == ["m5d9e7a1c286_sa_stt_tts_provider_balance.py"], after_drop
 
 
 # ------------------------------------------------------------------ audit
@@ -169,10 +173,12 @@ def test_the_audit_check_knows_every_stt_action_and_matches_the_model(engine):
     from app.modules.tenants.models import ALL_ACTIONS, STT_ACTIONS, TTS_ACTIONS
 
     migration, versions = load_migration(MIGRATION), load_migration(VERSION_MIGRATION)
-    assert tuple(migration.STT_ACTIONS) + tuple(versions.VERSION_ACTIONS) == STT_ACTIONS
+    balance = load_migration(BALANCE_MIGRATION)
+    assert tuple(migration.STT_ACTIONS) + tuple(versions.VERSION_ACTIONS) + ("stt_balance_updated",) == STT_ACTIONS
+    assert set(balance.PRIOR_ACTIONS) | set(balance.BALANCE_ACTIONS) == set(ALL_ACTIONS)  # the newest check allows exactly what the model lists
     assert tuple(versions.STT_ACTIONS) == tuple(migration.STT_ACTIONS) and tuple(versions.OLD_ACTIONS) == tuple(migration.OLD_ACTIONS)
     assert all(len(a) <= 32 for a in ALL_ACTIONS) and len(set(ALL_ACTIONS)) == len(ALL_ACTIONS)
-    assert set(migration.OLD_ACTIONS) | set(migration.STT_ACTIONS) | set(versions.VERSION_ACTIONS) | set(TTS_ACTIONS) == set(ALL_ACTIONS)
+    assert set(migration.OLD_ACTIONS) | set(migration.STT_ACTIONS) | set(versions.VERSION_ACTIONS) | set(TTS_ACTIONS) | set(balance.BALANCE_ACTIONS) == set(ALL_ACTIONS)
     with engine.begin() as c:
         for n, action in enumerate(ALL_ACTIONS):
             c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES (:i, 'a@b.c', :a, 1)"), {"i": str(uuid.uuid4()), "a": action})
@@ -349,6 +355,32 @@ def test_the_drop_stops_and_changes_nothing_when_a_provider_has_a_repeated_model
     assert DROPPED_MODEL <= _columns(engine, f"sa_{kind}_models") and DROPPED_PROVIDER <= _columns(engine, f"sa_{kind}_providers")
     for other in ("stt", "tts"):  # neither kind was touched, even the one with no duplicate
         assert DROPPED_MODEL <= _columns(engine, f"sa_{other}_models")
+
+
+# ------------------------------------------------------------ the balance columns
+BALANCE_COLUMNS = {"balance_unit", "balance_value", "amount_paid", "amount_currency", "balance_updated_at"}
+
+
+@pytest.mark.parametrize("kind", ["stt", "tts"])
+def test_the_balance_migration_round_trips_and_removes_only_its_own_audit_rows(make_database, kind):
+    engine = make_database("balance_" + kind)
+    assert BALANCE_COLUMNS <= _columns(engine, f"sa_{kind}_providers")
+    with engine.begin() as c:
+        c.execute(text(f"UPDATE sa_{kind}_providers SET balance_unit = 'minutes', balance_value = 5, amount_paid = 6, amount_currency = 'INR', balance_updated_at = now() WHERE display_name = 'OpenAI'"))
+        for i, action in (("1", f"{kind}_balance_updated"), ("2", "llm_provider_created")):
+            c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES (:i, 'a@b.c', :a, 1)"), {"i": i * 8 + "-1111-1111-1111-" + i * 12, "a": action})
+    _one(engine, "downgrade", BALANCE_MIGRATION)
+    assert not BALANCE_COLUMNS & _columns(engine, f"sa_{kind}_providers") and not BALANCE_COLUMNS & _columns(engine, "sa_tts_providers" if kind == "stt" else "sa_stt_providers")
+    with engine.connect() as c:
+        assert {r[0] for r in c.execute(text("SELECT action FROM sa_audit_log"))} == {"llm_provider_created"}
+    with pytest.raises(IntegrityError):  # the older check does not know the balance action
+        with engine.begin() as c:
+            c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES ('33333333-3333-3333-3333-333333333333', 'a@b.c', :a, 1)"), {"a": f"{kind}_balance_updated"})
+    _one(engine, "upgrade", BALANCE_MIGRATION)
+    assert BALANCE_COLUMNS <= _columns(engine, f"sa_{kind}_providers")
+    with engine.connect() as c:
+        assert c.execute(text(f"SELECT count(*) FROM sa_{kind}_providers WHERE balance_unit IS NOT NULL")).scalar() == 0  # the typed values are gone, the rows stay
+        assert c.execute(text(f"SELECT count(*) FROM sa_{kind}_providers")).scalar() == 9
 
 
 # -------------------------------------------------- every route needs sign-in

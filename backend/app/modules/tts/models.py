@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
@@ -9,6 +10,7 @@ from sqlalchemy import (
     Index,
     Integer,
     LargeBinary,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -36,6 +38,17 @@ class TtsProvider(Base):
             "OR (encrypted_credentials IS NOT NULL AND encryption_nonce IS NOT NULL AND octet_length(encryption_nonce) = 12)",
             name="ck_sa_tts_providers_cred_pair",
         ),
+        # The balance the Super Admin typed: all five columns are empty (a provider saved before this existed) or all five are set.
+        CheckConstraint("balance_unit IS NULL OR balance_unit IN ('credits','minutes')", name="ck_sa_tts_providers_balance_unit"),
+        CheckConstraint("balance_value IS NULL OR balance_value >= 0", name="ck_sa_tts_providers_balance_value"),
+        CheckConstraint("amount_paid IS NULL OR amount_paid >= 0", name="ck_sa_tts_providers_amount_paid"),
+        CheckConstraint("amount_currency IS NULL OR amount_currency IN ('USD','INR','AED','BDT')", name="ck_sa_tts_providers_currency"),
+        CheckConstraint(
+            "(balance_unit IS NULL AND balance_value IS NULL AND amount_paid IS NULL AND amount_currency IS NULL AND balance_updated_at IS NULL) "
+            "OR (balance_unit IS NOT NULL AND balance_value IS NOT NULL AND amount_paid IS NOT NULL AND amount_currency IS NOT NULL "
+            "AND balance_updated_at IS NOT NULL)",
+            name="ck_sa_tts_providers_balance_all_or_none",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
@@ -46,6 +59,13 @@ class TtsProvider(Base):
     credential_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     encrypted_credentials: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     encryption_nonce: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    # What the Super Admin typed about the account: credits or minutes, how many, what was paid and in which currency.
+    # Nothing is checked with the provider and nothing is deducted. Empty only for providers saved before this existed.
+    balance_unit: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    balance_value: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
+    amount_paid: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
+    amount_currency: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    balance_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
 

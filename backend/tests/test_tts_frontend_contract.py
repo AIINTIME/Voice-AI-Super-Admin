@@ -59,6 +59,7 @@ REQUESTS = [
     ("SetupVersionInput", "SetupVersion"),
     ("VersionChangeInput", "VersionChange"),
     ("ModelChangeInput", "ModelChange"),
+    ("BalanceInput", "BalanceInput"),
     ("SetupInput", "SetupRequest"),
 ]
 
