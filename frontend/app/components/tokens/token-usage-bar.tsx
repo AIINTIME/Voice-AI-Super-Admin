@@ -10,11 +10,14 @@ export function TokenUsageBar({
   used,
   limit,
   formatNumber,
+  usageLabel,
 }: {
   provider: string;
   used: number;
   limit: number;
   formatNumber: (value: number) => string;
+  /** Names the bar for screen readers. Token usage when left out. */
+  usageLabel?: string;
 }) {
   const t = useT();
   const unlimited = isUnlimited(limit);
@@ -39,7 +42,7 @@ export function TokenUsageBar({
       </div>
       <div
         role="progressbar"
-        aria-label={`${provider}: ${t("superAdmin.tokens.usage", "Token usage")}`}
+        aria-label={`${provider}: ${usageLabel ?? t("superAdmin.tokens.usage", "Token usage")}`}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(percent)}

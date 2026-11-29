@@ -24,6 +24,10 @@ export function TokenProviderRow({
   onToggleEditing,
   onTogglePayAsYouGo,
   formatNumber,
+  unit,
+  max,
+  step,
+  usageLabel,
 }: {
   provider: { name: string; models: { name: string }[] };
   limit: number;
@@ -36,6 +40,11 @@ export function TokenProviderRow({
   onToggleEditing: () => void;
   onTogglePayAsYouGo: () => void;
   formatNumber: (value: number) => string;
+  /** STT and TTS rows pass their own unit (minutes or credits), highest allocation and arrow step. The LLM rows leave all four out. */
+  unit?: string;
+  max?: number;
+  step?: number;
+  usageLabel?: string;
 }) {
   const t = useT();
   const payAsYouGo = isUnlimited(limit);
@@ -56,7 +65,7 @@ export function TokenProviderRow({
         </div>
         <Divider column="min-[1480px]:col-start-2" />
         <div className="min-w-0 lg:col-span-2 lg:row-start-2 min-[1480px]:col-span-1 min-[1480px]:col-start-3 min-[1480px]:row-start-1">
-          <TokenUsageBar provider={provider.name} used={used} limit={limit} formatNumber={formatNumber} />
+          <TokenUsageBar provider={provider.name} used={used} limit={limit} formatNumber={formatNumber} usageLabel={usageLabel} />
         </div>
         <Divider column="min-[1480px]:col-start-4" />
         <div className="min-w-0 lg:col-start-2 lg:row-start-1 min-[1480px]:col-start-5">
@@ -65,7 +74,7 @@ export function TokenProviderRow({
               and its unit). They only wrap on a card too narrow to hold all three. */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="w-[188px] shrink-0">
-              <TokenAllocationControl key={resetKey} provider={provider.name} value={limit} onChange={onChange} editing={editing} disabled={locked} />
+              <TokenAllocationControl key={resetKey} provider={provider.name} value={limit} onChange={onChange} editing={editing} disabled={locked} unit={unit} max={max} step={step} />
             </div>
             <TokenPayAsYouGoButton provider={provider.name} active={payAsYouGo} disabled={locked} onToggle={onTogglePayAsYouGo} />
             <TokenEditButton provider={provider.name} editing={editing} disabled={locked || payAsYouGo} onToggle={onToggleEditing} />
