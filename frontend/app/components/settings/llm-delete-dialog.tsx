@@ -5,7 +5,7 @@ import { AlertTriangle, Trash2 } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { Modal } from "@/app/components/modal";
 import { BlueButton } from "@/app/components/ui/blue-button";
-import type { DeleteImpact, DeleteResult, LlmProvider, ProviderSettingsApi } from "@/app/components/settings/llm-providers-api";
+import type { DeleteImpact, DeleteResult, ProviderSettingsApi } from "@/app/components/settings/llm-providers-api";
 
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -19,8 +19,10 @@ export function LlmDeleteDialog({
   onClose,
   onDeleted,
 }: {
-  api: ProviderSettingsApi;
-  provider: LlmProvider;
+  /** Only the two calls the dialog makes, so speech to text can pass its own. */
+  api: Pick<ProviderSettingsApi, "deleteImpact" | "deleteProvider">;
+  /** Any provider: the dialog needs only its id and its name. */
+  provider: { id: string; display_name: string };
   onClose: () => void;
   onDeleted: (result: DeleteResult) => void;
 }) {
@@ -43,6 +45,8 @@ export function LlmDeleteDialog({
 
   const name = provider.display_name;
   const matches = typed.trim() === name;
+  // The server refuses some deletes (a tenant still has a model). The button stays off and the reason is shown.
+  const blocked = impact?.can_delete === false;
 
   const remove = async () => {
     if (!matches || busy) return;
@@ -68,7 +72,7 @@ export function LlmDeleteDialog({
           <BlueButton variant="outline" onClick={onClose} disabled={busy}>
             {t("common.cancel", "Cancel")}
           </BlueButton>
-          <BlueButton variant="danger" onClick={() => void remove()} disabled={!matches || busy || !impact}>
+          <BlueButton variant="danger" onClick={() => void remove()} disabled={!matches || busy || !impact || blocked}>
             <Trash2 size={15} aria-hidden="true" />
             {busy ? t("superAdmin.llms.delete.deleting", "Deleting...") : t("superAdmin.llms.delete.confirm", "Delete for good")}
           </BlueButton>
@@ -107,8 +111,9 @@ export function LlmDeleteDialog({
             </div>
             <div>
               <p className="font-semibold">
-                {impact.tenants.length} {impact.tenants.length === 1 ? t("superAdmin.llms.delete.tenant", "tenant") : t("superAdmin.llms.delete.tenants", "tenants")} {t("superAdmin.llms.delete.lose", "lose access")}
-                {impact.allocation_count > 0 ? ` (${impact.allocation_count} ${t("superAdmin.llms.delete.allocations", "allocations removed")})` : ""}
+                {impact.tenants.length} {impact.tenants.length === 1 ? t("superAdmin.llms.delete.tenant", "tenant") : t("superAdmin.llms.delete.tenants", "tenants")}{" "}
+                {blocked ? t("superAdmin.llms.delete.stillHave", "still have these models") : t("superAdmin.llms.delete.lose", "lose access")}
+                {impact.allocation_count > 0 ? ` (${impact.allocation_count} ${blocked ? t("superAdmin.llms.delete.allocationsKept", "allocations") : t("superAdmin.llms.delete.allocations", "allocations removed")})` : ""}
               </p>
               {impact.tenants.length > 0 && (
                 <ul className="mt-1.5 flex flex-wrap gap-1.5">
@@ -120,12 +125,18 @@ export function LlmDeleteDialog({
                 </ul>
               )}
             </div>
-            {impact.tenants.length > 0 && (
+            {impact.tenants.length > 0 && !blocked && (
               <p className="rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px]">
                 {t("superAdmin.llms.delete.agents", "Agents of these tenants that use these models will stop working until they are given another model.")}
               </p>
             )}
           </div>
+        )}
+
+        {blocked && (
+          <p role="alert" className="rounded-xl bg-status-danger-bg px-3 py-2 text-[12.5px] leading-snug text-status-danger-text">
+            {t("superAdmin.llms.delete.blocked", "This cannot be deleted while tenants still have its models. Remove the models from those tenants first in Agent Config, or switch the provider off instead.")}
+          </p>
         )}
 
         <label className="flex flex-col gap-1.5">

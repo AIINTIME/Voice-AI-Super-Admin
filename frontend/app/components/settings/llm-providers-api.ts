@@ -130,6 +130,8 @@ export interface DeleteImpact {
   allocation_count: number;
   /** The tenants that would lose access to a model. */
   tenants: { id: string; name: string }[];
+  /** False when the server would refuse the delete (speech to text: a tenant still has one of the models). Absent means allowed. */
+  can_delete?: boolean;
 }
 
 export interface DeleteResult {
@@ -148,9 +150,8 @@ export const deleteLlmProvider = (id: string, confirmName: string) =>
 
 /**
  * Everything the Settings screens need from a server: the provider list, a row, the Add and Edit form and the delete dialog.
- * The screens take one of these, so the same screens serve LLMs, speech to text and text to speech.
- * LLMs use the real one (`llmApi`). Speech to text and text to speech use a sample one in memory (speech-sample-api.ts) until
- * their backend exists. When it does, only that object is replaced.
+ * The LLMs tab uses the real one (`llmApi`). Speech to text and text to speech have their own screens (stt-*, tts-*) because of versions.
+ * speech-sample-api.ts is no longer used by any tab.
  */
 export interface ProviderSettingsApi {
   listProviders(): Promise<LlmProvider[]>;

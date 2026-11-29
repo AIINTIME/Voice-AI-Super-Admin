@@ -66,6 +66,8 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
     }
     throw new Error(detail);
   }
+  // An empty answer (204, for example after a delete) has no body to read.
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 

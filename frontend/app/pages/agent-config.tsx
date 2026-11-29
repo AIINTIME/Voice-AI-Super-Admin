@@ -13,6 +13,12 @@ import { PLATFORM_DEFAULTS, SAMPLE_PERMISSIONS } from "@/app/mockup-data/agent-s
 import { TenantSwitcher, tenantItems } from "@/app/components/tenants/tenant-switcher";
 import { getTenantLlmModels, saveTenantLlmModels, type TenantLlmModels } from "@/app/components/agent-studio/llm-api";
 import { LlmModelsCard } from "@/app/components/agent-studio/llm-models-card";
+import { getTenantSttModels, saveTenantSttModels } from "@/app/components/agent-studio/stt-tenant-api";
+import { SttModelsCard } from "@/app/components/agent-studio/stt-models-card";
+import { getTenantTtsModels, saveTenantTtsModels } from "@/app/components/agent-studio/tts-tenant-api";
+import { TtsModelsCard } from "@/app/components/agent-studio/tts-models-card";
+import { sttChangedIds, sttSavedMap, type TenantSttModel } from "@/app/components/settings/stt-view";
+import { ttsChangedIds, ttsSavedMap, type TenantTtsModel } from "@/app/components/settings/tts-view";
 import { PermissionsPanel } from "@/app/components/agent-studio/permissions-panel";
 import { AGENT_STUDIO_TABS_ID, samePermissions } from "@/app/components/agent-studio/permissions";
 import type { AgentStudioPermissions, AgentStudioTab } from "@/app/components/agent-studio/types";
@@ -24,14 +30,15 @@ const toMap = (data: TenantLlmModels): Record<string, boolean> => Object.fromEnt
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 /**
- * Super Admin > Agent Config. The Super Admin picks a real tenant. In the Models tab, the Language models (LLM) card is live:
- * the models come from the registry (providers and models in the database) and the switches are saved per tenant, so each
- * tenant has its own list. Toggling only changes a draft. Save sends the changed models in one request: all of it is applied
- * or none of it, and one audit entry is written for each model that changed.
+ * Super Admin > Agent Config. The Super Admin picks a real tenant. In the Models tab, the Language models (LLM) card and the
+ * Speech to text (STT) and Text to speech (TTS) cards are live: the models come from the registry (providers and models in the database) and the switches
+ * are saved per tenant, so each tenant has its own list. Toggling only changes a draft. Save sends the changed models of each
+ * card in one request: all of a card's changes are applied or none of them, and one audit entry is written for each change.
+ * If one card fails to save, its draft stays and the message says which part saved and which did not.
  *
- * Still sample data, with no backend yet: the Speech to text and Text to speech cards, and the Tools and Knowledge Base tabs.
- * Their edits live in memory per tenant and are lost on reload. One Save and one Reset to defaults cover both parts.
- * The default for language models is All Off.
+ * Still sample data, with no backend yet: the Text to speech card, and the Tools and Knowledge Base tabs. Their edits live in
+ * memory per tenant and are lost on reload. One Save and one Reset to defaults cover all parts.
+ * The default for language models and for speech to text models is All Off.
  */
 export default function AgentConfigPage() {
   const t = useT();
@@ -42,6 +49,14 @@ export default function AgentConfigPage() {
   const [server, setServer] = useState<TenantLlmModels | null>(null);
   /** What the screen shows: the saved state plus the Super Admin's unsaved switches. */
   const [llmDraft, setLlmDraft] = useState<Record<string, boolean>>({});
+  /** The same for speech to text: what the server holds for the tenant, the draft, and why it could not load. */
+  const [sttServer, setSttServer] = useState<TenantSttModel[] | null>(null);
+  const [sttDraft, setSttDraft] = useState<Record<string, boolean>>({});
+  const [sttError, setSttError] = useState<string | null>(null);
+  /** The same for text to speech. */
+  const [ttsServer, setTtsServer] = useState<TenantTtsModel[] | null>(null);
+  const [ttsDraft, setTtsDraft] = useState<Record<string, boolean>>({});
+  const [ttsError, setTtsError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedOnce, setSavedOnce] = useState(false);
@@ -49,7 +64,7 @@ export default function AgentConfigPage() {
   const [toast, setToast] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [confirm, setConfirm] = useState<{ title: string; body: string; confirmLabel: string; onConfirm: () => void } | null>(null);
 
-  // Sample-data parts (STT, TTS, Tools, Knowledge Base), kept per real tenant id.
+  // Sample-data parts (Tools, Knowledge Base), kept per real tenant id.
   const draft = usePermissionDraft<AgentStudioPermissions>({
     scope: "agent-studio",
     subjectId: tenantId,
@@ -98,20 +113,62 @@ export default function AgentConfigPage() {
     };
   }, [tenantId, t]);
 
+  useEffect(() => {
+    if (!tenantId) return;
+    let cancelled = false;
+    getTenantSttModels(tenantId)
+      .then((list) => {
+        if (cancelled) return;
+        setSttServer(list);
+        setSttDraft(sttSavedMap(list));
+        setSttError(null);
+      })
+      .catch((e) => !cancelled && setSttError(messageOf(e, t("superAdmin.agentStudio.stt.loadFailed", "Could not load the speech to text models."))));
+    return () => {
+      cancelled = true;
+    };
+  }, [tenantId, t]);
+
+  useEffect(() => {
+    if (!tenantId) return;
+    let cancelled = false;
+    getTenantTtsModels(tenantId)
+      .then((list) => {
+        if (cancelled) return;
+        setTtsServer(list);
+        setTtsDraft(ttsSavedMap(list));
+        setTtsError(null);
+      })
+      .catch((e) => !cancelled && setTtsError(messageOf(e, t("superAdmin.agentStudio.tts.loadFailed", "Could not load the text to speech models."))));
+    return () => {
+      cancelled = true;
+    };
+  }, [tenantId, t]);
+
   const saved = useMemo(() => (server ? toMap(server) : {}), [server]);
+  const sttSaved = useMemo(() => (sttServer ? sttSavedMap(sttServer) : {}), [sttServer]);
+  const ttsSaved = useMemo(() => (ttsServer ? ttsSavedMap(ttsServer) : {}), [ttsServer]);
   /** Model ids whose draft differs from what is saved. */
   const changed = Object.keys(saved).filter((id) => (llmDraft[id] ?? false) !== saved[id]);
   const llmDirty = changed.length > 0;
-  const dirty = llmDirty || draft.dirty;
+  const sttChanged = sttChangedIds(sttSaved, sttDraft);
+  const sttDirty = sttChanged.length > 0;
+  const ttsChanged = ttsChangedIds(ttsSaved, ttsDraft);
+  const ttsDirty = ttsChanged.length > 0;
+  /** Unsaved switches on a live card. The sample parts keep their own draft. */
+  const liveDirty = llmDirty || sttDirty || ttsDirty;
+  const dirty = liveDirty || draft.dirty;
   const llmAtDefaults = Object.keys(saved).every((id) => !llmDraft[id]);
+  const sttAtDefaults = Object.keys(sttSaved).every((id) => !sttDraft[id]);
+  const ttsAtDefaults = Object.keys(ttsSaved).every((id) => !ttsDraft[id]);
 
   // Closing the tab with unsaved switches asks first.
   useEffect(() => {
-    if (!llmDirty) return;
+    if (!liveDirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [llmDirty]);
+  }, [liveDirty]);
 
   const suspended = server?.tenant_status === "suspended";
   const locked = !server || suspended || saving;
@@ -119,6 +176,12 @@ export default function AgentConfigPage() {
   const switchTenant = (id: string) => {
     setServer(null);
     setLlmDraft({});
+    setSttServer(null);
+    setSttDraft({});
+    setSttError(null);
+    setTtsServer(null);
+    setTtsDraft({});
+    setTtsError(null);
     setError(null);
     setToast(null);
     setLoading(true);
@@ -127,7 +190,7 @@ export default function AgentConfigPage() {
 
   const pickTenant = (id: string) => {
     if (id === tenantId) return;
-    if (!llmDirty) return switchTenant(id);
+    if (!liveDirty) return switchTenant(id);
     setConfirm({
       title: t("superAdmin.modules.discardTitle", "Discard unsaved changes?"),
       body: t("superAdmin.modules.discard", "You have unsaved changes. If you switch tenant, they are lost."),
@@ -138,38 +201,74 @@ export default function AgentConfigPage() {
 
   const reset = () => {
     setLlmDraft(Object.fromEntries(Object.keys(saved).map((id) => [id, false])));
+    setSttDraft(Object.fromEntries(Object.keys(sttSaved).map((id) => [id, false])));
+    setTtsDraft(Object.fromEntries(Object.keys(ttsSaved).map((id) => [id, false])));
     draft.reset();
   };
 
   const save = async () => {
     if (!dirty) return;
-    if (!llmDirty) {
+    if (!liveDirty) {
       draft.save();
       return;
     }
     const tenantName = tenants.find((x) => x.id === tenantId)?.name ?? "";
-    const turnedOn = changed.filter((id) => llmDraft[id]);
-    const turnedOff = changed.filter((id) => !llmDraft[id]);
+    const counts = (ids: string[], draftOf: Record<string, boolean>) => {
+      const on = ids.filter((id) => draftOf[id]).length;
+      return [
+        on > 0 ? `${on} ${t("superAdmin.modules.switchedOn", "switched on")}` : "",
+        ids.length - on > 0 ? `${ids.length - on} ${t("superAdmin.modules.switchedOff", "switched off")}` : "",
+      ]
+        .filter(Boolean)
+        .join(", ");
+    };
     setSaving(true);
     setError(null);
     setToast(null);
-    try {
-      const result = await saveTenantLlmModels(tenantId, Object.fromEntries(changed.map((id) => [id, llmDraft[id] ?? false])));
-      setServer(result);
-      setLlmDraft(toMap(result));
-      draft.save();
-      setSavedOnce(true);
-      const parts = [
-        turnedOn.length > 0 ? `${turnedOn.length} ${t("superAdmin.modules.switchedOn", "switched on")}` : "",
-        turnedOff.length > 0 ? `${turnedOff.length} ${t("superAdmin.modules.switchedOff", "switched off")}` : "",
-      ].filter(Boolean);
-      setToast({ tone: "success", text: `${t("superAdmin.agentStudio.llm.savedFor", "Language models saved for")} ${tenantName}. ${parts.join(", ")}.` });
-    } catch (e) {
-      // The draft stays, so nothing the Super Admin chose is lost.
-      setToast({ tone: "error", text: messageOf(e, t("superAdmin.agentStudio.llm.saveFailed", "Could not save the models.")) });
-    } finally {
-      setSaving(false);
+    // Each live card is saved on its own, all of its changes or none. One failing does not undo or hide the other.
+    const done: string[] = [];
+    const failed: string[] = [];
+    if (llmDirty) {
+      try {
+        const result = await saveTenantLlmModels(tenantId, Object.fromEntries(changed.map((id) => [id, llmDraft[id] ?? false])));
+        setServer(result);
+        setLlmDraft(toMap(result));
+        done.push(`${t("superAdmin.agentStudio.llm.savedFor", "Language models saved for")} ${tenantName}. ${counts(changed, llmDraft)}.`);
+      } catch (e) {
+        // The draft stays, so nothing the Super Admin chose is lost.
+        failed.push(`${t("superAdmin.agentStudio.llm.part", "Language models")}: ${messageOf(e, t("superAdmin.agentStudio.llm.saveFailed", "Could not save the models."))}`);
+      }
     }
+    if (sttDirty) {
+      try {
+        const result = await saveTenantSttModels(tenantId, Object.fromEntries(sttChanged.map((id) => [id, sttDraft[id] ?? false])));
+        setSttServer(result.models);
+        setSttDraft(sttSavedMap(result.models));
+        done.push(`${t("superAdmin.agentStudio.stt.savedFor", "Speech to text models saved for")} ${tenantName}. ${counts(sttChanged, sttDraft)}.`);
+      } catch (e) {
+        failed.push(`${t("superAdmin.agentStudio.stt.part", "Speech to text")}: ${messageOf(e, t("superAdmin.agentStudio.stt.saveFailed", "Could not save the speech to text models."))}`);
+      }
+    }
+    if (ttsDirty) {
+      try {
+        const result = await saveTenantTtsModels(tenantId, Object.fromEntries(ttsChanged.map((id) => [id, ttsDraft[id] ?? false])));
+        setTtsServer(result.models);
+        setTtsDraft(ttsSavedMap(result.models));
+        done.push(`${t("superAdmin.agentStudio.tts.savedFor", "Text to speech models saved for")} ${tenantName}. ${counts(ttsChanged, ttsDraft)}.`);
+      } catch (e) {
+        failed.push(`${t("superAdmin.agentStudio.tts.part", "Text to speech")}: ${messageOf(e, t("superAdmin.agentStudio.tts.saveFailed", "Could not save the text to speech models."))}`);
+      }
+    }
+    if (done.length > 0) setSavedOnce(true);
+    if (failed.length === 0) {
+      draft.save();
+      setToast({ tone: "success", text: done.join(" ") });
+    } else {
+      // Say exactly which part saved and which did not.
+      const savedText = done.length > 0 ? ` ${t("superAdmin.agentStudio.partialSaved", "These were saved:")} ${done.join(" ")}` : "";
+      setToast({ tone: "error", text: `${t("superAdmin.agentStudio.partialNotSaved", "Not saved:")} ${failed.join(" ")}${savedText}` });
+    }
+    setSaving(false);
   };
 
   const [tab, setTab] = useState<AgentStudioTab>("models");
@@ -193,7 +292,7 @@ export default function AgentConfigPage() {
         actions={
           <PermissionActions
             dirty={dirty}
-            atDefaults={llmAtDefaults && draft.atDefaults}
+            atDefaults={llmAtDefaults && sttAtDefaults && ttsAtDefaults && draft.atDefaults}
             savedThisSession={(savedOnce || draft.savedThisSession) && !dirty}
             onReset={reset}
             onSave={() => void save()}
@@ -227,6 +326,8 @@ export default function AgentConfigPage() {
             locked={locked}
             showTenantNotice={false}
             llmCard={<LlmModelsCard models={server ? server.models : null} enabled={llmDraft} onChange={setLlmDraft} locked={locked} loading={loading} />}
+            sttCard={<SttModelsCard models={sttServer} enabled={sttDraft} onChange={setSttDraft} locked={locked || !sttServer} loading={!sttServer && !sttError} error={sttError} />}
+            ttsCard={<TtsModelsCard models={ttsServer} enabled={ttsDraft} onChange={setTtsDraft} locked={locked || !ttsServer} loading={!ttsServer && !ttsError} error={ttsError} />}
           />
         </>
       )}

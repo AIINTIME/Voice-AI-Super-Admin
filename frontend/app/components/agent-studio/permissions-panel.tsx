@@ -22,6 +22,8 @@ export function PermissionsPanel({
   permissions: stored,
   onChange,
   llmCard,
+  sttCard,
+  ttsCard,
   locked: lockedProp,
   showTenantNotice = true,
 }: {
@@ -31,6 +33,10 @@ export function PermissionsPanel({
   onChange: (patch: Partial<AgentStudioPermissions>) => void;
   /** Replaces the sample Language models card, for example with the one that reads the registry. */
   llmCard?: ReactNode;
+  /** Replaces the sample Speech to text card, for example with the one that reads the STT registry. */
+  sttCard?: ReactNode;
+  /** Replaces the sample Text to speech card, for example with the one that reads the TTS registry. */
+  ttsCard?: ReactNode;
   /** Overrides the "tenant is switched off" state of the sample admin picker, for pages that pick real tenants. */
   locked?: boolean;
   /** The sample admin notice. Pages with a real tenant picker show their own. */
@@ -89,8 +95,10 @@ export function PermissionsPanel({
               </SettingsCard>
               )}
 
-              {/* STT and TTS side by side: two tall cards, each a single column of providers. They stack on a narrow screen. */}
-              <div className="grid gap-4 lg:grid-cols-2">
+              {/* STT and TTS. The sample cards sit side by side (two tall single-column cards, stacked on a narrow screen). The real STT
+                  card has a provider list and a model list, so with it the two cards stack at full width. */}
+              <div className={sttCard || ttsCard ? "flex flex-col gap-4" : "grid gap-4 lg:grid-cols-2"}>
+                {sttCard ?? (
                 <SettingsCard
                   icon={Mic}
                   title={t("superAdmin.agentStudio.stt.title", "Speech to text (STT)")}
@@ -108,7 +116,9 @@ export function PermissionsPanel({
                     locked={locked}
                   />
                 </SettingsCard>
+                )}
 
+                {ttsCard ?? (
                 <SettingsCard
                   icon={AudioLines}
                   title={t("superAdmin.agentStudio.tts.title", "Text to speech (TTS)")}
@@ -126,6 +136,7 @@ export function PermissionsPanel({
                     locked={locked}
                   />
                 </SettingsCard>
+                )}
               </div>
             </>
           )}
