@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AudioLines, Cpu, Mic, Settings } from "lucide-react";
+import { AudioLines, Cpu, Mic, Plus, Settings } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { TopBar } from "@/app/components/layout/top-bar";
 import { BlueButton } from "@/app/components/ui/blue-button";
@@ -55,9 +55,9 @@ export default function SettingsPage() {
       <section aria-label={t("superAdmin.settings.title", "Settings")} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-1">
         <div role="tabpanel" id={tabPanelId(SETTINGS_TABS_ID, tab)} aria-labelledby={tabButtonId(SETTINGS_TABS_ID, tab)}>
           {/* key: each tab starts from its own state, so a form left open in one never shows in another. */}
-          {tab === "llm" && <ProviderSettingsTab key="llm" kind="llm" api={llmApi} />}
-          {tab === "stt" && <SttSettingsTab key="stt" />}
-          {tab === "tts" && <TtsSettingsTab key="tts" />}
+          {tab === "llm" && <ProviderSettingsTab key="llm" kind="llm" api={llmApi} addOpen={adding} onAddClose={() => setAdding(false)} />}
+          {tab === "stt" && <SttSettingsTab key="stt" addOpen={adding} onAddClose={() => setAdding(false)} />}
+          {tab === "tts" && <TtsSettingsTab key="tts" addOpen={adding} onAddClose={() => setAdding(false)} />}
         </div>
       </section>
     </div>

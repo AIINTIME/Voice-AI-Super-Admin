@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, KeyRound, Plus, Trash2, Undo2 } from "luci
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { Tag, ToggleSwitch } from "@/app/components/agent-studio/controls";
 import { ProviderMark } from "@/app/components/agent-studio/provider-icon";
-import { Modal } from "@/app/components/modal";
+import { Drawer } from "@/app/components/ui/drawer";
 import { BlueButton } from "@/app/components/ui/blue-button";
 import { listSttModels, listSttVersions, setupStt, type SttModel, type SttProvider, type SttVersion } from "@/app/components/settings/stt-api";
 import {
@@ -530,13 +530,12 @@ export function SttFormModal({
   };
 
   return (
-    <Modal
+    <Drawer
       open
       onClose={close}
-      dismissOnOverlay={false}
-      width="max-w-[820px]"
+      width="w-[640px] max-w-full"
       title={title}
-      description={
+      subtitle={
         mode === "add" && !saved
           ? t("superAdmin.stt.form.hint", "Type the provider name, paste its API key, then add its versions and their model names. It is saved exactly as typed. Nothing is checked with the provider.")
           : t("superAdmin.stt.form.hintEdit", "Change the key, add or change versions, or switch, deprecate or delete models. Nothing is saved until you press Save. Nothing is checked with the provider.")
@@ -552,7 +551,7 @@ export function SttFormModal({
         </>
       }
     >
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-5 px-6 py-5">
         {/* Provider */}
         <fieldset className="flex flex-col gap-3" disabled={busy}>
           <legend className="mb-1 text-[13px] font-semibold text-ink">{t("superAdmin.llms.form.provider", "Provider")}</legend>
@@ -694,6 +693,6 @@ export function SttFormModal({
           </p>
         )}
       </div>
-    </Modal>
+    </Drawer>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { KeyRound, Pencil, Trash2 } from "lucide-react";
+import { Eye, EyeClosed, KeyRound, Trash2 } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { Tag, ToggleSwitch } from "@/app/components/agent-studio/controls";
 import { ProviderMark } from "@/app/components/agent-studio/provider-icon";
@@ -17,7 +17,7 @@ export const STT_LIST_COLUMNS = "lg:grid lg:grid-cols-[minmax(0,1.6fr)_76px_72px
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 /**
- * One speech to text provider as a row: its state, the on/off switch, and Edit and Delete.
+ * One speech to text provider as a row: its state, the on/off switch, and View and Delete.
  *
  * The rules, which the server enforces too:
  * - A provider can be switched on only while it has an API key. The first key added switches it on by itself.
@@ -28,14 +28,15 @@ export function SttProviderRow({
   provider,
   onChanged,
   onNotify,
-  onEdit,
+  onView,
   onDelete,
 }: {
   provider: SttProvider;
   /** Called with the provider as the server returned it after a switch. */
   onChanged: (next: SttProvider) => void;
   onNotify: (toast: ToastMessage) => void;
-  onEdit: () => void;
+  /** Opens the View panel for this provider. Edit is inside it. */
+  onView: () => void;
   onDelete: () => void;
 }) {
   const t = useT();
@@ -105,10 +106,19 @@ export function SttProviderRow({
 
         {/* Actions */}
         <div className="flex items-center justify-end gap-2 max-lg:ml-auto">
-          <BlueButton variant="outline" onClick={onEdit} className="h-9 px-3.5 text-[13px]" title={t("superAdmin.stt.editHint", "Edit the key and the models of this provider")}>
-            <Pencil size={14} aria-hidden="true" />
-            {t("superAdmin.llms.edit", "Edit")}
-          </BlueButton>
+          <button
+            type="button"
+            onClick={onView}
+            aria-label={`${t("superAdmin.tenants.view", "View")} ${name}`}
+            className="group flex h-9 items-center gap-2 rounded-xl border border-accent-violet-500/25 bg-white/60 px-3.5 text-[13px] font-semibold text-[#345746] transition-all duration-200 hover:-translate-y-px hover:border-accent-violet-500 focus-visible:-translate-y-px"
+          >
+            {/* Eye stays closed until the pointer or keyboard focus reaches the button. */}
+            <span className="relative h-4 w-4 shrink-0" aria-hidden="true">
+              <EyeClosed size={16} className="absolute inset-0 transition-opacity duration-200 group-hover:opacity-0 group-focus-visible:opacity-0" />
+              <Eye size={16} className="absolute inset-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100" />
+            </span>
+            {t("superAdmin.tenants.view", "View")}
+          </button>
           <BlueButton variant="danger" onClick={onDelete} className="h-9 px-3.5 text-[13px]" title={t("superAdmin.llms.deleteHint", "Delete the provider, its key and its models for good")}>
             <Trash2 size={14} aria-hidden="true" />
             {t("superAdmin.llms.deleteButton", "Delete")}

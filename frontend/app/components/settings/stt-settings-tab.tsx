@@ -1,16 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
+import { useFillHeight } from "@/app/common/lib/use-fill-height";
 import { cn } from "@/app/common/lib/utils";
-import { BlueButton } from "@/app/components/ui/blue-button";
 import { LlmDeleteDialog } from "@/app/components/settings/llm-delete-dialog";
-import { sttDeleteApi, listSttProviders, type SttProvider } from "@/app/components/settings/stt-api";
+import { sttDeleteApi, listSttModels, listSttProviders, listSttVersions, type SttProvider } from "@/app/components/settings/stt-api";
+import { SpeechViewDrawer } from "@/app/components/settings/speech-view-drawer";
 import { SttFormModal } from "@/app/components/settings/stt-form-modal";
 import { STT_LIST_COLUMNS, SttProviderRow } from "@/app/components/settings/stt-provider-row";
 import { KIND_COPY } from "@/app/components/settings/provider-kinds";
 import { StatusToast, type ToastMessage } from "@/app/components/ui/status-toast";
+
+/** Room kept under the list card: the page padding and the shell edge. */
+const LIST_BOTTOM_GAP = 24;
+const LIST_MIN_HEIGHT = 300;
 
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -21,13 +25,26 @@ const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.mess
  *
  * The key is write only: it is saved as typed, encrypted by the server, and never shown again. Nothing is checked with the provider.
  */
-export function SttSettingsTab() {
+export function SttSettingsTab({
+  addOpen = false,
+  onAddClose,
+}: {
+  /** True while the Add form should be open. The Add button is in the page header, so the page owns this. */
+  addOpen?: boolean;
+  onAddClose?: () => void;
+}) {
   const t = useT();
+  // The list card reaches the bottom of the window and the rows scroll inside it.
+  const { ref: cardRef, height: cardHeight } = useFillHeight<HTMLDivElement>(LIST_BOTTOM_GAP, LIST_MIN_HEIGHT);
   const copy = KIND_COPY.stt;
   const [providers, setProviders] = useState<SttProvider[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
-  const [form, setForm] = useState<{ mode: "add" } | { mode: "edit"; provider: SttProvider } | null>(null);
+  /** The Edit form, when open. The Add form is opened from the page header (`addOpen`). */
+  const [editing, setEditing] = useState<SttProvider | null>(null);
+  const form: { mode: "add" } | { mode: "edit"; provider: SttProvider } | null = editing ? { mode: "edit", provider: editing } : addOpen ? { mode: "add" } : null;
+  /** The provider whose View panel is open. Its Edit button moves to the form. */
+  const [viewing, setViewing] = useState<SttProvider | null>(null);
   const [deleting, setDeleting] = useState<SttProvider | null>(null);
 
   useEffect(() => {
@@ -64,40 +81,49 @@ export function SttSettingsTab() {
           {error}
         </p>
       )}
-      <div className="flex justify-end">
-        <BlueButton onClick={() => setForm({ mode: "add" })} className="h-10 px-4" disabled={providers === null}>
-          <Plus size={16} aria-hidden="true" />
-          {t("superAdmin.llms.add.stt", copy.addLabel)}
-        </BlueButton>
-      </div>
       {providers === null ? (
         !error && <p className="py-12 text-center text-sm text-ink-muted">{t("superAdmin.modules.loading", "Loading...")}</p>
       ) : providers.length === 0 ? (
         <p className="py-12 text-center text-sm text-ink-muted">{t("superAdmin.llms.none.stt", copy.empty)}</p>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-white bg-white/70 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
-          {/* Column labels. Shown on a wide screen only; on a narrow one each row labels itself. */}
-          <div aria-hidden="true" className={cn("hidden border-b border-ink/10 bg-white/50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted", STT_LIST_COLUMNS)}>
+        <div ref={cardRef} style={{ height: cardHeight }} className="flex flex-col overflow-hidden rounded-2xl border border-white bg-white/70 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
+          {/* Column labels, above the scroll area so the scrollbar starts below them. Shown on a wide screen only; on a narrow one each row labels itself.
+              The wrapper has its own invisible scrollbar, so the labels stay lined up with the rows. */}
+          <div style={{ scrollbarColor: "transparent transparent" }} className="scrollbar-visible hidden shrink-0 overflow-y-scroll overflow-x-hidden border-b border-ink/10 bg-white/50 lg:block [&::-webkit-scrollbar-thumb]:bg-transparent [&::-webkit-scrollbar-track]:bg-transparent">
+            <div aria-hidden="true" className={cn("px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted", STT_LIST_COLUMNS)}>
             <span>{t("superAdmin.llms.col.provider", "Provider")}</span>
             <span>{t("superAdmin.stt.col.versions", "Versions")}</span>
             <span>{t("superAdmin.llms.col.models", "Models")}</span>
             <span>{t("superAdmin.llms.col.key", "API key")}</span>
             <span>{t("superAdmin.llms.col.enabled", "Enabled")}</span>
             <span className="text-right">{t("superAdmin.llms.col.action", "Actions")}</span>
+            </div>
           </div>
-          <ul aria-label={t("superAdmin.llms.list.stt", copy.listLabel)} className="divide-y divide-ink/10">
+          <ul aria-label={t("superAdmin.llms.list.stt", copy.listLabel)} className="scrollbar-visible min-h-0 flex-1 divide-y divide-ink/10 overflow-x-hidden overflow-y-scroll overscroll-contain">
             {providers.map((provider) => (
               <SttProviderRow
                 key={provider.id}
                 provider={provider}
                 onChanged={replace}
                 onNotify={setToast}
-                onEdit={() => setForm({ mode: "edit", provider })}
+                onView={() => setViewing(provider)}
                 onDelete={() => setDeleting(provider)}
               />
             ))}
           </ul>
         </div>
+      )}
+      {viewing && !form && (
+        <SpeechViewDrawer
+          provider={providers?.find((p) => p.id === viewing.id) ?? viewing}
+          listVersions={listSttVersions}
+          listModels={listSttModels}
+          onClose={() => setViewing(null)}
+          onEdit={() => {
+            setEditing(viewing);
+            setViewing(null);
+          }}
+        />
       )}
       {form && providers && (
         <SttFormModal
@@ -105,7 +131,7 @@ export function SttSettingsTab() {
           mode={form.mode}
           provider={form.mode === "edit" ? form.provider : undefined}
           providers={providers}
-          onClose={() => setForm(null)}
+          onClose={() => (editing ? setEditing(null) : onAddClose?.())}
           onSaved={() => void reload()}
           onNotify={setToast}
         />
