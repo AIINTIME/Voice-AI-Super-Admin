@@ -199,7 +199,6 @@ export function ModelProviders({
                 key={model.id}
                 icon={rowIcon}
                 name={model.name}
-                description={model.summary}
                 checked={on}
                 // The last enabled model cannot be switched off. A switched-off tenant cannot change any model.
                 disabled={locked || blocked || (!allowNone && on && totalOn === 1)}

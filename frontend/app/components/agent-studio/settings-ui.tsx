@@ -54,7 +54,8 @@ export function SwitchRow({
 }: {
   icon: LucideIcon;
   name: string;
-  description: string;
+  /** Optional: rows without one show the name only. */
+  description?: string;
   checked: boolean;
   onChange: (next: boolean) => void;
   disabled?: boolean;
@@ -97,7 +98,7 @@ export function SwitchRow({
         </span>
         <div className={cn("min-w-0 flex-1 transition-opacity", !checked && "opacity-60")}>
           <p className={cn("font-semibold text-ink", nested ? "text-[13.5px]" : "text-[14px]")}>{name}</p>
-          <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted">{description}</p>
+          {description && <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted">{description}</p>}
         </div>
         <span className="hidden w-[58px] shrink-0 text-right text-[12px] font-medium text-ink-muted xs:block">
           {checked ? t("superAdmin.agentStudio.state.on", "Enabled") : t("superAdmin.agentStudio.state.off", "Disabled")}
