@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Blocks, CheckCircle2, PowerOff, X } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
-import { FieldSelect, Tag } from "@/app/components/agent-studio/controls";
+import { Tag } from "@/app/components/agent-studio/controls";
 import { Modal } from "@/app/components/modal";
 import { BlueButton } from "@/app/components/ui/blue-button";
 import { SettingsCard, SwitchRow } from "@/app/components/agent-studio/settings-ui";
@@ -11,7 +11,8 @@ import { TopBar } from "@/app/components/layout/top-bar";
 import { MODULE_GROUP_ICONS, MODULE_ICONS } from "@/app/components/modules/module-icons";
 import { PermissionActions } from "@/app/components/permission-actions";
 import { getModules, pageKeyOf, saveModules, type TenantModules } from "@/app/components/tenants/modules-api";
-import { TENANT_DB_STATUS_LABEL, listTenants, type Tenant } from "@/app/components/tenants/tenant-api";
+import { listTenants, type Tenant } from "@/app/components/tenants/tenant-api";
+import { TenantSwitcher, tenantItems } from "@/app/components/tenants/tenant-switcher";
 import { MODULE_GROUPS } from "@/app/mockup-data/modules";
 
 /** The saved state of a tenant as a map of page key to on or off. */
@@ -184,19 +185,7 @@ export default function ModulesPage() {
     }
   };
 
-  const picker = (
-    <FieldSelect
-      label={t("superAdmin.modules.chooseTenant", "Choose a tenant")}
-      value={tenantId}
-      onChange={pickTenant}
-      options={
-        tenants.length === 0
-          ? [{ value: "", label: tenantsLoading ? t("superAdmin.modules.loadingTenants", "Loading tenants...") : t("superAdmin.modules.noTenants", "No tenants yet") }]
-          : tenants.map((x) => ({ value: x.id, label: `${x.name} (${TENANT_DB_STATUS_LABEL[x.status]})` }))
-      }
-      className="w-full [&_select]:h-[52px] [&_select]:rounded-2xl [&_select]:text-[14px]"
-    />
-  );
+  const picker = <TenantSwitcher items={tenantItems(tenants, t("superAdmin.tenants.profile.notSet", "Not set"))} value={tenantId} onChange={pickTenant} loading={tenantsLoading} label={t("superAdmin.modules.chooseTenant", "Choose a tenant")} />;
 
   const isOn = (moduleId: string) => draft[pageKeyOf(moduleId)] ?? false;
   const known = (moduleId: string) => pageKeyOf(moduleId) in saved;

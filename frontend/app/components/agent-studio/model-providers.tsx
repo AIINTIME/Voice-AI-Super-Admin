@@ -77,6 +77,8 @@ export function ModelProviders({
   const countOn = (list: ModelOption[]) => list.filter((m) => isOn(m.id)).length;
   const totalOn = countOn(models);
   const lastOne = lastOneHint;
+  // The words next to the provider switch say what pressing it does.
+  const switchText = (on: boolean) => (on ? t("superAdmin.agentStudio.providers.disableModel", "Disable Model") : t("superAdmin.agentStudio.providers.enableModel", "Enable Model"));
   const lockedHint = t("superAdmin.tenants.lockedHint", "This tenant is switched off. Switch it on to change this.");
 
   // A model marked unavailable cannot be switched on (its provider is off), so "Enable all" skips it. Switching off is always fine.
@@ -145,13 +147,18 @@ export function ModelProviders({
           {providerSwitch && (
             <div className="flex min-w-0 flex-col items-start gap-1">
               <label className="flex items-center gap-2.5">
-                <span className="text-[12.5px] font-medium text-ink">{providerSwitch.label}</span>
+                <span className="text-[12.5px] font-medium text-ink">{switchText(providerSwitch.checked(active.name))}</span>
                 <ToggleSwitch
                   checked={providerSwitch.checked(active.name)}
                   disabled={locked || (!providerSwitch.checked(active.name) && providerSwitch.disabled(active.name))}
                   title={locked ? lockedHint : providerSwitch.hint(active.name)}
-                  label={`${active.name}: ${providerSwitch.label}`}
-                  onChange={(next) => providerSwitch.onChange(active.name, next)}
+                  label={`${active.name}: ${switchText(providerSwitch.checked(active.name))}`}
+                  // One switch for the whole provider. On gives the tenant the provider only: its models stay as they are, and each one
+                  // is switched on by hand. Off takes the provider and all of its models away.
+                  onChange={(next) => {
+                    providerSwitch.onChange(active.name, next);
+                    if (!next) onChange({ ...enabled, ...Object.fromEntries(active.models.map((m) => [m.id, false])) });
+                  }}
                 />
               </label>
               {!locked && !providerSwitch.checked(active.name) && providerSwitch.hint(active.name) && (
@@ -159,20 +166,23 @@ export function ModelProviders({
               )}
             </div>
           )}
-          <div className="flex items-center gap-2">
-            <button type="button" className={smallBtn} disabled={locked || active.models.every((m) => isOn(m.id) || m.unavailable)} onClick={() => setMany(active.models, true)}>
-              {t("superAdmin.agentStudio.providers.enableAll", "Enable all")}
-            </button>
-            <button
-              type="button"
-              className={smallBtn}
-              disabled={locked || activeOn === 0 || blockedDisableAll}
-              title={locked ? lockedHint : blockedDisableAll ? lastOne : undefined}
-              onClick={() => setMany(active.models, false)}
-            >
-              {t("superAdmin.agentStudio.providers.disableAll", "Disable all")}
-            </button>
-          </div>
+          {/* Lists whose providers have no switch of their own keep Enable all and Disable all. */}
+          {!providerSwitch && (
+            <div className="flex items-center gap-2">
+              <button type="button" className={smallBtn} disabled={locked || active.models.every((m) => isOn(m.id) || m.unavailable)} onClick={() => setMany(active.models, true)}>
+                {t("superAdmin.agentStudio.providers.enableAll", "Enable all")}
+              </button>
+              <button
+                type="button"
+                className={smallBtn}
+                disabled={locked || activeOn === 0 || blockedDisableAll}
+                title={locked ? lockedHint : blockedDisableAll ? lastOne : undefined}
+                onClick={() => setMany(active.models, false)}
+              >
+                {t("superAdmin.agentStudio.providers.disableAll", "Disable all")}
+              </button>
+            </div>
+          )}
         </div>
 
         <ul

@@ -5,6 +5,7 @@ export const SUPER_ADMIN_MANAGE_TENANTS_PATH = "/super-admin/manage-tenants";
 export const SUPER_ADMIN_TOKENS_PATH = "/super-admin/tokens";
 export const SUPER_ADMIN_MODULES_PATH = "/super-admin/modules";
 export const SUPER_ADMIN_SETTINGS_PATH = "/super-admin/settings";
+export const SUPER_ADMIN_PROFILE_PATH = "/super-admin/profile";
 export const FOUNDER_OVERVIEW_PATH = "/super-admin/founder";
 export const SUPER_ADMIN_AI_CONSOLE_PATH = "/super-admin/ai-service-console";
 export const SUPER_ADMIN_SUPPORT_TICKETS_PATH = "/super-admin/support-tickets";
@@ -28,6 +29,7 @@ const routeAliases: Record<string, string> = {
   "/tokens": SUPER_ADMIN_TOKENS_PATH,
   "/modules": SUPER_ADMIN_MODULES_PATH,
   "/settings": SUPER_ADMIN_SETTINGS_PATH,
+  "/profile": SUPER_ADMIN_PROFILE_PATH,
   "/support-tickets": SUPER_ADMIN_SUPPORT_TICKETS_PATH,
   "/ai-service-console": SUPER_ADMIN_AI_CONSOLE_PATH,
   "/founder-overview": FOUNDER_OVERVIEW_PATH,
