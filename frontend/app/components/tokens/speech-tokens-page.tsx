@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Activity, AlertTriangle, AudioLines, CheckCircle2, Clock, Coins, Mic, Network, PowerOff, Ticket, X } from "lucide-react";
+import { Activity, AlertTriangle, AudioLines, ChartNoAxesColumn, CheckCircle2, Clock, Coins, Mic, Network, PowerOff, Ticket, X } from "lucide-react";
 import { useLanguage, useT } from "@/app/common/lib/i18n/language-provider";
 import { SUPER_ADMIN_AGENT_STUDIO_PATH } from "@/app/common/lib/routes";
 import { Tag } from "@/app/components/agent-studio/controls";
@@ -17,6 +17,7 @@ import { TokenSummaryCard } from "@/app/components/tokens/token-summary-card";
 import { TenantSwitcher, tenantItems } from "@/app/components/tenants/tenant-switcher";
 import { listTenants, type Tenant } from "@/app/components/tenants/tenant-api";
 import { BlueButton } from "@/app/components/ui/blue-button";
+import { sampleUsed } from "@/app/mockup-data/token-usage";
 
 type Kind = "stt" | "tts";
 type TenantProvider = SttTenantProvider | TtsTenantProvider;
@@ -127,6 +128,23 @@ export function SpeechTokensPage({ kind, tabs, panelId, labelledBy }: { kind: Ki
   const formatNumber = (value: number) => number.format(value);
   const totals = totalsByUnit(shown, draft);
   const given = providersWithAmount(shown, draft);
+  // Sample only: the backend keeps no usage yet (see app/mockup-data/token-usage.ts). It never changes what is saved.
+  // Minutes and credits cannot be added together, so each unit is worked out on its own.
+  const usedBy = { minutes: 0, credits: 0 };
+  for (const p of shown) {
+    const unit = p.account_unit ?? p.balance_unit;
+    if (unit === "minutes" || unit === "credits") usedBy[unit] += sampleUsed(tenantId, p.provider_id, draft[p.provider_id] ?? 0);
+  }
+  const leftBy = { minutes: Math.max(0, totals.minutes - usedBy.minutes), credits: Math.max(0, totals.credits - usedBy.credits) };
+  /** One card for both units: the one with a number shows first, and the other one goes in the caption. */
+  const bothUnits = (minutes: number, credits: number, note: string) => {
+    const minutesText = `${formatNumber(minutes)} ${t("superAdmin.tokens.unit.minutes", "minutes")}`;
+    const creditsText = `${formatNumber(credits)} ${t("superAdmin.tokens.unit.credits", "credits")}`;
+    if (minutes > 0 && credits > 0) return { value: minutesText, caption: `+ ${creditsText} · ${note}` };
+    return { value: credits > 0 ? creditsText : minutesText, caption: note };
+  };
+  const usedCard = bothUnits(usedBy.minutes, usedBy.credits, t("superAdmin.tokens.speech.usedCaption", "Sample usage"));
+  const availableCard = bothUnits(leftBy.minutes, leftBy.credits, t("superAdmin.tokens.speech.availableCaption", "Allocation not yet used"));
 
   const switchTenant = (id: string) => {
     setServer(null);
@@ -228,9 +246,11 @@ export function SpeechTokensPage({ kind, tabs, panelId, labelledBy }: { kind: Ki
             </p>
           ) : (
             <>
-              <ul aria-label={t("superAdmin.tokens.summary", "Token summary")} className="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <ul aria-label={t("superAdmin.tokens.summary", "Token summary")} className="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
                 <TokenSummaryCard label={t("superAdmin.tokens.minutesAllocated", "Minutes allocated")} value={formatNumber(totals.minutes)} exact={formatNumber(totals.minutes)} caption={t("superAdmin.tokens.speech.totalCaption", "Given to this tenant")} icon={Clock} tone="green" />
                 <TokenSummaryCard label={t("superAdmin.tokens.creditsAllocated", "Credits allocated")} value={formatNumber(totals.credits)} exact={formatNumber(totals.credits)} caption={t("superAdmin.tokens.speech.totalCaption", "Given to this tenant")} icon={Ticket} tone="purple" />
+                <TokenSummaryCard label={t("superAdmin.tokens.used", "Used this month")} value={usedCard.value} caption={usedCard.caption} icon={ChartNoAxesColumn} tone="blue" />
+                <TokenSummaryCard label={t("superAdmin.tokens.availableShort", "Available")} value={availableCard.value} caption={availableCard.caption} icon={Activity} tone="green" />
                 <TokenSummaryCard label={t("superAdmin.tokens.allocatedProviders", "Allocated providers")} value={`${formatNumber(given)} / ${formatNumber(shown.length)}`} caption={t("superAdmin.tokens.providersCaption", "Providers with a token allocation")} icon={Network} tone="orange" />
               </ul>
 

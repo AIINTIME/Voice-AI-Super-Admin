@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Activity, AlertTriangle, CheckCircle2, Coins, Database, Layers, Network, PowerOff, X } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, ChartNoAxesColumn, Coins, Database, Layers, Network, PowerOff, X } from "lucide-react";
 import { useLanguage, useT } from "@/app/common/lib/i18n/language-provider";
 import { SUPER_ADMIN_AGENT_STUDIO_PATH } from "@/app/common/lib/routes";
 import { getTenantLlmLimits, saveTenantLlmLimits, type TenantLlmLimits } from "@/app/components/agent-studio/llm-api";
@@ -16,6 +16,7 @@ import { TokenSummaryCard } from "@/app/components/tokens/token-summary-card";
 import { TenantSwitcher, tenantItems } from "@/app/components/tenants/tenant-switcher";
 import { listTenants, type Tenant } from "@/app/components/tenants/tenant-api";
 import { BlueButton } from "@/app/components/ui/blue-button";
+import { sampleUsed } from "@/app/mockup-data/token-usage";
 
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -103,6 +104,9 @@ export function LlmTokensPage({ tabs, panelId, labelledBy }: { tabs: ReactNode; 
   const formatNumber = (value: number) => number.format(value);
   const total = totalLimit(draft, ids);
   const given = providersWithLimit(draft, ids);
+  // Sample only: the backend keeps no usage yet (see app/mockup-data/token-usage.ts). It never changes what is saved.
+  const used = ids.reduce((sum, id) => sum + sampleUsed(tenantId, id, draft[id] ?? 0), 0);
+  const available = Math.max(0, total - used);
 
   const switchTenant = (id: string) => {
     setServer(null);
@@ -205,6 +209,8 @@ export function LlmTokensPage({ tabs, panelId, labelledBy }: { tabs: ReactNode; 
             <>
               <ul aria-label={t("superAdmin.tokens.summary", "Token summary")} className="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <TokenSummaryCard label={t("superAdmin.tokens.totalAllocation", "Monthly allocation")} value={compact.format(total)} exact={formatNumber(total)} caption={t("superAdmin.tokens.allocationCaption", "Total across LLM providers")} icon={Database} tone="green" />
+                <TokenSummaryCard label={t("superAdmin.tokens.used", "Used this month")} value={compact.format(used)} exact={formatNumber(used)} caption={t("superAdmin.tokens.usedCaption", "Sample token usage")} icon={ChartNoAxesColumn} tone="purple" />
+                <TokenSummaryCard label={t("superAdmin.tokens.available", "Available tokens")} value={compact.format(available)} exact={formatNumber(available)} caption={t("superAdmin.tokens.availableCaption", "Unused provider balances")} icon={Activity} tone="blue" />
                 <TokenSummaryCard label={t("superAdmin.tokens.allocatedProviders", "Allocated providers")} value={`${formatNumber(given)} / ${formatNumber(providers.length)}`} caption={t("superAdmin.tokens.providersCaption", "Providers with a token allocation")} icon={Network} tone="orange" />
               </ul>
 
