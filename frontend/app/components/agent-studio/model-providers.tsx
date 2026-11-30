@@ -91,7 +91,7 @@ export function ModelProviders({
   const blockedDisableAll = !allowNone && totalOn - activeOn === 0;
 
   return (
-    <div className="grid min-w-0 gap-4 md:h-[clamp(12rem,36dvh,20rem)] md:grid-cols-[260px_minmax(0,1fr)]">
+    <div className="grid min-w-0 gap-4 md:h-[clamp(12rem,36dvh,20rem)] md:grid-cols-[300px_minmax(0,1fr)]">
       {/* Providers */}
       <nav
         aria-label={t("superAdmin.agentStudio.providers.label", "Providers")}
@@ -124,7 +124,7 @@ export function ModelProviders({
                   {total} {total === 1 ? t("superAdmin.agentStudio.providers.model", "model") : t("superAdmin.agentStudio.providers.models", "models")}
                 </span>
               </span>
-              <Tag tone={on === total ? "success" : on === 0 ? "muted" : "warning"}>
+              <Tag size="lg" tone={on === total ? "success" : on === 0 ? "danger" : "warning"}>
                 {on}/{total}
               </Tag>
             </button>
@@ -134,12 +134,12 @@ export function ModelProviders({
 
       {/* The picked provider's models */}
       <div className="flex h-72 min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-white bg-white/60 p-4 md:h-auto">
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-ink/10 pb-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-[#BFDCCB] bg-[#DDEDE3] px-3 py-3">
           <div className="flex min-w-0 items-center gap-3">
             <ProviderMark name={active.name} faded={activeOn === 0} />
-            <div className="min-w-0">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
               <h4 className="truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{active.name}</h4>
-              <p className="text-[12.5px] text-ink-muted">
+              <p className="whitespace-nowrap text-[12.5px] text-ink-muted">
                 {activeOn} {t("superAdmin.agentStudio.models.of", "of")} {active.models.length} {t("superAdmin.agentStudio.providers.modelsEnabled", "models enabled")}
               </p>
             </div>

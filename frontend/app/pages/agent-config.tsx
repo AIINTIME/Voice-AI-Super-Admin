@@ -340,7 +340,7 @@ export default function AgentConfigPage() {
   const picker = <TenantSwitcher items={tenantItems(tenants, t("superAdmin.tenants.profile.notSet", "Not set"))} value={tenantId} onChange={pickTenant} loading={tenantsLoading} label={t("superAdmin.modules.chooseTenant", "Choose a tenant")} />;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="viewport-fit flex min-h-0 flex-1 flex-col">
       <TopBar
         title={t("superAdmin.agentStudio.title", "Agent Config")}
         subtitle={t("superAdmin.agentStudio.subtitle", "Control what each admin can use in Agent Studio.")}

@@ -73,7 +73,7 @@ export function LlmModelsCard({
   const on = options.filter((o) => enabled[o.id]).length;
   const offProviders = [...new Set((models ?? []).filter((m) => !m.provider_is_active).map((m) => m.provider_name))];
   const badge = (
-    <Tag tone={options.length > 0 && on === options.length ? "success" : on === 0 ? "muted" : "warning"}>
+    <Tag size="lg" tone={options.length > 0 && on === options.length ? "success" : on === 0 ? "danger" : "warning"}>
       {on} {t("superAdmin.agentStudio.models.of", "of")} {options.length} {t("superAdmin.agentStudio.models.enabled", "enabled")}
     </Tag>
   );

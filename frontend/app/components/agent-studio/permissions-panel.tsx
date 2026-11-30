@@ -52,7 +52,7 @@ export function PermissionsPanel({
     : stored;
   const lockedHint = t("superAdmin.tenants.lockedHint", "This tenant is switched off. Switch it on to change this.");
   const countBadge = (enabled: number, total: number) => (
-    <Tag tone={enabled === total ? "success" : "warning"}>
+    <Tag size="lg" tone={total > 0 && enabled === total ? "success" : enabled === 0 ? "danger" : "warning"}>
       {enabled} {t("superAdmin.agentStudio.models.of", "of")} {total} {t("superAdmin.agentStudio.models.enabled", "enabled")}
     </Tag>
   );
@@ -66,7 +66,7 @@ export function PermissionsPanel({
   return (
     <section
       aria-label={t("superAdmin.agentStudio.permissions.title", "Agent Studio permissions")}
-      className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-1"
+      className="scrollbar-thin viewport-fit-scroll min-h-0 flex-1 overflow-y-auto pb-4 pl-4 pr-2 pt-1"
     >
       <div className="flex flex-col gap-4">
         {showTenantNotice && <InactiveTenantNotice />}

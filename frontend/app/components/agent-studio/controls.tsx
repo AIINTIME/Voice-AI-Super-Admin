@@ -72,10 +72,24 @@ const TAG_TONES = {
   brand: "bg-accent-violet-500/10 text-accent-violet-600",
 } as const;
 
-/** Small rounded label (status, "Custom", "Unsaved"). */
-export function Tag({ tone, children }: { tone: keyof typeof TAG_TONES; children: ReactNode }) {
+const TAG_BORDERS = {
+  success: "border-status-success/40",
+  warning: "border-status-warning/40",
+  muted: "border-ink/20",
+  danger: "border-status-danger/40",
+  brand: "border-accent-violet-500/40",
+} as const;
+
+/** Small rounded label (status, "Custom", "Unsaved"). size="lg" gives the bigger, bordered pill of the card headers. */
+export function Tag({ tone, children, size }: { tone: keyof typeof TAG_TONES; children: ReactNode; size?: "lg" }) {
   return (
-    <span className={cn("inline-flex items-center whitespace-nowrap rounded-full px-2 py-[2px] text-[11px] font-semibold", TAG_TONES[tone])}>
+    <span
+      className={cn(
+        "inline-flex items-center whitespace-nowrap rounded-full font-semibold",
+        size === "lg" ? cn("border px-4 py-1.5 text-[13px]", TAG_BORDERS[tone]) : "px-2 py-[2px] text-[11px]",
+        TAG_TONES[tone]
+      )}
+    >
       {children}
     </span>
   );
