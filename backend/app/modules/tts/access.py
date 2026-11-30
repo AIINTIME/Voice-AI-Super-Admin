@@ -4,6 +4,7 @@ Which tenant has which model is stored in ONE table: sa_tenant_tts_allocations. 
 this tenant". Whether the tenant can use it RIGHT NOW also depends on the model and the provider, so this rule checks all of them:
 
     the allocation exists AND is enabled
+    AND the tenant's provider allocation is enabled (the provider was given to the tenant first)
     AND the model is on (is_active) AND not deprecated
     AND the provider is on (is_active) AND has an API key
 
@@ -41,8 +42,10 @@ SELECT a.model_id
 FROM sa_tenant_tts_allocations a
 JOIN sa_tts_models m ON m.id = a.model_id
 JOIN sa_tts_providers p ON p.id = m.provider_id
+JOIN sa_tenant_tts_provider_allocations pa ON pa.tenant_id = a.tenant_id AND pa.provider_id = p.id
 WHERE a.tenant_id = :tenant_id
   AND a.is_enabled
+  AND pa.is_enabled
   AND {MODEL_AND_PROVIDER_CONDITIONS}
 """
 

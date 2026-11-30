@@ -48,7 +48,10 @@ def test_11_duplicate_allocation_is_refused(world):
     assert world.allocate(world.tenant_a, model).status_code == 409
     # And the database itself refuses, not only the API.
     with world.engine.begin() as c, pytest.raises(Exception):
-        c.execute(text("INSERT INTO sa_tenant_llm_allocations (tenant_id, model_id, token_limit) VALUES (:t, :m, 1)"), {"t": world.tenant_a, "m": model})
+        c.execute(
+            text("INSERT INTO sa_tenant_llm_allocations (tenant_id, model_id, provider_id, token_limit) VALUES (:t, :m, :p, 1)"),
+            {"t": world.tenant_a, "m": model, "p": world.provider},
+        )
 
 
 def test_12_negative_token_limit_is_refused(world):
@@ -78,8 +81,8 @@ def test_unknown_tenant_or_model_is_404(world):
     world.activate_provider()
     model = world.make_model()
     ghost = "00000000-0000-0000-0000-000000000001"
-    assert world.allocate(ghost, model).status_code == 404
-    assert world.allocate(world.tenant_a, ghost).status_code == 404
+    assert world.allocate(ghost, model, give=False).status_code == 404
+    assert world.allocate(world.tenant_a, ghost, give=False).status_code == 404
 
 
 def test_duplicate_provider_or_model_code_is_409(world):

@@ -17,6 +17,8 @@ SIMPLE_MIGRATION = VERSIONS / "i1f5a3c7e842_sa_stt_simple_save.py"
 VERSION_MIGRATION = VERSIONS / "j2a6b4d8f953_sa_stt_provider_versions.py"
 DROP_MIGRATION = VERSIONS / "l4c8d6f0b175_sa_stt_tts_drop_unused_columns.py"
 BALANCE_MIGRATION = VERSIONS / "m5d9e7a1c286_sa_stt_tts_provider_balance.py"
+PALLOC_MIGRATION = VERSIONS / "n6e0f8b2d397_sa_tenant_llm_provider_allocations.py"
+SPEECH_MIGRATION = VERSIONS / "o7f1a9c3e408_sa_tenant_speech_provider_allocations.py"
 STT_TABLES = ("sa_stt_providers", "sa_stt_provider_versions", "sa_stt_models", "sa_tenant_stt_allocations")
 
 
@@ -125,6 +127,8 @@ def test_downgrade_then_upgrade_again_round_trips(make_database):
         c.execute(text(
             "INSERT INTO sa_audit_log (id, actor_email, action, tenant_id, created_at) VALUES ('22222222-2222-2222-2222-222222222222', 'a@b.c', 'llm_provider_created', NULL, 1)"
         ))
+    _one(engine, "downgrade", SPEECH_MIGRATION)  # the provider step sits on the STT tables, so it goes first
+    _one(engine, "downgrade", BALANCE_MIGRATION)  # the provider step needs the balance columns it adds back
     _one(engine, "downgrade", DROP_MIGRATION)  # the older steps need the columns it dropped
     _one(engine, "downgrade", VERSION_MIGRATION)
     _one(engine, "downgrade", SIMPLE_MIGRATION)
@@ -142,6 +146,8 @@ def test_downgrade_then_upgrade_again_round_trips(make_database):
     _one(engine, "upgrade", SIMPLE_MIGRATION)
     _one(engine, "upgrade", VERSION_MIGRATION)
     _one(engine, "upgrade", DROP_MIGRATION)
+    _one(engine, "upgrade", BALANCE_MIGRATION)
+    _one(engine, "upgrade", SPEECH_MIGRATION)
     assert set(STT_TABLES) <= _tables(engine)
     with engine.connect() as c:
         assert c.execute(text("SELECT count(*) FROM sa_stt_providers")).scalar() == 9
@@ -166,6 +172,8 @@ def test_the_stt_migrations_form_one_chain_with_no_fork():
     assert drop == ["l4c8d6f0b175_sa_stt_tts_drop_unused_columns.py"], drop
     after_drop = [p.name for p in VERSIONS.glob("*.py") if re.search(r'^down_revision: .*?= "l4c8d6f0b175"', p.read_text(encoding="utf8"), re.M)]
     assert after_drop == ["m5d9e7a1c286_sa_stt_tts_provider_balance.py"], after_drop
+    after_balance = [p.name for p in VERSIONS.glob("*.py") if re.search(r'^down_revision: .*?= "m5d9e7a1c286"', p.read_text(encoding="utf8"), re.M)]
+    assert after_balance == ["n6e0f8b2d397_sa_tenant_llm_provider_allocations.py"], after_balance
 
 
 # ------------------------------------------------------------------ audit
@@ -174,11 +182,16 @@ def test_the_audit_check_knows_every_stt_action_and_matches_the_model(engine):
 
     migration, versions = load_migration(MIGRATION), load_migration(VERSION_MIGRATION)
     balance = load_migration(BALANCE_MIGRATION)
-    assert tuple(migration.STT_ACTIONS) + tuple(versions.VERSION_ACTIONS) + ("stt_balance_updated",) == STT_ACTIONS
-    assert set(balance.PRIOR_ACTIONS) | set(balance.BALANCE_ACTIONS) == set(ALL_ACTIONS)  # the newest check allows exactly what the model lists
+    speech = load_migration(SPEECH_MIGRATION)
+    stt_palloc = tuple(a for a in speech.SPEECH_PALLOC_ACTIONS if a.startswith("stt_"))
+    assert tuple(migration.STT_ACTIONS) + tuple(versions.VERSION_ACTIONS) + ("stt_balance_updated",) + stt_palloc == STT_ACTIONS
+    assert set(speech.PRIOR_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) == set(ALL_ACTIONS)  # the newest check allows exactly what the model lists
+    palloc = load_migration(PALLOC_MIGRATION)
+    assert set(palloc.PRIOR_ACTIONS) | set(palloc.PALLOC_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) == set(ALL_ACTIONS)
+    assert set(balance.PRIOR_ACTIONS) | set(balance.BALANCE_ACTIONS) | set(palloc.PALLOC_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) == set(ALL_ACTIONS)
     assert tuple(versions.STT_ACTIONS) == tuple(migration.STT_ACTIONS) and tuple(versions.OLD_ACTIONS) == tuple(migration.OLD_ACTIONS)
     assert all(len(a) <= 32 for a in ALL_ACTIONS) and len(set(ALL_ACTIONS)) == len(ALL_ACTIONS)
-    assert set(migration.OLD_ACTIONS) | set(migration.STT_ACTIONS) | set(versions.VERSION_ACTIONS) | set(TTS_ACTIONS) | set(balance.BALANCE_ACTIONS) == set(ALL_ACTIONS)
+    assert set(migration.OLD_ACTIONS) | set(migration.STT_ACTIONS) | set(versions.VERSION_ACTIONS) | set(TTS_ACTIONS) | set(balance.BALANCE_ACTIONS) | set(palloc.PALLOC_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) == set(ALL_ACTIONS)
     with engine.begin() as c:
         for n, action in enumerate(ALL_ACTIONS):
             c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES (:i, 'a@b.c', :a, 1)"), {"i": str(uuid.uuid4()), "a": action})
@@ -277,9 +290,11 @@ def test_defaults_are_safe(engine):
         c.execute(text("INSERT INTO sa_stt_models (provider_id, version_id, model_code, display_name) VALUES (:p, :v, 'x', 'x')"), {"p": pid, "v": version})
         row = c.execute(text("SELECT is_active, is_deprecated FROM sa_stt_models")).one()
         tenant = c.execute(text("INSERT INTO tenants (name) VALUES ('T') RETURNING id")).scalar()
-        c.execute(text("INSERT INTO sa_tenant_stt_allocations (tenant_id, model_id) SELECT :t, id FROM sa_stt_models"), {"t": tenant})
+        c.execute(text("INSERT INTO sa_tenant_stt_provider_allocations (tenant_id, provider_id) VALUES (:t, :p)"), {"t": tenant, "p": pid})
+        c.execute(text("INSERT INTO sa_tenant_stt_allocations (tenant_id, model_id, provider_id) SELECT :t, id, provider_id FROM sa_stt_models"), {"t": tenant})
+        provider_row = c.execute(text("SELECT is_enabled, balance_value FROM sa_tenant_stt_provider_allocations")).one()
         alloc = c.execute(text("SELECT is_enabled FROM sa_tenant_stt_allocations")).scalar()
-    assert row == (False, False) and alloc is False  # everything starts OFF
+    assert row == (False, False) and alloc is False and tuple(provider_row) == (False, 0)  # everything starts OFF, and an amount of 0
 
 
 # ------------------------------------------------------- the unused columns are gone
@@ -397,7 +412,7 @@ def _stt_routes():
 
 
 def test_there_are_stt_routes_to_check():
-    assert len(_stt_routes()) == 24  # a route added or removed must be a deliberate change, and protected below
+    assert len(_stt_routes()) == 26  # a route added or removed must be a deliberate change, and protected below
 
 
 @pytest.mark.parametrize("method,path", _stt_routes())

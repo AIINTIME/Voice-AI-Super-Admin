@@ -4,8 +4,10 @@ After each step:
 1. The rule in the database query (access.usable_model_ids) must equal the same rule written out again in plain Python from the rows
    (py_usable), for every tenant. globally_available() must agree for every model.
 2. The step must have done exactly what the spec says, and nothing else:
-   - a refusal changes no allocation row;
-   - provider, model, key and deprecation changes NEVER edit an allocation row;
+   - a refusal changes no allocation row and no provider row;
+   - model, key and deprecation changes NEVER edit a model allocation row;
+   - a provider switched off (or its key removed) is switched off for every tenant, and nothing else changes;
+   - a model can be switched on only while its provider is given to the tenant;
    - adding, removing, deleting and bulk changes touch only the tenant (and models) named, and a bulk call is all or nothing;
    - a step is refused exactly when the spec says it must be, and accepted exactly when the spec says it must be.
 """
@@ -38,6 +40,7 @@ class Sim:
                 self.models[name] = tts.make_model(code, name)
         for mid in self.models.values():
             assert tts.switch(mid, True).status_code == 200
+        self.providers = [str(tts.pid("deepgram")), str(tts.pid("sarvam"))]
 
     def state(self):
         with self.tts.engine.connect() as c:
@@ -47,8 +50,12 @@ class Sim:
                 (str(r["tenant_id"]), str(r["model_id"])): (r["is_enabled"], r["updated_at"], str(r["id"]))
                 for r in c.execute(text("SELECT * FROM sa_tenant_tts_allocations")).mappings()
             }
+            palloc = {
+                (str(r["tenant_id"]), str(r["provider_id"])): r["is_enabled"]
+                for r in c.execute(text("SELECT * FROM sa_tenant_tts_provider_allocations")).mappings()
+            }
             tenants = {str(r[0]): str(r[1]) for r in c.execute(text("SELECT id, status FROM tenants"))}
-        return {"providers": providers, "models": models, "allocs": allocs, "tenants": tenants}
+        return {"providers": providers, "models": models, "allocs": allocs, "palloc": palloc, "tenants": tenants}
 
     def flags(self, st):
         return {k: v[0] for k, v in st["allocs"].items()}
@@ -61,7 +68,10 @@ def py_usable(st, tenant):
         if t != tenant or not enabled:
             continue
         m = st["models"][mid]
-        p = st["providers"][str(m["provider_id"])]
+        pid = str(m["provider_id"])
+        p = st["providers"][pid]
+        if st["palloc"].get((tenant, pid)) is not True:
+            continue
         if m["is_active"] and not m["is_deprecated"] and p["is_active"] and p["encrypted_credentials"] is not None:
             out.add(mid)
     return out
@@ -80,6 +90,10 @@ def check_rule(sim):
             provider = db.get(TtsProvider, model.provider_id)
             if mid in union:
                 assert access.globally_available(model, provider)
+    # The invariant the cascade keeps: a provider that is off in Settings is off for every tenant.
+    for (t, pid), on in st["palloc"].items():
+        if on:
+            assert st["providers"][pid]["is_active"], (t, pid)
     return st
 
 
@@ -88,14 +102,18 @@ def grantable(m):
     return not m["is_deprecated"]
 
 
+def given(before, t, mid):
+    return before["palloc"].get((t, str(before["models"][mid]["provider_id"]))) is True
+
+
 def do_grant(sim, before):
     t, name = sim.rnd.choice(sim.tenants), sim.rnd.choice(list(sim.models))
     mid = sim.models[name]
-    r = sim.tts.grant(t, mid)
+    r = sim.tts.grant(t, mid, give=False)  # the provider step is part of the spec here, so it is not done behind the scenes
     cur = sim.flags(before).get((t, mid))
     would_change = cur is None or cur is False
     after = sim.state()
-    if before["tenants"][t] == "suspended" or (would_change and not grantable(before["models"][mid])):
+    if before["tenants"][t] == "suspended" or (would_change and not (grantable(before["models"][mid]) and given(before, t, mid))):
         assert r.status_code == 409 and sim.flags(after) == sim.flags(before)
     else:
         assert r.status_code in (200, 201), r.text
@@ -103,6 +121,7 @@ def do_grant(sim, before):
         expected[(t, mid)] = True
         assert sim.flags(after) == expected
         assert (r.status_code == 201) == (cur is None)
+    assert after["palloc"] == before["palloc"]
 
 
 def do_revoke(sim, before):
@@ -119,6 +138,7 @@ def do_revoke(sim, before):
         expected = dict(sim.flags(before))
         expected[(t, mid)] = False
         assert sim.flags(after) == expected
+    assert after["palloc"] == before["palloc"]
 
 
 def do_enable_existing(sim, before):
@@ -128,13 +148,14 @@ def do_enable_existing(sim, before):
     t, mid = sim.rnd.choice(keys)
     r = sim.tts.client.patch(f"/api/tenants/{t}/tts-allocations/{before['allocs'][(t, mid)][2]}", json={"is_enabled": True})
     after = sim.state()
-    if before["tenants"][t] == "suspended" or not grantable(before["models"][mid]):
+    if before["tenants"][t] == "suspended" or not (grantable(before["models"][mid]) and given(before, t, mid)):
         assert r.status_code == 409 and sim.flags(after) == sim.flags(before)
     else:
         assert r.status_code == 200
         expected = dict(sim.flags(before))
         expected[(t, mid)] = True
         assert sim.flags(after) == expected
+    assert after["palloc"] == before["palloc"]
 
 
 def do_delete_alloc(sim, before):
@@ -151,28 +172,54 @@ def do_delete_alloc(sim, before):
         expected = dict(sim.flags(before))
         del expected[(t, mid)]
         assert sim.flags(after) == expected
+    assert after["palloc"] == before["palloc"]
 
 
 def do_bulk(sim, before):
+    """Providers and models together, providers first, all or nothing."""
     t = sim.rnd.choice(sim.tenants)
-    names = sim.rnd.sample(list(sim.models), sim.rnd.randint(1, 4))
-    wanted = {sim.models[n]: sim.rnd.random() < 0.6 for n in names}
-    r = sim.tts.client.put(f"/api/tenants/{t}/tts-allocations/bulk", json={"enabled": wanted})
+    wanted_models = {sim.models[n]: sim.rnd.random() < 0.6 for n in sim.rnd.sample(list(sim.models), sim.rnd.randint(0, 4))}
+    wanted_providers = {p: sim.rnd.random() < 0.65 for p in sim.rnd.sample(sim.providers, sim.rnd.randint(0, 2))}
+    if not wanted_models and not wanted_providers:
+        return
+    body = {}
+    if wanted_models:
+        body["enabled"] = wanted_models
+    if wanted_providers:
+        body["providers"] = wanted_providers
+    r = sim.tts.client.put(f"/api/tenants/{t}/tts-allocations/bulk", json=body)
     after = sim.state()
     flags = sim.flags(before)
-    refused = before["tenants"][t] == "suspended" or any(on and (flags.get((t, mid)) is not True) and not grantable(before["models"][mid]) for mid, on in wanted.items())
+    # The spec: providers are applied first, then the models see the providers as they will be.
+    refused = before["tenants"][t] == "suspended"
+    prov_after = dict(before["palloc"])
+    for pid, on in wanted_providers.items():
+        was = before["palloc"].get((t, pid))
+        if on and was is not True:
+            if not before["providers"][pid]["is_active"]:
+                refused = True
+            prov_after[(t, pid)] = True
+        elif not on and was is True:
+            prov_after[(t, pid)] = False
+    for mid, on in wanted_models.items():
+        if on and flags.get((t, mid)) is not True:
+            m = before["models"][mid]
+            if not grantable(m) or prov_after.get((t, str(m["provider_id"]))) is not True:
+                refused = True
     if refused:
-        assert r.status_code == 409 and sim.flags(after) == flags  # all or nothing
+        assert r.status_code == 409 and sim.flags(after) == flags and after["palloc"] == before["palloc"]  # all or nothing
     else:
         assert r.status_code == 200, r.text
         expected = dict(flags)
-        for mid, on in wanted.items():
+        for mid, on in wanted_models.items():
             if on:
                 expected[(t, mid)] = True
             elif (t, mid) in expected:
                 expected[(t, mid)] = False
         assert sim.flags(after) == expected
-        assert r.json()["changed"] == sum(1 for k in expected if expected[k] != flags.get(k))
+        assert after["palloc"] == prov_after
+        changed = sum(1 for k in expected if expected[k] != flags.get(k)) + sum(1 for k in prov_after if prov_after[k] != before["palloc"].get(k))
+        assert r.json()["changed"] == changed
 
 
 def do_provider_status(sim, before):
@@ -184,9 +231,16 @@ def do_provider_status(sim, before):
     after = sim.state()
     if on and p["encrypted_credentials"] is None:
         assert r.status_code == 409 and after["providers"][pid]["is_active"] == p["is_active"]
+        assert after["palloc"] == before["palloc"]
     else:
         assert r.status_code == 200 and after["providers"][pid]["is_active"] == on
-    assert after["allocs"] == before["allocs"]  # a provider switch never edits an allocation
+        expected = dict(before["palloc"])
+        if not on:  # switched off in Settings: off for every tenant
+            for k in expected:
+                if k[1] == pid:
+                    expected[k] = False
+        assert after["palloc"] == expected  # switching it on gives it to nobody
+    assert after["allocs"] == before["allocs"]  # a provider switch never edits a model allocation
 
 
 def do_model_status(sim, before):
@@ -199,7 +253,7 @@ def do_model_status(sim, before):
         assert r.status_code == 409 and after["models"][mid]["is_active"] is False
     else:
         assert r.status_code == 200 and after["models"][mid]["is_active"] == on
-    assert after["allocs"] == before["allocs"]
+    assert after["allocs"] == before["allocs"] and after["palloc"] == before["palloc"]
 
 
 def do_deprecate(sim, before):
@@ -207,7 +261,8 @@ def do_deprecate(sim, before):
     flag = sim.rnd.random() < 0.4
     r = sim.tts.client.patch(f"/api/tts/models/{mid}/deprecate", json={"is_deprecated": flag})
     after = sim.state()
-    assert r.status_code == 200 and after["models"][mid]["is_deprecated"] == flag and after["allocs"] == before["allocs"]
+    assert r.status_code == 200 and after["models"][mid]["is_deprecated"] == flag
+    assert after["allocs"] == before["allocs"] and after["palloc"] == before["palloc"]
 
 
 def do_remove_key(sim, before):
@@ -217,6 +272,8 @@ def do_remove_key(sim, before):
     p = after["providers"][pid]
     assert r.status_code == 200 and p["encrypted_credentials"] is None and p["is_active"] is False
     assert after["allocs"] == before["allocs"]
+    expected = {k: (False if k[1] == pid else v) for k, v in before["palloc"].items()}  # no key: off for every tenant
+    assert after["palloc"] == expected
 
 
 def do_update_key(sim, before):
@@ -230,7 +287,7 @@ def do_update_key(sim, before):
     assert ap["encrypted_credentials"] != p["encrypted_credentials"]
     first = p["encrypted_credentials"] is None
     assert ap["is_active"] == (True if first else p["is_active"])  # the first key switches the provider on, a later one leaves it as it was
-    assert after["allocs"] == before["allocs"]
+    assert after["allocs"] == before["allocs"] and after["palloc"] == before["palloc"]  # and gives it to no tenant
 
 
 def do_tenant_status(sim, before):
@@ -238,12 +295,13 @@ def do_tenant_status(sim, before):
     new = "suspended" if before["tenants"][t] == "active" else "active"
     with sim.tts.engine.begin() as c:
         c.execute(text("UPDATE tenants SET status = :s WHERE id = :t"), {"s": new, "t": t})
-    assert sim.state()["allocs"] == before["allocs"]
+    after = sim.state()
+    assert after["allocs"] == before["allocs"] and after["palloc"] == before["palloc"]
 
 
 STEPS_TABLE = [
-    (do_grant, 14), (do_revoke, 8), (do_enable_existing, 5), (do_delete_alloc, 3), (do_bulk, 8),
-    (do_provider_status, 8), (do_model_status, 8), (do_deprecate, 4), (do_remove_key, 3), (do_update_key, 5), (do_tenant_status, 3),
+    (do_grant, 12), (do_revoke, 6), (do_enable_existing, 5), (do_delete_alloc, 3), (do_bulk, 14),
+    (do_provider_status, 7), (do_model_status, 6), (do_deprecate, 4), (do_remove_key, 3), (do_update_key, 5), (do_tenant_status, 3),
 ]
 
 

@@ -7,7 +7,7 @@ import { SUPER_ADMIN_SETTINGS_PATH } from "@/app/common/lib/routes";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { Tag } from "@/app/components/agent-studio/controls";
 import { ModelProviders } from "@/app/components/agent-studio/model-providers";
-import type { TenantLlmModel } from "@/app/components/agent-studio/llm-api";
+import type { TenantLlmModel, TenantLlmProvider } from "@/app/components/agent-studio/llm-api";
 import { SettingsCard } from "@/app/components/agent-studio/settings-ui";
 import type { ModelOption } from "@/app/components/agent-studio/types";
 
@@ -20,20 +20,30 @@ import type { ModelOption } from "@/app/components/agent-studio/types";
  */
 export function LlmModelsCard({
   models,
+  providers,
   enabled,
   onChange,
+  providerEnabled,
+  onProviderChange,
   locked,
   loading,
 }: {
   /** The registry's models for this tenant. Null while loading or when none is picked. */
   models: TenantLlmModel[] | null;
+  /** The providers of those models, with whether each is given to this tenant. */
+  providers: TenantLlmProvider[];
   /** Draft: model id -> on or off. */
   enabled: Record<string, boolean>;
   onChange: (next: Record<string, boolean>) => void;
+  /** Draft: provider id -> given to this tenant or not. A provider's models can be switched on only while its switch is on. */
+  providerEnabled: Record<string, boolean>;
+  onProviderChange: (next: Record<string, boolean>) => void;
   locked: boolean;
   loading: boolean;
 }) {
   const t = useT();
+  const providerByName = useMemo(() => new Map(providers.map((p) => [p.provider_name, p])), [providers]);
+  const providerOn = (providerId: string) => providerEnabled[providerId] ?? false;
 
   const options = useMemo<ModelOption[]>(
     () =>
@@ -42,6 +52,7 @@ export function LlmModelsCard({
           m.is_deprecated ? t("superAdmin.agentStudio.llm.deprecated", "Deprecated") : "",
           !m.provider_is_active ? t("superAdmin.agentStudio.llm.providerOff", "Provider is off") : "",
           m.provider_is_active && !m.provider_has_key ? t("superAdmin.agentStudio.llm.noKey", "Provider has no API key") : "",
+          m.provider_is_active && !(providerEnabled[m.provider_id] ?? false) ? t("superAdmin.agentStudio.llm.notForTenant", "Provider is not enabled for this tenant") : "",
         ].filter(Boolean);
         const base = m.description?.trim() || m.model_code;
         return {
@@ -49,12 +60,14 @@ export function LlmModelsCard({
           name: m.display_name,
           vendor: m.provider_name,
           summary: notes.length ? `${base} · ${notes.join(" · ")}` : base,
-          // A model is given to a tenant only while its provider is on in Settings > LLMs.
-          unavailable: !m.provider_is_active,
-          unavailableHint: t("superAdmin.agentStudio.llm.switchOnFirst", "Add a key for this provider in Settings > LLMs to switch it on, then give its models to a tenant."),
+          // A model is given to a tenant only while its provider is on in Settings > LLMs AND enabled for this tenant.
+          unavailable: !m.provider_is_active || !(providerEnabled[m.provider_id] ?? false),
+          unavailableHint: !m.provider_is_active
+            ? t("superAdmin.agentStudio.llm.switchOnFirst", "Add a key for this provider in Settings > LLMs to switch it on, then give its models to a tenant.")
+            : `${t("superAdmin.agentStudio.llm.enableForTenant", "Enable the provider for this tenant first:")} ${m.provider_name}`,
         };
       }),
-    [models, t]
+    [models, providerEnabled, t]
   );
 
   const on = options.filter((o) => enabled[o.id]).length;
@@ -110,6 +123,23 @@ export function LlmModelsCard({
           onChange={onChange}
           locked={locked}
           allowNone
+          providerSwitch={{
+            label: t("superAdmin.agentStudio.llm.providerSwitch", "Enabled for this tenant"),
+            checked: (name) => {
+              const p = providerByName.get(name);
+              return !!p && providerOn(p.provider_id);
+            },
+            // It can be turned on only while the Super Admin has the provider switched on in Settings > LLMs.
+            disabled: (name) => !providerByName.get(name)?.provider_is_active,
+            hint: (name) =>
+              providerByName.get(name)?.provider_is_active
+                ? undefined
+                : t("superAdmin.agentStudio.llm.providerSwitchOffHint", "Switch this provider on in Settings > LLMs first."),
+            onChange: (name, next) => {
+              const p = providerByName.get(name);
+              if (p) onProviderChange({ ...providerEnabled, [p.provider_id]: next });
+            },
+          }}
         />
         </div>
       )}

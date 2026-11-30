@@ -14,6 +14,8 @@ from tests.conftest import TTS_SEED_NAMES, VERSIONS, load_migration
 MIGRATION = VERSIONS / "k3b7c5e9a064_sa_tts_registry.py"
 DROP_MIGRATION = VERSIONS / "l4c8d6f0b175_sa_stt_tts_drop_unused_columns.py"
 BALANCE_MIGRATION = VERSIONS / "m5d9e7a1c286_sa_stt_tts_provider_balance.py"
+PALLOC_MIGRATION = VERSIONS / "n6e0f8b2d397_sa_tenant_llm_provider_allocations.py"
+SPEECH_MIGRATION = VERSIONS / "o7f1a9c3e408_sa_tenant_speech_provider_allocations.py"
 TTS_TABLES = ("sa_tts_providers", "sa_tts_provider_versions", "sa_tts_models", "sa_tenant_tts_allocations")
 
 
@@ -73,7 +75,9 @@ def test_downgrade_then_upgrade_again_round_trips(make_database):
             c.execute(text(
                 "INSERT INTO sa_audit_log (id, actor_email, action, tenant_id, created_at) VALUES (:i, 'a@b.c', :a, NULL, 1)"), {"i": i * 8 + "-1111-1111-1111-" + i * 12, "a": action}
             )
-    _one(engine, "downgrade", DROP_MIGRATION)  # the TTS tables go in two steps: the column drop first, then the tables
+    _one(engine, "downgrade", SPEECH_MIGRATION)  # the provider step sits on the TTS tables, so it goes first
+    _one(engine, "downgrade", BALANCE_MIGRATION)  # the provider step needs the balance columns it adds back
+    _one(engine, "downgrade", DROP_MIGRATION)  # the TTS tables go in steps: the column drop, then the tables
     _one(engine, "downgrade")  # must not fail even though a tts_* audit row exists
     assert not set(TTS_TABLES) & _tables(engine)
     assert {"sa_stt_providers", "sa_stt_provider_versions", "sa_stt_models", "sa_tenant_stt_allocations"} <= _tables(engine)  # STT is untouched
@@ -85,6 +89,8 @@ def test_downgrade_then_upgrade_again_round_trips(make_database):
             c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES ('44444444-4444-4444-4444-444444444444', 'a@b.c', 'tts_model_created', 1)"))
     _one(engine, "upgrade")
     _one(engine, "upgrade", DROP_MIGRATION)
+    _one(engine, "upgrade", BALANCE_MIGRATION)
+    _one(engine, "upgrade", SPEECH_MIGRATION)
     assert set(TTS_TABLES) <= _tables(engine)
     with engine.connect() as c:
         assert c.execute(text("SELECT count(*) FROM sa_tts_providers")).scalar() == 9
@@ -94,10 +100,14 @@ def test_the_upgrade_does_not_change_the_stt_tables_or_double_the_seed(make_data
     engine = make_database("seedonce")
     with engine.connect() as c:
         before = c.execute(text("SELECT count(*) FROM sa_stt_providers")).scalar()
+    _one(engine, "downgrade", SPEECH_MIGRATION)
+    _one(engine, "downgrade", BALANCE_MIGRATION)
     _one(engine, "downgrade", DROP_MIGRATION)
     _one(engine, "downgrade")
     _one(engine, "upgrade")
     _one(engine, "upgrade", DROP_MIGRATION)
+    _one(engine, "upgrade", BALANCE_MIGRATION)
+    _one(engine, "upgrade", SPEECH_MIGRATION)
     with engine.connect() as c:
         assert c.execute(text("SELECT count(*) FROM sa_stt_providers")).scalar() == before
         assert c.execute(text("SELECT count(*) FROM sa_tts_providers")).scalar() == 9
@@ -121,11 +131,15 @@ def test_the_audit_check_knows_every_tts_action_and_matches_the_model(engine):
 
     migration = load_migration(MIGRATION)
     balance = load_migration(BALANCE_MIGRATION)
-    assert tuple(migration.TTS_ACTIONS) + ("tts_balance_updated",) == TTS_ACTIONS
-    assert set(balance.PRIOR_ACTIONS) | set(balance.BALANCE_ACTIONS) == set(ALL_ACTIONS)
-    assert set(migration.OLD_ACTIONS) >= set(STT_ACTIONS) - {"stt_balance_updated"}  # the TTS migration keeps every STT action the check then allowed
+    speech = load_migration(SPEECH_MIGRATION)
+    tts_palloc = tuple(a for a in speech.SPEECH_PALLOC_ACTIONS if a.startswith("tts_"))
+    assert tuple(migration.TTS_ACTIONS) + ("tts_balance_updated",) + tts_palloc == TTS_ACTIONS
+    assert set(speech.PRIOR_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) == set(ALL_ACTIONS)
+    palloc = load_migration(PALLOC_MIGRATION)
+    assert set(palloc.PRIOR_ACTIONS) | set(palloc.PALLOC_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) == set(ALL_ACTIONS)
+    assert set(migration.OLD_ACTIONS) >= set(STT_ACTIONS) - {a for a in STT_ACTIONS if "balance" in a or "palloc" in a}  # the TTS migration keeps every STT action the check then allowed
     assert all(len(a) <= 32 for a in ALL_ACTIONS) and len(set(ALL_ACTIONS)) == len(ALL_ACTIONS)
-    assert set(migration.OLD_ACTIONS) | set(migration.TTS_ACTIONS) | set(balance.BALANCE_ACTIONS) == set(ALL_ACTIONS)
+    assert set(migration.OLD_ACTIONS) | set(migration.TTS_ACTIONS) | set(balance.BALANCE_ACTIONS) | set(palloc.PALLOC_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) == set(ALL_ACTIONS)
     with engine.begin() as c:
         for n, action in enumerate(ALL_ACTIONS):
             c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES (:i, 'a@b.c', :a, 1)"), {"i": str(uuid.uuid4()), "a": action})
@@ -224,9 +238,11 @@ def test_defaults_are_safe(engine):
         c.execute(text("INSERT INTO sa_tts_models (provider_id, version_id, model_code, display_name) VALUES (:p, :v, 'x', 'x')"), {"p": pid, "v": version})
         row = c.execute(text("SELECT is_active, is_deprecated FROM sa_tts_models")).one()
         tenant = c.execute(text("INSERT INTO tenants (name) VALUES ('T') RETURNING id")).scalar()
-        c.execute(text("INSERT INTO sa_tenant_tts_allocations (tenant_id, model_id) SELECT :t, id FROM sa_tts_models"), {"t": tenant})
+        c.execute(text("INSERT INTO sa_tenant_tts_provider_allocations (tenant_id, provider_id) VALUES (:t, :p)"), {"t": tenant, "p": pid})
+        c.execute(text("INSERT INTO sa_tenant_tts_allocations (tenant_id, model_id, provider_id) SELECT :t, id, provider_id FROM sa_tts_models"), {"t": tenant})
+        provider_row = c.execute(text("SELECT is_enabled, balance_value FROM sa_tenant_tts_provider_allocations")).one()
         alloc = c.execute(text("SELECT is_enabled FROM sa_tenant_tts_allocations")).scalar()
-    assert row == (False, False) and alloc is False  # everything starts OFF
+    assert row == (False, False) and alloc is False and tuple(provider_row) == (False, 0)  # everything starts OFF, and an amount of 0
 
 
 # -------------------------------------------------- every route needs sign-in
@@ -243,7 +259,7 @@ def _tts_routes():
 
 
 def test_there_are_tts_routes_to_check():
-    assert len(_tts_routes()) == 24  # a route added or removed must be a deliberate change, and protected below
+    assert len(_tts_routes()) == 26  # a route added or removed must be a deliberate change, and protected below
 
 
 @pytest.mark.parametrize("method,path", _tts_routes())

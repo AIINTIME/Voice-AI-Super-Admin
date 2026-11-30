@@ -70,6 +70,8 @@ class LlmModel(Base):
     __tablename__ = "sa_llm_models"
     __table_args__ = (
         UniqueConstraint("provider_id", "model_code", "api_base_url", name="uq_sa_llm_models_provider_code_url"),
+        # Lets sa_tenant_llm_allocations point at (model, provider) together, so a model allocation always carries the model's own provider.
+        UniqueConstraint("id", "provider_id", name="uq_sa_llm_models_id_provider"),
         CheckConstraint("context_window IS NULL OR context_window > 0", name="ck_sa_llm_models_context_window"),
         CheckConstraint("max_output_tokens IS NULL OR max_output_tokens > 0", name="ck_sa_llm_models_max_output"),
         CheckConstraint(

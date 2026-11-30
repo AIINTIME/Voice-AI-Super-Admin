@@ -235,6 +235,43 @@ export interface TtsAllocation {
   updated_at: string;
 }
 
+/** One model of a provider, given to a tenant. */
+export interface TtsProviderModel {
+  model_id: string;
+  display_name: string;
+}
+
+/**
+ * One provider and what a tenant has of it. The Super Admin gives the PROVIDER to the tenant first; only then can its models be given.
+ * Amounts are decimals as text, in the provider's unit (credits or minutes) that is set in Settings. All tenants together cannot hold more
+ * than the provider's balance in Settings (account_value): `left` is what remains.
+ */
+export interface TtsTenantProvider {
+  provider_id: string;
+  provider_name: string;
+  /** The Super Admin's switch for this tenant. */
+  enabled: boolean;
+  /** The provider's own switch in Settings. The tenant switch can be turned on only while this is true. */
+  provider_is_active: boolean;
+  provider_has_key: boolean;
+  /** The provider's account in Settings: its unit and the fixed total all tenants share. Null until the balance is set there. */
+  account_unit: string | null;
+  account_value: string | null;
+  /** What this tenant was given (the unit is the provider's). */
+  balance_unit: string | null;
+  balance_value: string;
+  /** What the tenants that have the provider switched on hold together, and what is left of the account (null without a balance). */
+  given_total: string;
+  left: string | null;
+  /** The models given to this tenant from the provider. */
+  models: TtsProviderModel[];
+}
+
+export interface TtsLimitsSave {
+  /** provider_id -> the amount this tenant is given, in the provider's unit. */
+  limits: Record<string, string>;
+}
+
 export interface TtsBulkResult {
   tenant_id: string;
   /** How many allocations actually changed. */
@@ -244,6 +281,18 @@ export interface TtsBulkResult {
 
 export const listTenantTtsAllocations = (tenantId: string) => request<TtsAllocation[]>(`/tenants/${tenantId}/tts-allocations`);
 
-/** Switches several models on or off for one tenant, together: all of it is applied or none of it. Only the models sent are touched. */
-export const saveTenantTtsAllocations = (tenantId: string, enabled: Record<string, boolean>) =>
-  request<TtsBulkResult>(`/tenants/${tenantId}/tts-allocations/bulk`, { method: "PUT", body: JSON.stringify({ enabled }) });
+/** Gives providers to one tenant and switches several models on or off, together: all of it is applied or none of it. Providers first.
+ *  Only what is sent is touched. */
+export const saveTenantTtsAllocations = (tenantId: string, enabled: Record<string, boolean>, providers: Record<string, boolean> = {}) =>
+  request<TtsBulkResult>(`/tenants/${tenantId}/tts-allocations/bulk`, {
+    method: "PUT",
+    body: JSON.stringify({ ...(Object.keys(enabled).length > 0 ? { enabled } : {}), ...(Object.keys(providers).length > 0 ? { providers } : {}) }),
+  });
+
+/** Every provider with whether it is given to this tenant, its amount in the provider's unit, and what is left of the account. */
+export const listTenantTtsProviders = (tenantId: string) => request<TtsTenantProvider[]>(`/tenants/${tenantId}/tts-providers`);
+
+/** Saves the amounts of providers the tenant has switched on, together: all of it is applied or none of it. The tenants together stay
+ *  inside the provider's balance (409 with how much is left otherwise). */
+export const saveTenantTtsLimits = (tenantId: string, limits: Record<string, string>) =>
+  request<TtsTenantProvider[]>(`/tenants/${tenantId}/tts-limits`, { method: "PUT", body: JSON.stringify({ limits }) });

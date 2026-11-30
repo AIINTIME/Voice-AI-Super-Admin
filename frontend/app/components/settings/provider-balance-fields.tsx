@@ -48,7 +48,7 @@ export function BalanceFields({
       <p className="text-[12px] leading-snug text-ink-muted">
         {t(
           "superAdmin.balance.hint",
-          "What you added to this provider's account and what it bought. You type it. It is not checked with the provider and nothing is deducted from it, so update it when you add more."
+          "What you added to this provider's account and what it bought. You type it. It is not checked with the provider. The value is the pool that tenants share: all tenants together cannot be given more than this, and a change of unit here updates the unit for every tenant."
         )}
       </p>
 

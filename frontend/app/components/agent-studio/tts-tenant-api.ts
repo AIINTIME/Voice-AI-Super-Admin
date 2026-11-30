@@ -1,4 +1,4 @@
-import { listTtsModels, listTenantTtsAllocations, saveTenantTtsAllocations } from "@/app/components/settings/tts-api";
+import { listTtsModels, listTenantTtsAllocations, listTenantTtsProviders, saveTenantTtsAllocations, type TtsTenantProvider } from "@/app/components/settings/tts-api";
 import { tenantTtsModels, type TenantTtsModel } from "@/app/components/settings/tts-view";
 
 /**
@@ -10,8 +10,16 @@ export const getTenantTtsModels = async (tenantId: string): Promise<TenantTtsMod
   return tenantTtsModels(models, allocations);
 };
 
-/** Saves the changed models together (all of it is applied or none of it), then reads the tenant's models again from the server. */
-export const saveTenantTtsModels = async (tenantId: string, enabled: Record<string, boolean>): Promise<{ changed: number; models: TenantTtsModel[] }> => {
-  const result = await saveTenantTtsAllocations(tenantId, enabled);
-  return { changed: result.changed, models: await getTenantTtsModels(tenantId) };
+/** The providers of one tenant: given or not, the amount, and what is left of the account. */
+export const getTenantTtsProviders = (tenantId: string): Promise<TtsTenantProvider[]> => listTenantTtsProviders(tenantId);
+
+/** Saves the changed providers and models together (all of it is applied or none of it, providers first), then reads both again from the server. */
+export const saveTenantTtsModels = async (
+  tenantId: string,
+  enabled: Record<string, boolean>,
+  providers: Record<string, boolean> = {}
+): Promise<{ changed: number; models: TenantTtsModel[]; providers: TtsTenantProvider[] }> => {
+  const result = await saveTenantTtsAllocations(tenantId, enabled, providers);
+  const [models, providerList] = await Promise.all([getTenantTtsModels(tenantId), listTenantTtsProviders(tenantId)]);
+  return { changed: result.changed, models, providers: providerList };
 };

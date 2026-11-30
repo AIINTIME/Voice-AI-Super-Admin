@@ -11,6 +11,8 @@ from app.modules.llm_allocations.schemas import (
     AllocationOut,
     AllocationStatus,
     AllocationUpdate,
+    TenantLimitsOut,
+    TenantLimitsSave,
     TenantModelsOut,
     TenantModelsSave,
 )
@@ -41,8 +43,22 @@ def get_tenant_models(tenant_id: UUID, _: str = Depends(require_super_admin), db
 def save_tenant_models(
     tenant_id: UUID, payload: TenantModelsSave, actor: str = Depends(require_super_admin), db: Session = Depends(get_db)
 ) -> TenantModelsOut:
-    """Save the models staged on the Agent Config page, in one transaction."""
-    return service.save_tenant_models(db, tenant_id, payload.enabled, actor)
+    """Save the providers and models staged on the Agent Config page, in one transaction."""
+    return service.save_tenant_models(db, tenant_id, payload.enabled, actor, payload.providers)
+
+
+@router.get("/tenants/{tenant_id}/llm-limits", response_model=TenantLimitsOut)
+def get_tenant_limits(tenant_id: UUID, _: str = Depends(require_super_admin), db: Session = Depends(get_db)) -> TenantLimitsOut:
+    """The providers this tenant was given, each with its token total. Feeds the Tokens page."""
+    return service.list_tenant_limits(db, tenant_id)
+
+
+@router.put("/tenants/{tenant_id}/llm-limits", response_model=TenantLimitsOut)
+def save_tenant_limits(
+    tenant_id: UUID, payload: TenantLimitsSave, actor: str = Depends(require_super_admin), db: Session = Depends(get_db)
+) -> TenantLimitsOut:
+    """Save the token totals staged on the Tokens page, in one transaction."""
+    return service.save_tenant_limits(db, tenant_id, payload.limits, actor)
 
 
 @router.patch("/llm-allocations/{allocation_id}", response_model=AllocationOut)

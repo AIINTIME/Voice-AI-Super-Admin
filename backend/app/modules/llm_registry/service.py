@@ -17,7 +17,8 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import write_audit
 from app.core.crypto import CryptoError, decrypt_secret, encrypt_secret
-from app.modules.llm_allocations.models import TenantLlmAllocation
+from app.modules.llm_allocations import providers as provider_alloc
+from app.modules.llm_allocations.models import TenantLlmAllocation, TenantLlmProviderAllocation
 from app.modules.llm_registry import catalog, validators
 from app.modules.llm_registry.models import LlmModel, LlmProvider
 from app.modules.llm_registry.schemas import (
@@ -184,7 +185,8 @@ def update_provider(db: Session, provider_id: UUID, payload: ProviderUpdate, act
 def set_provider_status(db: Session, provider_id: UUID, is_active: bool, actor: str) -> ProviderOut:
     """Switch a provider on or off. Its models are not touched: the rule in access.py works out availability.
 
-    Off is always allowed, even while a key is stored. On needs a stored key.
+    Off is always allowed, even while a key is stored. On needs a stored key. Switching it OFF also switches it off for every tenant (their
+    model rows and limits are kept); switching it on again gives it back to no tenant.
     """
     provider = _get_provider(db, provider_id, lock=True)
     if is_active and provider.encrypted_api_key is None:
@@ -196,6 +198,8 @@ def set_provider_status(db: Session, provider_id: UUID, is_active: bool, actor: 
             db, actor, "llm_provider_enabled" if is_active else "llm_provider_disabled",
             entity_type="llm_provider", entity_id=provider.id, old="off" if is_active else "on", new="on" if is_active else "off",
         )
+        if not is_active:
+            provider_alloc.disable_for_all_tenants(db, provider, actor)
         _commit(db)
         db.refresh(provider)
     return _provider_out(db, provider)
@@ -249,6 +253,7 @@ def remove_credential(db: Session, provider_id: UUID, actor: str) -> ProviderOut
             # A provider cannot be on without a key.
             provider.is_active = False
             write_audit(db, actor, "llm_provider_disabled", entity_type="llm_provider", entity_id=provider.id, old="on", new="off")
+            provider_alloc.disable_for_all_tenants(db, provider, actor)
         _commit(db)
         db.refresh(provider)
     return _provider_out(db, provider)
@@ -421,7 +426,7 @@ def delete_provider_impact(db: Session, provider_id: UUID) -> DeleteImpact:
     tenants = db.execute(
         text(
             "SELECT t.id::text AS id, t.name FROM tenants t WHERE t.id IN ("
-            "SELECT a.tenant_id FROM sa_tenant_llm_allocations a JOIN sa_llm_models m ON m.id = a.model_id WHERE m.provider_id = :p"
+            "SELECT pa.tenant_id FROM sa_tenant_llm_provider_allocations pa WHERE pa.provider_id = :p"
             ") ORDER BY t.name"
         ),
         {"p": provider.id},
@@ -459,7 +464,10 @@ def delete_provider(db: Session, provider_id: UUID, confirm: str, actor: str) ->
         allocations = (
             list(db.scalars(select(TenantLlmAllocation).where(TenantLlmAllocation.model_id.in_(model_ids)).with_for_update())) if model_ids else []
         )
-        tenants = {a.tenant_id for a in allocations}
+        provider_rows = list(
+            db.scalars(select(TenantLlmProviderAllocation).where(TenantLlmProviderAllocation.provider_id == provider.id).with_for_update())
+        )
+        tenants = {a.tenant_id for a in allocations} | {r.tenant_id for r in provider_rows}
 
         for a in allocations:
             write_audit(
@@ -479,6 +487,8 @@ def delete_provider(db: Session, provider_id: UUID, confirm: str, actor: str) ->
         if model_ids:
             db.execute(delete(TenantLlmAllocation).where(TenantLlmAllocation.model_id.in_(model_ids)))
             db.execute(delete(LlmModel).where(LlmModel.provider_id == provider.id))
+        # The tenants' provider rows go after their model rows (a foreign key keeps the order honest), then the provider itself.
+        db.execute(delete(TenantLlmProviderAllocation).where(TenantLlmProviderAllocation.provider_id == provider.id))
         db.execute(delete(LlmProvider).where(LlmProvider.id == provider.id))
         db.commit()
     except Exception:

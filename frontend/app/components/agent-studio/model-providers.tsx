@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
-import { Tag } from "@/app/components/agent-studio/controls";
+import { Tag, ToggleSwitch } from "@/app/components/agent-studio/controls";
 import { ProviderMark } from "@/app/components/agent-studio/provider-icon";
 import { SwitchRow } from "@/app/components/agent-studio/settings-ui";
 import type { ModelOption } from "@/app/components/agent-studio/types";
@@ -12,6 +12,18 @@ import type { ModelOption } from "@/app/components/agent-studio/types";
 interface Provider {
   name: string;
   models: ModelOption[];
+}
+
+/** An on/off for the picked provider itself, shown in the header of its panel (for example "Enabled for this tenant"). */
+export interface ProviderSwitch {
+  /** The words next to the switch. */
+  label: string;
+  checked: (providerName: string) => boolean;
+  /** Cannot be turned on (it can still be turned off). */
+  disabled: (providerName: string) => boolean;
+  /** Why it is disabled, shown under the switch. */
+  hint: (providerName: string) => string | undefined;
+  onChange: (providerName: string, next: boolean) => void;
 }
 
 const smallBtn =
@@ -31,6 +43,7 @@ export function ModelProviders({
   onChange,
   locked,
   allowNone = false,
+  providerSwitch,
 }: {
   /** The models of this kind. */
   models: ModelOption[];
@@ -46,6 +59,8 @@ export function ModelProviders({
   locked?: boolean;
   /** Allow every model of the list to be switched off. */
   allowNone?: boolean;
+  /** An on/off for the picked provider, in the header of its panel. Leave out for lists whose providers have none. */
+  providerSwitch?: ProviderSwitch;
 }) {
   const t = useT();
   const providers = useMemo<Provider[]>(() => {
@@ -127,6 +142,23 @@ export function ModelProviders({
               </p>
             </div>
           </div>
+          {providerSwitch && (
+            <div className="flex min-w-0 flex-col items-start gap-1">
+              <label className="flex items-center gap-2.5">
+                <span className="text-[12.5px] font-medium text-ink">{providerSwitch.label}</span>
+                <ToggleSwitch
+                  checked={providerSwitch.checked(active.name)}
+                  disabled={locked || (!providerSwitch.checked(active.name) && providerSwitch.disabled(active.name))}
+                  title={locked ? lockedHint : providerSwitch.hint(active.name)}
+                  label={`${active.name}: ${providerSwitch.label}`}
+                  onChange={(next) => providerSwitch.onChange(active.name, next)}
+                />
+              </label>
+              {!locked && !providerSwitch.checked(active.name) && providerSwitch.hint(active.name) && (
+                <p className="max-w-[260px] text-[11.5px] leading-snug text-ink-muted">{providerSwitch.hint(active.name)}</p>
+              )}
+            </div>
+          )}
           <div className="flex items-center gap-2">
             <button type="button" className={smallBtn} disabled={locked || active.models.every((m) => isOn(m.id) || m.unavailable)} onClick={() => setMany(active.models, true)}>
               {t("superAdmin.agentStudio.providers.enableAll", "Enable all")}

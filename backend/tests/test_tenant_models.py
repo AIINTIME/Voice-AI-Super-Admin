@@ -28,7 +28,16 @@ def by_id(body):
     return {m["model_id"]: m for m in body["models"]}
 
 
-def save(w, tenant, wanted):
+def save(w, tenant, wanted, give=True):
+    """Save models. The tenant is given the providers of the models that are switched on first (straight in the database), like the
+    Agent Config toggle does, so these tests are about the models. The provider step has its own tests."""
+    if give:
+        for model_id, on in wanted.items():
+            if on:
+                try:
+                    w.give_provider(tenant, model_id)
+                except Exception:
+                    pass  # an unknown tenant or model: the save itself must answer (404 or 422)
     return w.client.put(f"/api/tenants/{tenant}/llm-models", json={"enabled": wanted})
 
 

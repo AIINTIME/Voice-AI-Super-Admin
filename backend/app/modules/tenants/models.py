@@ -40,6 +40,9 @@ LLM_ACTIONS = (
     "llm_alloc_updated",
     "llm_alloc_enabled",
     "llm_alloc_disabled",
+    "llm_palloc_enabled",
+    "llm_palloc_disabled",
+    "llm_palloc_limit",
 )
 
 # STT registry actions. Each is 32 characters or fewer, because the column is VARCHAR(32).
@@ -73,6 +76,10 @@ STT_ACTIONS = (
     "stt_version_updated",
     "stt_version_deleted",
     "stt_balance_updated",
+    "stt_palloc_enabled",
+    "stt_palloc_disabled",
+    "stt_palloc_limit",
+    "stt_palloc_unit",
 )
 
 # TTS registry actions. Each is 32 characters or fewer, because the column is VARCHAR(32).
@@ -106,6 +113,10 @@ TTS_ACTIONS = (
     "tts_version_updated",
     "tts_version_deleted",
     "tts_balance_updated",
+    "tts_palloc_enabled",
+    "tts_palloc_disabled",
+    "tts_palloc_limit",
+    "tts_palloc_unit",
 )
 
 ALL_ACTIONS = TENANT_ACTIONS + LLM_ACTIONS + STT_ACTIONS + TTS_ACTIONS

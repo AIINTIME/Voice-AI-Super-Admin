@@ -40,7 +40,8 @@ from app.modules.tts.schemas import (
     ProviderUpdate,
     VersionOut,
 )
-from app.modules.tts_allocations.models import TenantTtsAllocation
+from app.modules.tts_allocations import providers as provider_alloc
+from app.modules.tts_allocations.models import TenantTtsAllocation, TenantTtsProviderAllocation
 
 
 def _now() -> datetime:
@@ -167,15 +168,22 @@ def has_balance(p: TtsProvider) -> bool:
 
 def apply_balance(db: Session, provider: TtsProvider, balance: BalanceInput, actor: str) -> bool:
     """Set the typed balance of a locked provider row. The caller commits. Returns True when something changed: the same numbers again
-    change nothing, move no date and write no audit row."""
+    change nothing, move no date and write no audit row.
+
+    The balance value is a fixed pool that tenants share: it cannot be set below what tenants already hold (409). When the unit changes, the unit
+    on every tenant row follows (numbers unchanged)."""
     cent = Decimal("0.01")
     value, paid = balance.value.quantize(cent), balance.amount_paid.quantize(cent)
     if (provider.balance_unit, provider.balance_value, provider.amount_paid, provider.amount_currency) == (balance.unit, value, paid, balance.currency):
         return False
+    provider_alloc.check_pool(db, provider, value)  # strict: the tenants' amounts must still fit in the new balance
     old = balance_text(provider)
+    old_unit = provider.balance_unit
     provider.balance_unit, provider.balance_value, provider.amount_paid, provider.amount_currency = balance.unit, value, paid, balance.currency
     provider.balance_updated_at = provider.updated_at = _now()
     write_audit(db, actor, "tts_balance_updated", entity_type="tts_provider", entity_id=provider.id, old=old, new=balance_text(provider))
+    if old_unit != balance.unit:
+        provider_alloc.rename_unit(db, provider, actor)
     return True
 
 
@@ -256,7 +264,8 @@ def update_provider(db: Session, provider_id: UUID, payload: ProviderUpdate, act
 
 
 def set_provider_status(db: Session, provider_id: UUID, is_active: bool, actor: str) -> ProviderOut:
-    """Switch a provider on or off. Its models and tenant allocations are not touched. Off is always allowed. On needs an API key."""
+    """Switch a provider on or off. Its models are not touched. Off is always allowed. On needs an API key. Switching it OFF also switches it off for
+    every tenant (their model rows and amounts are kept); switching it on again gives it back to no tenant."""
     provider = _get_provider(db, provider_id, lock=True)
     if is_active and not credential_ready(provider):
         raise _fail(status.HTTP_409_CONFLICT, "Add the provider's API key first. A provider can only be switched on while it has one")
@@ -267,6 +276,8 @@ def set_provider_status(db: Session, provider_id: UUID, is_active: bool, actor: 
             db, actor, "tts_provider_enabled" if is_active else "tts_provider_disabled",
             entity_type="tts_provider", entity_id=provider.id, old="off" if is_active else "on", new="on" if is_active else "off",
         )
+        if not is_active:
+            provider_alloc.disable_for_all_tenants(db, provider, actor)
         _commit(db)
         db.refresh(provider)
     return provider_out(db, provider)
@@ -315,6 +326,7 @@ def drop_key(db: Session, provider: TtsProvider, actor: str) -> bool:
     if provider.is_active:
         provider.is_active = False
         write_audit(db, actor, "tts_provider_disabled", entity_type="tts_provider", entity_id=provider.id, old="on", new="off")
+        provider_alloc.disable_for_all_tenants(db, provider, actor)
     return True
 
 
@@ -581,6 +593,8 @@ def delete_provider(db: Session, provider_id: UUID, confirm: str, actor: str) ->
         if model_ids:
             db.execute(delete(TtsModel).where(TtsModel.provider_id == provider.id))
         db.execute(delete(TtsProviderVersion).where(TtsProviderVersion.provider_id == provider.id))
+        # Tenants that were given the provider but none of its models: their provider rows go with it.
+        db.execute(delete(TenantTtsProviderAllocation).where(TenantTtsProviderAllocation.provider_id == provider.id))
         db.execute(delete(TtsProvider).where(TtsProvider.id == provider.id))
         db.commit()
     except Exception:

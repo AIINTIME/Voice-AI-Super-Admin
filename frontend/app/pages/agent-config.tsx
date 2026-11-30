@@ -13,9 +13,11 @@ import { PLATFORM_DEFAULTS, SAMPLE_PERMISSIONS } from "@/app/mockup-data/agent-s
 import { TenantSwitcher, tenantItems } from "@/app/components/tenants/tenant-switcher";
 import { getTenantLlmModels, saveTenantLlmModels, type TenantLlmModels } from "@/app/components/agent-studio/llm-api";
 import { LlmModelsCard } from "@/app/components/agent-studio/llm-models-card";
-import { getTenantSttModels, saveTenantSttModels } from "@/app/components/agent-studio/stt-tenant-api";
+import { getTenantSttModels, getTenantSttProviders, saveTenantSttModels } from "@/app/components/agent-studio/stt-tenant-api";
+import type { SttTenantProvider } from "@/app/components/settings/stt-api";
 import { SttModelsCard } from "@/app/components/agent-studio/stt-models-card";
-import { getTenantTtsModels, saveTenantTtsModels } from "@/app/components/agent-studio/tts-tenant-api";
+import { getTenantTtsModels, getTenantTtsProviders, saveTenantTtsModels } from "@/app/components/agent-studio/tts-tenant-api";
+import type { TtsTenantProvider } from "@/app/components/settings/tts-api";
 import { TtsModelsCard } from "@/app/components/agent-studio/tts-models-card";
 import { sttChangedIds, sttSavedMap, type TenantSttModel } from "@/app/components/settings/stt-view";
 import { ttsChangedIds, ttsSavedMap, type TenantTtsModel } from "@/app/components/settings/tts-view";
@@ -26,6 +28,8 @@ import { listTenants, type Tenant } from "@/app/components/tenants/tenant-api";
 
 /** The saved state of a tenant as a map of model id to on or off. */
 const toMap = (data: TenantLlmModels): Record<string, boolean> => Object.fromEntries(data.models.map((m) => [m.model_id, m.enabled]));
+/** The saved state of the tenant's providers: provider id to given or not. */
+const providerMap = (data: TenantLlmModels): Record<string, boolean> => Object.fromEntries(data.providers.map((p) => [p.provider_id, p.enabled]));
 
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -49,14 +53,22 @@ export default function AgentConfigPage() {
   const [server, setServer] = useState<TenantLlmModels | null>(null);
   /** What the screen shows: the saved state plus the Super Admin's unsaved switches. */
   const [llmDraft, setLlmDraft] = useState<Record<string, boolean>>({});
+  /** The providers given to this tenant, as the screen shows them: the saved state plus the unsaved switches. */
+  const [providerDraft, setProviderDraft] = useState<Record<string, boolean>>({});
   /** The same for speech to text: what the server holds for the tenant, the draft, and why it could not load. */
   const [sttServer, setSttServer] = useState<TenantSttModel[] | null>(null);
   const [sttDraft, setSttDraft] = useState<Record<string, boolean>>({});
   const [sttError, setSttError] = useState<string | null>(null);
+  /** The providers given to this tenant for STT, as saved and as the screen shows them (with the unsaved switches). */
+  const [sttProviders, setSttProviders] = useState<SttTenantProvider[]>([]);
+  const [sttProviderDraft, setSttProviderDraft] = useState<Record<string, boolean>>({});
   /** The same for text to speech. */
   const [ttsServer, setTtsServer] = useState<TenantTtsModel[] | null>(null);
   const [ttsDraft, setTtsDraft] = useState<Record<string, boolean>>({});
   const [ttsError, setTtsError] = useState<string | null>(null);
+  /** The providers given to this tenant for TTS, as saved and as the screen shows them (with the unsaved switches). */
+  const [ttsProviders, setTtsProviders] = useState<TtsTenantProvider[]>([]);
+  const [ttsProviderDraft, setTtsProviderDraft] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedOnce, setSavedOnce] = useState(false);
@@ -103,6 +115,7 @@ export default function AgentConfigPage() {
         if (cancelled) return;
         setServer(data);
         setLlmDraft(toMap(data));
+        setProviderDraft(providerMap(data));
         setSavedOnce(false);
         setError(null);
       })
@@ -116,11 +129,13 @@ export default function AgentConfigPage() {
   useEffect(() => {
     if (!tenantId) return;
     let cancelled = false;
-    getTenantSttModels(tenantId)
-      .then((list) => {
+    Promise.all([getTenantSttModels(tenantId), getTenantSttProviders(tenantId)])
+      .then(([list, providerList]) => {
         if (cancelled) return;
         setSttServer(list);
         setSttDraft(sttSavedMap(list));
+        setSttProviders(providerList);
+        setSttProviderDraft(Object.fromEntries(providerList.map((p) => [p.provider_id, p.enabled])));
         setSttError(null);
       })
       .catch((e) => !cancelled && setSttError(messageOf(e, t("superAdmin.agentStudio.stt.loadFailed", "Could not load the speech to text models."))));
@@ -132,11 +147,13 @@ export default function AgentConfigPage() {
   useEffect(() => {
     if (!tenantId) return;
     let cancelled = false;
-    getTenantTtsModels(tenantId)
-      .then((list) => {
+    Promise.all([getTenantTtsModels(tenantId), getTenantTtsProviders(tenantId)])
+      .then(([list, providerList]) => {
         if (cancelled) return;
         setTtsServer(list);
         setTtsDraft(ttsSavedMap(list));
+        setTtsProviders(providerList);
+        setTtsProviderDraft(Object.fromEntries(providerList.map((p) => [p.provider_id, p.enabled])));
         setTtsError(null);
       })
       .catch((e) => !cancelled && setTtsError(messageOf(e, t("superAdmin.agentStudio.tts.loadFailed", "Could not load the text to speech models."))));
@@ -150,17 +167,23 @@ export default function AgentConfigPage() {
   const ttsSaved = useMemo(() => (ttsServer ? ttsSavedMap(ttsServer) : {}), [ttsServer]);
   /** Model ids whose draft differs from what is saved. */
   const changed = Object.keys(saved).filter((id) => (llmDraft[id] ?? false) !== saved[id]);
-  const llmDirty = changed.length > 0;
+  const providerSaved = useMemo(() => (server ? providerMap(server) : {}), [server]);
+  const providerChanged = Object.keys(providerSaved).filter((id) => (providerDraft[id] ?? false) !== providerSaved[id]);
+  const llmDirty = changed.length > 0 || providerChanged.length > 0;
   const sttChanged = sttChangedIds(sttSaved, sttDraft);
-  const sttDirty = sttChanged.length > 0;
+  const sttProviderSaved = useMemo(() => Object.fromEntries(sttProviders.map((p) => [p.provider_id, p.enabled])) as Record<string, boolean>, [sttProviders]);
+  const sttProviderChanged = Object.keys(sttProviderSaved).filter((id) => (sttProviderDraft[id] ?? false) !== sttProviderSaved[id]);
+  const sttDirty = sttChanged.length > 0 || sttProviderChanged.length > 0;
   const ttsChanged = ttsChangedIds(ttsSaved, ttsDraft);
-  const ttsDirty = ttsChanged.length > 0;
+  const ttsProviderSaved = useMemo(() => Object.fromEntries(ttsProviders.map((p) => [p.provider_id, p.enabled])) as Record<string, boolean>, [ttsProviders]);
+  const ttsProviderChanged = Object.keys(ttsProviderSaved).filter((id) => (ttsProviderDraft[id] ?? false) !== ttsProviderSaved[id]);
+  const ttsDirty = ttsChanged.length > 0 || ttsProviderChanged.length > 0;
   /** Unsaved switches on a live card. The sample parts keep their own draft. */
   const liveDirty = llmDirty || sttDirty || ttsDirty;
   const dirty = liveDirty || draft.dirty;
-  const llmAtDefaults = Object.keys(saved).every((id) => !llmDraft[id]);
-  const sttAtDefaults = Object.keys(sttSaved).every((id) => !sttDraft[id]);
-  const ttsAtDefaults = Object.keys(ttsSaved).every((id) => !ttsDraft[id]);
+  const llmAtDefaults = Object.keys(saved).every((id) => !llmDraft[id]) && Object.keys(providerSaved).every((id) => !providerDraft[id]);
+  const sttAtDefaults = Object.keys(sttSaved).every((id) => !sttDraft[id]) && Object.keys(sttProviderSaved).every((id) => !sttProviderDraft[id]);
+  const ttsAtDefaults = Object.keys(ttsSaved).every((id) => !ttsDraft[id]) && Object.keys(ttsProviderSaved).every((id) => !ttsProviderDraft[id]);
 
   // Closing the tab with unsaved switches asks first.
   useEffect(() => {
@@ -176,11 +199,16 @@ export default function AgentConfigPage() {
   const switchTenant = (id: string) => {
     setServer(null);
     setLlmDraft({});
+    setProviderDraft({});
     setSttServer(null);
     setSttDraft({});
+    setSttProviders([]);
+    setSttProviderDraft({});
     setSttError(null);
     setTtsServer(null);
     setTtsDraft({});
+    setTtsProviders([]);
+    setTtsProviderDraft({});
     setTtsError(null);
     setError(null);
     setToast(null);
@@ -201,8 +229,11 @@ export default function AgentConfigPage() {
 
   const reset = () => {
     setLlmDraft(Object.fromEntries(Object.keys(saved).map((id) => [id, false])));
+    setProviderDraft(Object.fromEntries(Object.keys(providerSaved).map((id) => [id, false])));
     setSttDraft(Object.fromEntries(Object.keys(sttSaved).map((id) => [id, false])));
+    setSttProviderDraft(Object.fromEntries(Object.keys(sttProviderSaved).map((id) => [id, false])));
     setTtsDraft(Object.fromEntries(Object.keys(ttsSaved).map((id) => [id, false])));
+    setTtsProviderDraft(Object.fromEntries(Object.keys(ttsProviderSaved).map((id) => [id, false])));
     draft.reset();
   };
 
@@ -230,10 +261,18 @@ export default function AgentConfigPage() {
     const failed: string[] = [];
     if (llmDirty) {
       try {
-        const result = await saveTenantLlmModels(tenantId, Object.fromEntries(changed.map((id) => [id, llmDraft[id] ?? false])));
+        // Providers and models go in one request: the server applies the providers first, so a provider and its models can be switched on together.
+        const result = await saveTenantLlmModels(
+          tenantId,
+          Object.fromEntries(changed.map((id) => [id, llmDraft[id] ?? false])),
+          Object.fromEntries(providerChanged.map((id) => [id, providerDraft[id] ?? false]))
+        );
         setServer(result);
         setLlmDraft(toMap(result));
-        done.push(`${t("superAdmin.agentStudio.llm.savedFor", "Language models saved for")} ${tenantName}. ${counts(changed, llmDraft)}.`);
+        setProviderDraft(providerMap(result));
+        const providerText = providerChanged.length > 0 ? ` ${t("superAdmin.agentStudio.llm.providersPart", "Providers")}: ${counts(providerChanged, providerDraft)}.` : "";
+        const modelText = changed.length > 0 ? ` ${counts(changed, llmDraft)}.` : "";
+        done.push(`${t("superAdmin.agentStudio.llm.savedFor", "Language models saved for")} ${tenantName}.${providerText}${modelText}`);
       } catch (e) {
         // The draft stays, so nothing the Super Admin chose is lost.
         failed.push(`${t("superAdmin.agentStudio.llm.part", "Language models")}: ${messageOf(e, t("superAdmin.agentStudio.llm.saveFailed", "Could not save the models."))}`);
@@ -241,20 +280,38 @@ export default function AgentConfigPage() {
     }
     if (sttDirty) {
       try {
-        const result = await saveTenantSttModels(tenantId, Object.fromEntries(sttChanged.map((id) => [id, sttDraft[id] ?? false])));
+        // Providers and models go in one request: the server applies the providers first, so a provider and its models can be switched on together.
+        const result = await saveTenantSttModels(
+          tenantId,
+          Object.fromEntries(sttChanged.map((id) => [id, sttDraft[id] ?? false])),
+          Object.fromEntries(sttProviderChanged.map((id) => [id, sttProviderDraft[id] ?? false]))
+        );
         setSttServer(result.models);
         setSttDraft(sttSavedMap(result.models));
-        done.push(`${t("superAdmin.agentStudio.stt.savedFor", "Speech to text models saved for")} ${tenantName}. ${counts(sttChanged, sttDraft)}.`);
+        setSttProviders(result.providers);
+        setSttProviderDraft(Object.fromEntries(result.providers.map((p) => [p.provider_id, p.enabled])));
+        const providerText = sttProviderChanged.length > 0 ? ` ${t("superAdmin.agentStudio.stt.providersPart", "Providers")}: ${counts(sttProviderChanged, sttProviderDraft)}.` : "";
+        const modelText = sttChanged.length > 0 ? ` ${counts(sttChanged, sttDraft)}.` : "";
+        done.push(`${t("superAdmin.agentStudio.stt.savedFor", "Speech to text models saved for")} ${tenantName}.${providerText}${modelText}`);
       } catch (e) {
         failed.push(`${t("superAdmin.agentStudio.stt.part", "Speech to text")}: ${messageOf(e, t("superAdmin.agentStudio.stt.saveFailed", "Could not save the speech to text models."))}`);
       }
     }
     if (ttsDirty) {
       try {
-        const result = await saveTenantTtsModels(tenantId, Object.fromEntries(ttsChanged.map((id) => [id, ttsDraft[id] ?? false])));
+        // Providers and models go in one request: the server applies the providers first, so a provider and its models can be switched on together.
+        const result = await saveTenantTtsModels(
+          tenantId,
+          Object.fromEntries(ttsChanged.map((id) => [id, ttsDraft[id] ?? false])),
+          Object.fromEntries(ttsProviderChanged.map((id) => [id, ttsProviderDraft[id] ?? false]))
+        );
         setTtsServer(result.models);
         setTtsDraft(ttsSavedMap(result.models));
-        done.push(`${t("superAdmin.agentStudio.tts.savedFor", "Text to speech models saved for")} ${tenantName}. ${counts(ttsChanged, ttsDraft)}.`);
+        setTtsProviders(result.providers);
+        setTtsProviderDraft(Object.fromEntries(result.providers.map((p) => [p.provider_id, p.enabled])));
+        const providerText = ttsProviderChanged.length > 0 ? ` ${t("superAdmin.agentStudio.tts.providersPart", "Providers")}: ${counts(ttsProviderChanged, ttsProviderDraft)}.` : "";
+        const modelText = ttsChanged.length > 0 ? ` ${counts(ttsChanged, ttsDraft)}.` : "";
+        done.push(`${t("superAdmin.agentStudio.tts.savedFor", "Text to speech models saved for")} ${tenantName}.${providerText}${modelText}`);
       } catch (e) {
         failed.push(`${t("superAdmin.agentStudio.tts.part", "Text to speech")}: ${messageOf(e, t("superAdmin.agentStudio.tts.saveFailed", "Could not save the text to speech models."))}`);
       }
@@ -325,9 +382,9 @@ export default function AgentConfigPage() {
             onChange={change}
             locked={locked}
             showTenantNotice={false}
-            llmCard={<LlmModelsCard models={server ? server.models : null} enabled={llmDraft} onChange={setLlmDraft} locked={locked} loading={loading} />}
-            sttCard={<SttModelsCard models={sttServer} enabled={sttDraft} onChange={setSttDraft} locked={locked || !sttServer} loading={!sttServer && !sttError} error={sttError} />}
-            ttsCard={<TtsModelsCard models={ttsServer} enabled={ttsDraft} onChange={setTtsDraft} locked={locked || !ttsServer} loading={!ttsServer && !ttsError} error={ttsError} />}
+            llmCard={<LlmModelsCard models={server ? server.models : null} providers={server ? server.providers : []} enabled={llmDraft} onChange={setLlmDraft} providerEnabled={providerDraft} onProviderChange={setProviderDraft} locked={locked} loading={loading} />}
+            sttCard={<SttModelsCard models={sttServer} providers={sttProviders} enabled={sttDraft} onChange={setSttDraft} providerEnabled={sttProviderDraft} onProviderChange={setSttProviderDraft} locked={locked || !sttServer} loading={!sttServer && !sttError} error={sttError} />}
+            ttsCard={<TtsModelsCard models={ttsServer} providers={ttsProviders} enabled={ttsDraft} onChange={setTtsDraft} providerEnabled={ttsProviderDraft} onProviderChange={setTtsProviderDraft} locked={locked || !ttsServer} loading={!ttsServer && !ttsError} error={ttsError} />}
           />
         </>
       )}

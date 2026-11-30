@@ -161,6 +161,7 @@ def test_two_adds_at_the_same_moment_end_with_one_row(tts):
     from app.main import app
 
     model = tts.ready("deepgram", "model-a")
+    tts.give_provider(tts.tenant_a, model)
     results, barrier = [], threading.Barrier(8)
 
     def worker():
@@ -186,6 +187,7 @@ def test_overlapping_bulk_changes_at_the_same_moment_do_not_deadlock_or_duplicat
     from app.main import app
 
     ids = _ready_three(tts)
+    tts.give_provider(tts.tenant_a, ids[0])
     barrier, codes = threading.Barrier(6), []
 
     def worker(order):
@@ -210,8 +212,8 @@ def test_the_tenant_comes_from_the_url_never_the_body(tts):
 
 def test_unknown_tenant_and_unknown_model_are_404(tts):
     model = tts.ready("deepgram", "model-a")
-    assert tts.grant(uuid.uuid4(), model).status_code == 404
-    assert tts.grant(tts.tenant_a, uuid.uuid4()).status_code == 404
+    assert tts.grant(uuid.uuid4(), model, give=False).status_code == 404
+    assert tts.grant(tts.tenant_a, uuid.uuid4(), give=False).status_code == 404
     assert tts.client.get(f"/api/tenants/{uuid.uuid4()}/tts-allocations").status_code == 404
     assert _alloc_rows(tts) == []
 
@@ -333,7 +335,11 @@ def test_switching_a_provider_off_and_on_never_touches_allocations_and_restores_
     assert not tts_usable(tts, tts.tenant_a, m1) and not tts_usable(tts, tts.tenant_b, m1)  # all tenants at once
     assert _snapshot(tts) == before  # not one row edited
     tts.client.patch(f"/api/tts/providers/{pid}/status", json={"is_active": True})
-    assert tts_usable(tts, tts.tenant_a, m1) and tts_usable(tts, tts.tenant_b, m1)
+    # Switching it off in Settings switched it off for every tenant, and switching it on again gives it to nobody.
+    assert not tts_usable(tts, tts.tenant_a, m1) and not tts_usable(tts, tts.tenant_b, m1)
+    tts.give_provider(tts.tenant_a, m1)
+    tts.give_provider(tts.tenant_b, m1)  # the Super Admin gives the provider back, tenant by tenant
+    assert tts_usable(tts, tts.tenant_a, m1) and tts_usable(tts, tts.tenant_b, m1)  # the model rows were kept, so they work at once
     assert _snapshot(tts) == before
 
 
@@ -353,7 +359,9 @@ def test_removing_and_adding_the_key_hides_and_restores_access(tts):
     before = _snapshot(tts)
     tts.client.delete(f"/api/tts/providers/{tts.pid('deepgram')}/credentials")
     assert not tts_usable(tts, tts.tenant_a, m1) and _snapshot(tts) == before
-    tts.set_key("deepgram")  # the first key switches the provider on again
+    tts.set_key("deepgram")  # the first key switches the provider on again, for no tenant
+    assert not tts_usable(tts, tts.tenant_a, m1)
+    tts.give_provider(tts.tenant_a, m1)
     assert tts_usable(tts, tts.tenant_a, m1) and _snapshot(tts) == before
 
 
@@ -380,6 +388,7 @@ def test_bulk_changes_only_what_is_sent(tts):
 
 def test_bulk_repeated_changes_nothing_and_writes_no_audit(tts):
     a, b, _ = _ready_three(tts)
+    tts.give_provider(tts.tenant_a, a)
     url = f"/api/tenants/{tts.tenant_a}/tts-allocations/bulk"
     tts.client.put(url, json={"enabled": {a: True, b: False}})
     before, audit = _snapshot(tts), len(_actions(tts))
@@ -419,6 +428,8 @@ def test_bulk_for_one_model_over_many_tenants(tts):
     with tts.engine.begin() as c:
         tenant_c = c.execute(text("INSERT INTO tenants (name) VALUES ('C') RETURNING id")).scalar()
     url = f"/api/tts/models/{model}/tenants/bulk"
+    tts.give_provider(tts.tenant_a, model)
+    tts.give_provider(tenant_c, model)
     result = tts.client.post(url, json={"enabled": {str(tts.tenant_a): True, str(tenant_c): True}}).json()
     assert result["changed"] == 2
     by_name = {t["tenant_name"]: t for t in result["tenants"]}
@@ -465,7 +476,7 @@ def test_every_allocation_change_is_audited_with_the_tenant_and_no_secret(tts):
 def test_allocations_hold_permission_only(tts):
     with tts.engine.connect() as c:
         columns = {r[0] for r in c.execute(text("SELECT column_name FROM information_schema.columns WHERE table_name = 'sa_tenant_tts_allocations'"))}
-    assert columns == {"id", "tenant_id", "model_id", "is_enabled", "created_at", "updated_at"}
+    assert columns == {"id", "tenant_id", "model_id", "provider_id", "is_enabled", "created_at", "updated_at"}
 
 
 def test_the_foreign_keys_refuse_to_orphan_an_allocation(tts):

@@ -93,17 +93,26 @@ def test_upgrade_touches_no_data(old_db):
     assert counts() == before
 
 
+def to_head(engine):
+    """The code rule reads tables made by later migrations (the tenant's provider allocation), so bring the database up to date after this one."""
+    names = [p.name for p in MIGRATIONS]
+    for path in MIGRATIONS[names.index(THIS.name) + 1 :]:
+        run(engine, path, "upgrade")
+
+
 def test_the_code_rule_gives_the_same_answer_the_view_gave(old_db):
     """Before: the view says which models tenant T can use. After: the code rule says the same."""
     from_view = view_codes(old_db, old_db.tenant)
     assert from_view == ["on"]  # "off" and "deprecated" are filtered out
     run(old_db, THIS, "upgrade")
+    to_head(old_db)  # the later migration gives the tenant its provider row from the allocations it had, so access is unchanged
     assert usable_codes(old_db, old_db.tenant) == from_view
     assert usable_codes(old_db, old_db.other_tenant) == []  # a tenant with no allocation has nothing
 
 
 def test_the_code_rule_follows_the_switches_without_the_view(old_db):
     run(old_db, THIS, "upgrade")
+    to_head(old_db)
     with old_db.begin() as c:
         c.execute(text("UPDATE sa_llm_providers SET is_active = false WHERE provider_code = 'openai'"))
     assert usable_codes(old_db, old_db.tenant) == []
@@ -131,6 +140,7 @@ def test_up_down_up_leaves_data_and_answers_the_same(old_db):
     run(old_db, THIS, "downgrade")
     run(old_db, THIS, "upgrade")
     assert not view_exists(old_db) and not function_exists(old_db)
+    to_head(old_db)
     assert usable_codes(old_db, old_db.tenant) == ["on"]
     assert scalar(old_db, "SELECT count(*) FROM sa_tenant_llm_allocations") == 3
 

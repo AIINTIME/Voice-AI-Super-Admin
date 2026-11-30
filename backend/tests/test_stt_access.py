@@ -161,6 +161,7 @@ def test_two_adds_at_the_same_moment_end_with_one_row(stt):
     from app.main import app
 
     model = stt.ready("deepgram", "model-a")
+    stt.give_provider(stt.tenant_a, model)
     results, barrier = [], threading.Barrier(8)
 
     def worker():
@@ -186,6 +187,7 @@ def test_overlapping_bulk_changes_at_the_same_moment_do_not_deadlock_or_duplicat
     from app.main import app
 
     ids = _ready_three(stt)
+    stt.give_provider(stt.tenant_a, ids[0])
     barrier, codes = threading.Barrier(6), []
 
     def worker(order):
@@ -210,8 +212,8 @@ def test_the_tenant_comes_from_the_url_never_the_body(stt):
 
 def test_unknown_tenant_and_unknown_model_are_404(stt):
     model = stt.ready("deepgram", "model-a")
-    assert stt.grant(uuid.uuid4(), model).status_code == 404
-    assert stt.grant(stt.tenant_a, uuid.uuid4()).status_code == 404
+    assert stt.grant(uuid.uuid4(), model, give=False).status_code == 404
+    assert stt.grant(stt.tenant_a, uuid.uuid4(), give=False).status_code == 404
     assert stt.client.get(f"/api/tenants/{uuid.uuid4()}/stt-allocations").status_code == 404
     assert _alloc_rows(stt) == []
 
@@ -333,7 +335,11 @@ def test_switching_a_provider_off_and_on_never_touches_allocations_and_restores_
     assert not stt_usable(stt, stt.tenant_a, m1) and not stt_usable(stt, stt.tenant_b, m1)  # all tenants at once
     assert _snapshot(stt) == before  # not one row edited
     stt.client.patch(f"/api/stt/providers/{pid}/status", json={"is_active": True})
-    assert stt_usable(stt, stt.tenant_a, m1) and stt_usable(stt, stt.tenant_b, m1)
+    # Switching it off in Settings switched it off for every tenant, and switching it on again gives it to nobody.
+    assert not stt_usable(stt, stt.tenant_a, m1) and not stt_usable(stt, stt.tenant_b, m1)
+    stt.give_provider(stt.tenant_a, m1)
+    stt.give_provider(stt.tenant_b, m1)  # the Super Admin gives the provider back, tenant by tenant
+    assert stt_usable(stt, stt.tenant_a, m1) and stt_usable(stt, stt.tenant_b, m1)  # the model rows were kept, so they work at once
     assert _snapshot(stt) == before
 
 
@@ -353,7 +359,9 @@ def test_removing_and_adding_the_key_hides_and_restores_access(stt):
     before = _snapshot(stt)
     stt.client.delete(f"/api/stt/providers/{stt.pid('deepgram')}/credentials")
     assert not stt_usable(stt, stt.tenant_a, m1) and _snapshot(stt) == before
-    stt.set_key("deepgram")  # the first key switches the provider on again
+    stt.set_key("deepgram")  # the first key switches the provider on again, for no tenant
+    assert not stt_usable(stt, stt.tenant_a, m1)
+    stt.give_provider(stt.tenant_a, m1)
     assert stt_usable(stt, stt.tenant_a, m1) and _snapshot(stt) == before
 
 
@@ -380,6 +388,7 @@ def test_bulk_changes_only_what_is_sent(stt):
 
 def test_bulk_repeated_changes_nothing_and_writes_no_audit(stt):
     a, b, _ = _ready_three(stt)
+    stt.give_provider(stt.tenant_a, a)
     url = f"/api/tenants/{stt.tenant_a}/stt-allocations/bulk"
     stt.client.put(url, json={"enabled": {a: True, b: False}})
     before, audit = _snapshot(stt), len(_actions(stt))
@@ -419,6 +428,8 @@ def test_bulk_for_one_model_over_many_tenants(stt):
     with stt.engine.begin() as c:
         tenant_c = c.execute(text("INSERT INTO tenants (name) VALUES ('C') RETURNING id")).scalar()
     url = f"/api/stt/models/{model}/tenants/bulk"
+    stt.give_provider(stt.tenant_a, model)
+    stt.give_provider(tenant_c, model)
     result = stt.client.post(url, json={"enabled": {str(stt.tenant_a): True, str(tenant_c): True}}).json()
     assert result["changed"] == 2
     by_name = {t["tenant_name"]: t for t in result["tenants"]}
@@ -465,7 +476,7 @@ def test_every_allocation_change_is_audited_with_the_tenant_and_no_secret(stt):
 def test_allocations_hold_permission_only(stt):
     with stt.engine.connect() as c:
         columns = {r[0] for r in c.execute(text("SELECT column_name FROM information_schema.columns WHERE table_name = 'sa_tenant_stt_allocations'"))}
-    assert columns == {"id", "tenant_id", "model_id", "is_enabled", "created_at", "updated_at"}
+    assert columns == {"id", "tenant_id", "model_id", "provider_id", "is_enabled", "created_at", "updated_at"}
 
 
 def test_the_foreign_keys_refuse_to_orphan_an_allocation(stt):

@@ -106,6 +106,8 @@ class SttModel(Base):
 
     __tablename__ = "sa_stt_models"
     __table_args__ = (
+        # Lets sa_tenant_stt_allocations point at (model, provider) together, so a model allocation always carries the model's own provider.
+        UniqueConstraint("id", "provider_id", name="uq_sa_stt_models_id_provider"),
         # A model name is unique inside its provider.
         Index("uq_sa_stt_models_provider_code", "provider_id", "model_code", unique=True),
         Index("idx_sa_stt_models_provider_id", "provider_id"),

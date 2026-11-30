@@ -28,6 +28,10 @@ export function TokenProviderRow({
   max,
   step,
   usageLabel,
+  showUsage = true,
+  showPayAsYouGo = true,
+  noModelsText,
+  poolNote,
 }: {
   provider: { name: string; models: { name: string }[] };
   limit: number;
@@ -40,6 +44,13 @@ export function TokenProviderRow({
   onToggleEditing: () => void;
   onTogglePayAsYouGo: () => void;
   formatNumber: (value: number) => string;
+  /** The live LLM rows leave the usage bar out (usage is not kept here) and have no Pay as you go. STT and TTS keep both. */
+  showUsage?: boolean;
+  showPayAsYouGo?: boolean;
+  /** Shown instead of the model names when the provider has no model given yet. */
+  noModelsText?: string;
+  /** A line under the model names, for example what is left of the provider's account. */
+  poolNote?: string;
   /** STT and TTS rows pass their own unit (minutes or credits), highest allocation and arrow step. The LLM rows leave all four out. */
   unit?: string;
   max?: number;
@@ -55,20 +66,25 @@ export function TokenProviderRow({
           where the field and both buttons fit one line): three sections split by dividers. The allocation section is as wide as
           its three controls and sits flush right; the other two share the rest. Every card has the same controls, so the
           dividers line up from card to card. */}
-      <div className="grid items-center gap-x-4 gap-y-4 lg:grid-cols-2 min-[1480px]:grid-cols-[minmax(0,1fr)_1px_minmax(0,1.1fr)_1px_max-content]">
+      <div className={cn("grid items-center gap-x-4 gap-y-4 lg:grid-cols-2", showUsage ? "min-[1480px]:grid-cols-[minmax(0,1fr)_1px_minmax(0,1.1fr)_1px_max-content]" : "min-[1480px]:grid-cols-[minmax(0,1fr)_1px_max-content]")}>
         <div className="flex items-center gap-3 lg:col-start-1 lg:row-start-1 min-[1480px]:col-start-1">
           <ProviderMark name={provider.name} faded={locked || limit === 0} large />
           <div className="min-w-0">
             <h3 className="text-[15px] font-bold text-ink">{provider.name}</h3>
-            <p className="mt-1 text-[11.5px] leading-relaxed text-ink-muted">{provider.models.map((model) => model.name).join(", ")}</p>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-ink-muted">{provider.models.length > 0 ? provider.models.map((model) => model.name).join(", ") : (noModelsText ?? "")}</p>
+            {poolNote && <p className="mt-1 text-[11.5px] font-medium leading-relaxed text-ink">{poolNote}</p>}
           </div>
         </div>
         <Divider column="min-[1480px]:col-start-2" />
-        <div className="min-w-0 lg:col-span-2 lg:row-start-2 min-[1480px]:col-span-1 min-[1480px]:col-start-3 min-[1480px]:row-start-1">
-          <TokenUsageBar provider={provider.name} used={used} limit={limit} formatNumber={formatNumber} usageLabel={usageLabel} />
-        </div>
-        <Divider column="min-[1480px]:col-start-4" />
-        <div className="min-w-0 lg:col-start-2 lg:row-start-1 min-[1480px]:col-start-5">
+        {showUsage && (
+          <>
+            <div className="min-w-0 lg:col-span-2 lg:row-start-2 min-[1480px]:col-span-1 min-[1480px]:col-start-3 min-[1480px]:row-start-1">
+              <TokenUsageBar provider={provider.name} used={used} limit={limit} formatNumber={formatNumber} usageLabel={usageLabel} />
+            </div>
+            <Divider column="min-[1480px]:col-start-4" />
+          </>
+        )}
+        <div className={cn("min-w-0 lg:col-start-2 lg:row-start-1", showUsage ? "min-[1480px]:col-start-5" : "min-[1480px]:col-start-3")}>
           <span className="mb-1.5 block text-[12.5px] font-medium text-ink-muted">{t("superAdmin.tokens.allocation", "Monthly allocation")}</span>
           {/* Field, pay as you go and edit button share one line, in that order. The field has a fixed width (room for 10,000,000
               and its unit). They only wrap on a card too narrow to hold all three. */}
@@ -76,7 +92,7 @@ export function TokenProviderRow({
             <div className="w-[188px] shrink-0">
               <TokenAllocationControl key={resetKey} provider={provider.name} value={limit} onChange={onChange} editing={editing} disabled={locked} unit={unit} max={max} step={step} />
             </div>
-            <TokenPayAsYouGoButton provider={provider.name} active={payAsYouGo} disabled={locked} onToggle={onTogglePayAsYouGo} />
+            {showPayAsYouGo && <TokenPayAsYouGoButton provider={provider.name} active={payAsYouGo} disabled={locked} onToggle={onTogglePayAsYouGo} />}
             <TokenEditButton provider={provider.name} editing={editing} disabled={locked || payAsYouGo} onToggle={onToggleEditing} />
           </div>
         </div>

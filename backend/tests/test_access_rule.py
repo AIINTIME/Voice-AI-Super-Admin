@@ -89,7 +89,10 @@ def test_18_reenabling_the_provider_restores_availability(world):
     world.client.patch(f"/api/llm/providers/{world.provider}/status", json={"is_active": False})
     assert not usable(world, world.tenant_a, model)
     world.client.patch(f"/api/llm/providers/{world.provider}/status", json={"is_active": True})
-    assert usable(world, world.tenant_a, model)
+    # Switching a provider off in Settings switched it off for every tenant, and switching it on again gives it back to nobody.
+    assert not usable(world, world.tenant_a, model)
+    world.give_provider(world.tenant_a, model)  # the Super Admin gives the provider to the tenant again
+    assert usable(world, world.tenant_a, model)  # the model row was kept, so it works at once
 
 
 def test_a_model_that_was_off_stays_off_after_provider_cycle(world):

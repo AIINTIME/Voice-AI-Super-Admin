@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Annotated
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -73,18 +74,71 @@ class TenantModelOut(BaseModel):
     is_usable: bool
 
 
+class TenantProviderOut(BaseModel):
+    """One LLM provider and whether the Super Admin gave it to this tenant. Its models can be switched on only while this is on."""
+
+    provider_id: UUID
+    provider_code: str
+    provider_name: str
+    # The Super Admin's switch for this tenant.
+    enabled: bool
+    # The provider's own switch in Settings > LLMs. It can be turned on for a tenant only while this is true.
+    provider_is_active: bool
+    provider_has_key: bool
+    # The tenant's token total for this provider (shared by its models).
+    token_limit: int
+
+
 class TenantModelsOut(BaseModel):
     tenant_id: UUID
     tenant_status: str
     models: list[TenantModelOut]
+    providers: list[TenantProviderOut]
 
 
 class TenantModelsSave(BaseModel):
-    """model_id -> on or off. Only models that changed need to be sent."""
+    """providers: provider_id -> given to the tenant or not. enabled: model_id -> on or off. Only what changed needs to be sent.
+    Providers are applied first, so a provider and its models can be switched on in one save."""
 
     model_config = ConfigDict(extra="forbid")
 
-    enabled: dict[UUID, bool] = Field(min_length=1, max_length=500)
+    enabled: dict[UUID, bool] = Field(default_factory=dict, max_length=500)
+    providers: dict[UUID, bool] = Field(default_factory=dict, max_length=50)
+
+    @model_validator(mode="after")
+    def _something(self) -> "TenantModelsSave":
+        if not self.enabled and not self.providers:
+            raise ValueError("Send at least one provider or one model")
+        return self
+
+
+class LimitModel(BaseModel):
+    model_id: UUID
+    display_name: str
+
+
+class ProviderLimitOut(BaseModel):
+    """A provider the tenant has switched on, with the tenant's token total for it and the models given from it."""
+
+    provider_id: UUID
+    provider_code: str
+    provider_name: str
+    models: list[LimitModel]
+    token_limit: int
+
+
+class TenantLimitsOut(BaseModel):
+    tenant_id: UUID
+    tenant_status: str
+    providers: list[ProviderLimitOut]
+
+
+class TenantLimitsSave(BaseModel):
+    """provider_id -> the tenant's token total for that provider. Only providers that changed need to be sent."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    limits: dict[UUID, Annotated[int, Field(ge=0, le=MAX_TOKEN_LIMIT)]] = Field(min_length=1, max_length=50)
 
 
 class AllocationOut(BaseModel):

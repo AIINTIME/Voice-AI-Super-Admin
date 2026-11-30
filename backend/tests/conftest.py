@@ -40,6 +40,8 @@ MIGRATIONS = [
     VERSIONS / "k3b7c5e9a064_sa_tts_registry.py",
     VERSIONS / "l4c8d6f0b175_sa_stt_tts_drop_unused_columns.py",
     VERSIONS / "m5d9e7a1c286_sa_stt_tts_provider_balance.py",
+    VERSIONS / "n6e0f8b2d397_sa_tenant_llm_provider_allocations.py",
+    VERSIONS / "o7f1a9c3e408_sa_tenant_speech_provider_allocations.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (
@@ -131,7 +133,7 @@ def clean(engine):
     with engine.begin() as connection:
         connection.execute(
             text(
-                "TRUNCATE sa_tenant_tts_allocations, sa_tts_models, sa_tts_provider_versions, "
+                "TRUNCATE sa_tenant_tts_provider_allocations, sa_tenant_stt_provider_allocations, sa_tenant_tts_allocations, sa_tts_models, sa_tts_provider_versions, sa_tenant_llm_provider_allocations, "
                 "sa_tenant_stt_allocations, sa_stt_models, sa_stt_provider_versions, sa_tenant_llm_allocations, sa_llm_models, "
                 "sa_audit_log, tenants CASCADE"
             )
@@ -257,12 +259,29 @@ def world(engine, app_client):
         assert response.status_code == 201, response.text
         return response.json()["id"]
 
-    def allocate(tenant, model_id, limit=1000, **extra):
+    def give_provider(tenant, model_id=None, provider_id=None, on=True):
+        """Give a provider to a tenant (the step before its models), straight in the database so a test about something else is not
+        stopped by the rules. Pass the model whose provider it is, or the provider itself."""
+        with engine.begin() as connection:
+            pid = provider_id or connection.execute(text("SELECT provider_id FROM sa_llm_models WHERE id = :m"), {"m": model_id}).scalar()
+            connection.execute(
+                text(
+                    "INSERT INTO sa_tenant_llm_provider_allocations (tenant_id, provider_id, is_enabled) VALUES (:t, :p, :e) "
+                    "ON CONFLICT (tenant_id, provider_id) DO UPDATE SET is_enabled = EXCLUDED.is_enabled"
+                ),
+                {"t": tenant, "p": pid, "e": on},
+            )
+
+    def allocate(tenant, model_id, limit=1000, give=True, **extra):
+        """Give a model to a tenant. The tenant is given the model's provider first, like the real screens, unless give=False."""
+        if give:
+            give_provider(tenant, model_id)
         return app_client.post(f"/api/tenants/{tenant}/llm-allocations", json={"model_id": model_id, "token_limit": limit, **extra})
 
     w.activate_provider = activate_provider
     w.make_model = make_model
     w.allocate = allocate
+    w.give_provider = give_provider
     return w
 
 
@@ -334,11 +353,29 @@ def stt(engine, app_client):
         assert switch(model_id).status_code == 200
         return model_id
 
-    def grant(tenant, model_id, enabled=True):
+    def give_provider(tenant, model_id=None, provider_id=None, on=True, value=0):
+        """Give a provider to a tenant (the step before its models), straight in the database so a test about something else is not stopped
+        by the rules. Pass the model whose provider it is, or the provider itself. The unit is the provider's own."""
+        with engine.begin() as connection:
+            pid_ = provider_id or connection.execute(text("SELECT provider_id FROM sa_stt_models WHERE id = :m"), {"m": model_id}).scalar()
+            connection.execute(
+                text(
+                    "INSERT INTO sa_tenant_stt_provider_allocations (tenant_id, provider_id, is_enabled, balance_unit, balance_value) "
+                    "SELECT :t, p.id, :e, p.balance_unit, :v FROM sa_stt_providers p WHERE p.id = :p "
+                    "ON CONFLICT (tenant_id, provider_id) DO UPDATE SET is_enabled = EXCLUDED.is_enabled"
+                ),
+                {"t": tenant, "p": pid_, "e": on, "v": value},
+            )
+
+    def grant(tenant, model_id, enabled=True, give=True):
+        """Give a model to a tenant. The tenant is given the model's provider first, like the real screens, unless give=False."""
+        if give:
+            give_provider(tenant, model_id)
         return app_client.post(f"/api/tenants/{tenant}/stt-allocations", json={"model_id": str(model_id), "is_enabled": enabled})
 
     s.pid, s.provider_state, s.set_key, s.save, s.new_provider = pid, provider_state, set_key, save, new_provider
     s.make_model, s.switch, s.ready, s.grant = make_model, switch, ready, grant
+    s.give_provider = give_provider
     return s
 
 
@@ -407,11 +444,29 @@ def tts(engine, app_client):
         assert switch(model_id).status_code == 200
         return model_id
 
-    def grant(tenant, model_id, enabled=True):
+    def give_provider(tenant, model_id=None, provider_id=None, on=True, value=0):
+        """Give a provider to a tenant (the step before its models), straight in the database so a test about something else is not stopped
+        by the rules. Pass the model whose provider it is, or the provider itself. The unit is the provider's own."""
+        with engine.begin() as connection:
+            pid_ = provider_id or connection.execute(text("SELECT provider_id FROM sa_tts_models WHERE id = :m"), {"m": model_id}).scalar()
+            connection.execute(
+                text(
+                    "INSERT INTO sa_tenant_tts_provider_allocations (tenant_id, provider_id, is_enabled, balance_unit, balance_value) "
+                    "SELECT :t, p.id, :e, p.balance_unit, :v FROM sa_tts_providers p WHERE p.id = :p "
+                    "ON CONFLICT (tenant_id, provider_id) DO UPDATE SET is_enabled = EXCLUDED.is_enabled"
+                ),
+                {"t": tenant, "p": pid_, "e": on, "v": value},
+            )
+
+    def grant(tenant, model_id, enabled=True, give=True):
+        """Give a model to a tenant. The tenant is given the model's provider first, like the real screens, unless give=False."""
+        if give:
+            give_provider(tenant, model_id)
         return app_client.post(f"/api/tenants/{tenant}/tts-allocations", json={"model_id": str(model_id), "is_enabled": enabled})
 
     s.pid, s.provider_state, s.set_key, s.save, s.new_provider = pid, provider_state, set_key, save, new_provider
     s.make_model, s.switch, s.ready, s.grant = make_model, switch, ready, grant
+    s.give_provider = give_provider
     return s
 
 

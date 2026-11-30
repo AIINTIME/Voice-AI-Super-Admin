@@ -13,6 +13,8 @@ export function PermissionActions({
   onReset,
   onSave,
   disabled = false,
+  resetLabel,
+  resetHint,
 }: {
   /** Edits not saved yet. */
   dirty: boolean;
@@ -23,6 +25,9 @@ export function PermissionActions({
   onSave: () => void;
   /** Locks both actions while a tenant is inactive or no tenant is selected. */
   disabled?: boolean;
+  /** For pages with no platform default to go back to: the words on the reset button and its hint. */
+  resetLabel?: string;
+  resetHint?: string;
 }) {
   const t = useT();
   return (
@@ -45,10 +50,10 @@ export function PermissionActions({
         className="h-[52px] rounded-2xl px-5"
         onClick={onReset}
         disabled={disabled || atDefaults}
-        title={t("superAdmin.permissions.resetHint", "Put every setting back to the platform default")}
+        title={resetHint ?? t("superAdmin.permissions.resetHint", "Put every setting back to the platform default")}
       >
         <RotateCcw size={15} />
-        {t("superAdmin.permissions.reset", "Reset to defaults")}
+        {resetLabel ?? t("superAdmin.permissions.reset", "Reset to defaults")}
       </BlueButton>
       <BlueButton onClick={onSave} disabled={disabled || !dirty} className="h-[52px] rounded-2xl px-5">
         <Save size={15} />

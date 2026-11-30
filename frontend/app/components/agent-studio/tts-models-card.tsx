@@ -9,6 +9,7 @@ import { Tag } from "@/app/components/agent-studio/controls";
 import { ModelProviders } from "@/app/components/agent-studio/model-providers";
 import { SettingsCard } from "@/app/components/agent-studio/settings-ui";
 import type { ModelOption } from "@/app/components/agent-studio/types";
+import type { TtsTenantProvider } from "@/app/components/settings/tts-api";
 import { NO_MODEL, modelLabel, modelNotes, versionLabel, type TenantTtsModel } from "@/app/components/settings/tts-view";
 
 /**
@@ -22,23 +23,32 @@ import { NO_MODEL, modelLabel, modelNotes, versionLabel, type TenantTtsModel } f
  */
 export function TtsModelsCard({
   models,
+  providers,
   enabled,
   onChange,
+  providerEnabled,
+  onProviderChange,
   locked,
   loading,
   error,
 }: {
   /** The tenant's models. Null while loading or when none is picked. */
   models: TenantTtsModel[] | null;
+  /** The providers, with whether each is given to this tenant. */
+  providers: TtsTenantProvider[];
   /** Draft: model id -> on or off. */
   enabled: Record<string, boolean>;
   onChange: (next: Record<string, boolean>) => void;
+  /** Draft: provider id -> given to this tenant or not. A provider's models can be switched on only while its switch is on. */
+  providerEnabled: Record<string, boolean>;
+  onProviderChange: (next: Record<string, boolean>) => void;
   locked: boolean;
   loading: boolean;
   /** Why the models could not be loaded, if they could not. */
   error?: string | null;
 }) {
   const t = useT();
+  const providerByName = useMemo(() => new Map(providers.map((p) => [p.provider_name, p])), [providers]);
 
   const options = useMemo<ModelOption[]>(
     () =>
@@ -52,12 +62,16 @@ export function TtsModelsCard({
           name: modelLabel(model),
           vendor: model.provider_name,
           summary: notes.length ? `${line} · ${notes.join(" · ")}` : line,
-          // Only a deprecated model is locked. A model whose provider is off can still be given.
-          unavailable: model.is_deprecated,
-          unavailableHint: t("superAdmin.agentStudio.tts.cannotGive", "This model is deprecated, so it cannot be given to a tenant. Switch it off to remove it."),
+          // A deprecated model is locked. So is every model of a provider that is not given to this tenant (or is off in Settings).
+          unavailable: model.is_deprecated || !model.provider_is_active || !(providerEnabled[model.provider_id] ?? false),
+          unavailableHint: model.is_deprecated
+            ? t("superAdmin.agentStudio.tts.cannotGive", "This model is deprecated, so it cannot be given to a tenant. Switch it off to remove it.")
+            : !model.provider_is_active
+              ? t("superAdmin.agentStudio.tts.switchOnFirst", "Switch this provider on in Settings first, then give it to a tenant.")
+              : `${t("superAdmin.agentStudio.tts.enableForTenant", "Enable the provider for this tenant first:")} ${model.provider_name}`,
         };
       }),
-    [models, t]
+    [models, providerEnabled, t]
   );
 
   const on = options.filter((o) => enabled[o.id]).length;
@@ -92,8 +106,8 @@ export function TtsModelsCard({
                 <span>
                   <span className="font-semibold">{offProviders.join(", ")}</span>{" "}
                   {offProviders.length === 1
-                    ? t("superAdmin.agentStudio.tts.oneOff", "is off, so its models do not work for any tenant yet. A model can still be given now. Switch the provider on in Settings > TTS.")
-                    : t("superAdmin.agentStudio.tts.manyOff", "are off, so their models do not work for any tenant yet. Models can still be given now. Switch the providers on in Settings > TTS.")}
+                    ? t("superAdmin.agentStudio.tts.oneOff", "is off in Settings, so it cannot be given to a tenant. Switch it on in Settings > TTS.")
+                    : t("superAdmin.agentStudio.tts.manyOff", "are off in Settings, so they cannot be given to a tenant. Switch them on in Settings > TTS.")}
                 </span>
               </p>
               <Link
@@ -104,7 +118,30 @@ export function TtsModelsCard({
               </Link>
             </div>
           )}
-          <ModelProviders models={options} rowIcon={AudioLines} lastOneHint="" enabled={enabled} onChange={onChange} locked={locked} allowNone />
+          <ModelProviders
+            models={options}
+            rowIcon={AudioLines}
+            lastOneHint=""
+            enabled={enabled}
+            onChange={onChange}
+            locked={locked}
+            allowNone
+            providerSwitch={{
+              label: t("superAdmin.agentStudio.tts.providerSwitch", "Enabled for this tenant"),
+              checked: (name) => {
+                const p = providerByName.get(name);
+                return !!p && (providerEnabled[p.provider_id] ?? false);
+              },
+              // It can be turned on only while the provider is switched on in Settings.
+              disabled: (name) => !providerByName.get(name)?.provider_is_active,
+              hint: (name) =>
+                providerByName.get(name)?.provider_is_active ? undefined : t("superAdmin.agentStudio.tts.providerSwitchOffHint", "Switch this provider on in Settings first."),
+              onChange: (name, next) => {
+                const p = providerByName.get(name);
+                if (p) onProviderChange({ ...providerEnabled, [p.provider_id]: next });
+              },
+            }}
+          />
         </div>
       )}
     </SettingsCard>

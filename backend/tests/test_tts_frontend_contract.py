@@ -18,6 +18,9 @@ TTS_API = (FRONTEND / "settings" / "tts-api.ts").read_text(encoding="utf8").repl
 LLM_API = (FRONTEND / "settings" / "llm-providers-api.ts").read_text(encoding="utf8").replace("\r\n", "\n")
 
 
+ALLOC_NAMES = ("AllocationOut", "BulkResult", "ProviderModelOut", "TenantProviderOut", "LimitsSave")
+
+
 def ts_fields(source: str, name: str) -> set[str]:
     """The top level field names of `export interface <name>`. A base interface it extends is included."""
     match = re.search(rf"export interface {name}(?: extends (\w+))? \{{\n(.*?)\n\}}", source, re.S)
@@ -36,7 +39,7 @@ def ts_required_fields(source: str, name: str) -> set[str]:
 
 
 def model_fields(name: str) -> set[str]:
-    module = alloc_schemas if name in ("AllocationOut", "BulkResult") else schemas
+    module = alloc_schemas if name in ALLOC_NAMES else schemas
     return set(getattr(module, name).model_fields)
 
 
@@ -51,6 +54,8 @@ REPLIES = [
     ("TtsDeleteResult", "DeleteResult"),
     ("TtsAllocation", "AllocationOut"),
     ("TtsBulkResult", "BulkResult"),
+    ("TtsProviderModel", "ProviderModelOut"),
+    ("TtsTenantProvider", "TenantProviderOut"),
 ]
 
 # Requests: the TypeScript type may only send fields the backend accepts (the backend refuses unknown fields).
@@ -61,6 +66,7 @@ REQUESTS = [
     ("ModelChangeInput", "ModelChange"),
     ("BalanceInput", "BalanceInput"),
     ("SetupInput", "SetupRequest"),
+    ("TtsLimitsSave", "LimitsSave"),
 ]
 
 
@@ -110,10 +116,11 @@ def test_every_call_the_frontend_makes_has_a_backend_route():
 
     calls = frontend_calls(TTS_API)
     # Every request<...>( in the file was read: none was skipped by the parser.
-    assert TTS_API.count("request<") == 9
+    assert TTS_API.count("request<") == 11
     assert ("GET", "/tts/models") in calls and ("GET", "/tts/versions") in calls and ("POST", "/tts/providers/setup") in calls
     assert ("GET", "/tenants/{}/tts-allocations") in calls and ("PUT", "/tenants/{}/tts-allocations/bulk") in calls
-    assert len(calls) == 9, sorted(calls)
+    assert ("GET", "/tenants/{}/tts-providers") in calls and ("PUT", "/tenants/{}/tts-limits") in calls
+    assert len(calls) == 11, sorted(calls)
     missing = sorted(c for c in calls if c not in routes)
     assert not missing, f"the frontend calls routes the backend does not have: {missing}"
 
@@ -126,7 +133,7 @@ def test_the_parser_sees_a_call_the_backend_does_not_have():
 
 @pytest.mark.parametrize("ts_name,py_name", REQUESTS)
 def test_request_types_send_every_field_the_backend_requires(ts_name, py_name):
-    required = {name for name, field in getattr(schemas, py_name).model_fields.items() if field.is_required()}
+    required = {name for name, field in getattr(alloc_schemas if py_name in ALLOC_NAMES else schemas, py_name).model_fields.items() if field.is_required()}
     optional_in_ts = required - ts_required_fields(TTS_API, ts_name)
     assert not optional_in_ts, f"{ts_name} marks {sorted(optional_in_ts)} as optional, but the backend requires them"
 

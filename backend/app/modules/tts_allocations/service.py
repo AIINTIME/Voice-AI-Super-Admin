@@ -16,15 +16,18 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import select, text
+from decimal import Decimal
+
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.core.audit import write_audit
 from app.modules.tts import access
+from app.modules.tts_allocations import providers as provider_alloc
 from app.modules.tts.models import TtsModel, TtsProvider, TtsProviderVersion
-from app.modules.tts_allocations.models import TenantTtsAllocation
-from app.modules.tts_allocations.schemas import AllocationOut, BulkResult, ModelTenantOut, ModelTenantsResult
+from app.modules.tts_allocations.models import TenantTtsAllocation, TenantTtsProviderAllocation
+from app.modules.tts_allocations.schemas import AllocationOut, BulkResult, ModelTenantOut, ModelTenantsResult, ProviderModelOut, TenantProviderOut
 
 UNIQUE_NAME = "uq_sa_tenant_tts_allocations_tenant_model"
 
@@ -107,9 +110,13 @@ def _grant(db: Session, tenant_id: UUID, model: TtsModel, provider: TtsProvider,
 
     Idempotent. The insert does nothing when the row exists, so two adds end with one row.
     """
+    # A model is given only after its provider was given to the tenant. An allocation that is already on is simply returned.
+    current = db.scalar(select(TenantTtsAllocation.is_enabled).where(TenantTtsAllocation.tenant_id == tenant_id, TenantTtsAllocation.model_id == model.id))
+    if current is not True:
+        provider_alloc.require_enabled(db, tenant_id, provider)
     new_id = db.execute(
         pg_insert(TenantTtsAllocation)
-        .values(tenant_id=tenant_id, model_id=model.id, is_enabled=True)
+        .values(tenant_id=tenant_id, model_id=model.id, provider_id=model.provider_id, is_enabled=True)
         .on_conflict_do_nothing(constraint=UNIQUE_NAME)
         .returning(TenantTtsAllocation.id)
     ).scalar_one_or_none()
@@ -190,10 +197,12 @@ def create_allocation(db: Session, tenant_id: UUID, model_id: UUID, is_enabled: 
                 allocation = existing
                 _revoke(db, allocation, actor)
             else:
-                # A disabled allocation is recorded as asked. It is not given, so the model need not be grantable.
+                # A disabled allocation is recorded as asked. It is not given, so the model need not be grantable, but the tenant must
+                # already have the provider (the database keeps this true as well).
+                provider_alloc.require_row(db, tenant_id, provider)
                 inserted = db.execute(
                     pg_insert(TenantTtsAllocation)
-                    .values(tenant_id=tenant_id, model_id=model_id, is_enabled=False)
+                    .values(tenant_id=tenant_id, model_id=model_id, provider_id=model.provider_id, is_enabled=False)
                     .on_conflict_do_nothing(constraint=UNIQUE_NAME)
                     .returning(TenantTtsAllocation.id)
                 ).scalar_one()
@@ -243,8 +252,11 @@ def delete_allocation(db: Session, tenant_id: UUID, allocation_id: UUID, actor: 
         raise
 
 
-def save_tenant_allocations(db: Session, tenant_id: UUID, wanted: dict[UUID, bool], actor: str) -> BulkResult:
-    """Switch several models on or off for one tenant, together. All of it is applied or none of it.
+def save_tenant_allocations(db: Session, tenant_id: UUID, wanted: dict[UUID, bool], actor: str, wanted_providers: dict[UUID, bool] | None = None) -> BulkResult:
+    """Give providers to a tenant, and switch several models on or off for it, together. All of it is applied or none of it.
+
+    Providers first: a provider is switched ON for the tenant only while it is on in Settings, and its kept amount must still fit in the strict
+    pool. Then the models: switching a model ON needs its provider on for this tenant (already, or in this same save).
 
     Only the models sent are touched. One that is already in the wanted state is left alone. An unknown model, or a model that
     cannot be newly given, cancels the whole call.
@@ -252,6 +264,13 @@ def save_tenant_allocations(db: Session, tenant_id: UUID, wanted: dict[UUID, boo
     changed = 0
     try:
         _require_changeable(_lock_tenants(db, [tenant_id])[tenant_id])
+        if wanted_providers:
+            known = {p.id: p for p in db.scalars(select(TtsProvider).where(TtsProvider.id.in_(list(wanted_providers))))}
+            unknown_providers = [str(i) for i in wanted_providers if i not in known]
+            if unknown_providers:
+                raise _fail(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown provider: " + ", ".join(unknown_providers))
+            for provider_id in sorted(wanted_providers, key=str):
+                changed += 1 if provider_alloc.set_enabled(db, tenant_id, known[provider_id], wanted_providers[provider_id], actor) else 0
         models = {m.id: m for m in db.scalars(select(TtsModel).where(TtsModel.id.in_(list(wanted))))}
         unknown = [str(i) for i in wanted if i not in models]
         if unknown:
@@ -301,7 +320,8 @@ def list_model_tenants(db: Session, model_id: UUID) -> list[ModelTenantOut]:
         for r in db.execute(
             text(
                 "SELECT a.tenant_id FROM sa_tenant_tts_allocations a JOIN sa_tts_models m ON m.id = a.model_id "
-                "JOIN sa_tts_providers p ON p.id = m.provider_id WHERE a.model_id = :m AND a.is_enabled AND "
+                "JOIN sa_tts_providers p ON p.id = m.provider_id JOIN sa_tenant_tts_provider_allocations pa ON pa.tenant_id = a.tenant_id AND pa.provider_id = p.id "
+                "WHERE a.model_id = :m AND a.is_enabled AND pa.is_enabled AND "
                 + access.MODEL_AND_PROVIDER_CONDITIONS
             ),
             {"m": model_id},
@@ -346,3 +366,70 @@ def save_model_tenants(db: Session, model_id: UUID, wanted: dict[UUID, bool], ac
         db.rollback()
         raise
     return ModelTenantsResult(model_id=model_id, changed=changed, tenants=list_model_tenants(db, model_id))
+
+
+# ------------------------------------------------- providers and the strict pool
+def list_tenant_providers(db: Session, tenant_id: UUID) -> list[TenantProviderOut]:
+    """Every provider with what this tenant has of it: given or not, the amount, the account pool and what is left of it."""
+    _tenant_exists(db, tenant_id)
+    providers = list(db.scalars(select(TtsProvider).order_by(TtsProvider.sort_order, TtsProvider.display_name)))
+    rows = {r.provider_id: r for r in db.scalars(select(TenantTtsProviderAllocation).where(TenantTtsProviderAllocation.tenant_id == tenant_id))}
+    totals = {
+        provider_id: Decimal(total or 0)
+        for provider_id, total in db.execute(
+            select(TenantTtsProviderAllocation.provider_id, func.sum(TenantTtsProviderAllocation.balance_value))
+            .where(TenantTtsProviderAllocation.is_enabled)
+            .group_by(TenantTtsProviderAllocation.provider_id)
+        )
+    }
+    given: dict[UUID, list[ProviderModelOut]] = {}
+    for model_id, name, provider_id in db.execute(
+        select(TtsModel.id, TtsModel.display_name, TtsModel.provider_id)
+        .join(TenantTtsAllocation, TenantTtsAllocation.model_id == TtsModel.id)
+        .where(TenantTtsAllocation.tenant_id == tenant_id, TenantTtsAllocation.is_enabled)
+        .order_by(TtsModel.sort_order, TtsModel.model_code)
+    ):
+        given.setdefault(provider_id, []).append(ProviderModelOut(model_id=model_id, display_name=name))
+    out = []
+    for p in providers:
+        row = rows.get(p.id)
+        total = totals.get(p.id, Decimal(0))
+        out.append(
+            TenantProviderOut(
+                provider_id=p.id,
+                provider_name=p.display_name,
+                enabled=bool(row and row.is_enabled),
+                provider_is_active=p.is_active,
+                provider_has_key=p.encrypted_credentials is not None,
+                account_unit=p.balance_unit,
+                account_value=p.balance_value,
+                balance_unit=row.balance_unit if row else p.balance_unit,
+                balance_value=row.balance_value if row else Decimal(0),
+                given_total=total,
+                left=max(p.balance_value - total, Decimal(0)) if p.balance_value is not None else None,
+                models=given.get(p.id, []),
+            )
+        )
+    return out
+
+
+def save_tenant_limits(db: Session, tenant_id: UUID, limits: dict[UUID, Decimal], actor: str) -> list[TenantProviderOut]:
+    """Set what a tenant is given from providers it has switched on, in the provider's unit. All of it is applied or none of it.
+
+    STRICT: the tenants together cannot hold more than the provider's balance in Settings. A save that would go over is refused whole and says
+    how much is left. A provider the tenant does not have switched on, or one with no balance in Settings yet, is refused. A number that did not
+    change writes no audit row.
+    """
+    try:
+        _require_changeable(_lock_tenants(db, [tenant_id])[tenant_id])
+        known = {p.id for p in db.scalars(select(TtsProvider).where(TtsProvider.id.in_(list(limits))))}
+        unknown = [str(i) for i in limits if i not in known]
+        if unknown:
+            raise _fail(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown provider: " + ", ".join(unknown))
+        for provider_id in sorted(limits, key=str):  # a fixed order, so two saves cannot lock the providers against each other
+            provider_alloc.set_limit(db, tenant_id, provider_id, limits[provider_id], actor)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return list_tenant_providers(db, tenant_id)
