@@ -13,7 +13,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.audit import write_audit
+from app.core.audit import diff_fields, write_audit
 from app.modules.llm_allocations import providers as provider_alloc
 from app.modules.llm_allocations.models import TenantLlmAllocation, TenantLlmProviderAllocation
 from app.modules.llm_allocations.schemas import (
@@ -146,6 +146,7 @@ def update_allocation(db: Session, allocation_id: UUID, payload: AllocationUpdat
     allocation, model, provider = _joined(db, allocation_id)
     allocation = db.get(TenantLlmAllocation, allocation_id, with_for_update=True) or allocation
     old_limit = allocation.token_limit
+    before = {field: getattr(allocation, field) for field in changes}
     for field, value in changes.items():
         setattr(allocation, field, value)
     start, end = allocation.period_start, allocation.period_end
@@ -157,6 +158,7 @@ def update_allocation(db: Session, allocation_id: UUID, payload: AllocationUpdat
         db, actor, "llm_alloc_updated", tenant_id=allocation.tenant_id, entity_type="llm_allocation", entity_id=allocation.id,
         old=str(old_limit) if "token_limit" in changes else None,
         new=str(allocation.token_limit) if "token_limit" in changes else ", ".join(sorted(changes)),
+        details={"target": f"{provider.display_name} / {model.display_name}", "changed": diff_fields(before, changes)},
     )
     _commit(db)
     db.refresh(allocation)

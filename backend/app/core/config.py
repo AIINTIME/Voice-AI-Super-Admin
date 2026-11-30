@@ -48,6 +48,9 @@ class Settings:
         origin.strip() for origin in os.getenv("FRONTEND_ORIGINS", "http://localhost:3001").split(",") if origin.strip()
     )
     cookie_secure: bool = _as_bool(os.getenv("COOKIE_SECURE"))
+    # Behind a trusted reverse proxy (nginx, a load balancer) the audit log should record the client IP from X-Forwarded-For.
+    # Leave it off when the API is reachable directly, because a client could then write any IP into the log.
+    trust_proxy_headers: bool = _as_bool(os.getenv("TRUST_PROXY_HEADERS"))
     # Base64 of exactly 32 random bytes. Locks the provider API keys stored in sa_llm_providers. Never store it in the database.
     llm_key_encryption_key: str = os.getenv("LLM_KEY_ENCRYPTION_KEY", "")
     mailtrap_host: str = os.getenv("MAILTRAP_HOST", "")

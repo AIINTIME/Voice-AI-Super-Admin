@@ -1,0 +1,216 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, CheckCircle2, Download, RefreshCw, ScrollText, ShieldCheck } from "lucide-react";
+import { useT } from "@/app/common/lib/i18n/language-provider";
+import { AuditDrawer } from "@/app/components/audit/audit-drawer";
+import { AuditFilterBar } from "@/app/components/audit/audit-filters";
+import { AuditTable } from "@/app/components/audit/audit-table";
+import { exportAuditLog, getAuditMeta, listAuditLogs, verifyAuditLog, type AuditMeta, type AuditRow, type AuditVerify } from "@/app/components/audit/audit-api";
+import { EMPTY_FILTERS, filtersQuery, pageRange, verifyMessage, type AuditFilters } from "@/app/components/audit/audit-view";
+import { TopBar } from "@/app/components/layout/top-bar";
+import { listTenants, type Tenant } from "@/app/components/tenants/tenant-api";
+import { BlueButton } from "@/app/components/ui/blue-button";
+
+const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+const SEARCH_PAUSE_MS = 350;
+
+/** What the list shows. `key` says which question it answers, so a newer question shows "Loading" until its answer arrives. */
+interface ListResult {
+  key: string;
+  items: AuditRow[];
+  hasMore: boolean;
+  next: number | null;
+  error: string | null;
+}
+
+type VerifyState = { state: "idle" } | { state: "running" } | { state: "done"; result: AuditVerify } | { state: "error"; text: string };
+
+/**
+ * Platform > Audit Logs. Everything the Super Admin did in this application, newest first: tokens and credits, assignments, switching
+ * providers on and off, access, settings. It only reads. Nobody can edit or delete a row, and Verify checks that nobody did.
+ */
+export default function AuditLogsPage() {
+  const t = useT();
+  /** What the boxes show. */
+  const [filters, setFilters] = useState<AuditFilters>(EMPTY_FILTERS);
+  /** What the list was asked for. The search box joins it after a short pause; every other filter joins at once. */
+  const [applied, setApplied] = useState<AuditFilters>(EMPTY_FILTERS);
+  const [reload, setReload] = useState(0);
+  const [result, setResult] = useState<ListResult | null>(null);
+  const [meta, setMeta] = useState<AuditMeta | null>(null);
+  const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [selected, setSelected] = useState<AuditRow | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [verify, setVerify] = useState<VerifyState>({ state: "idle" });
+  const [exporting, setExporting] = useState<"csv" | "json" | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+
+  const key = `${filtersQuery(applied)}#${reload}`;
+  const loading = result === null || result.key !== key;
+
+  useEffect(() => {
+    let cancelled = false;
+    getAuditMeta().then((m) => !cancelled && setMeta(m)).catch(() => undefined);
+    listTenants().then((list) => !cancelled && setTenants(list)).catch(() => undefined);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    listAuditLogs(applied)
+      .then((page) => !cancelled && setResult({ key, items: page.items, hasMore: page.has_more, next: page.next_before_seq, error: null }))
+      .catch((e) => !cancelled && setResult({ key, items: [], hasMore: false, next: null, error: messageOf(e, t("superAdmin.audit.loadFailed", "Could not load the audit log.")) }));
+    return () => {
+      cancelled = true;
+    };
+  }, [applied, key, t]);
+
+  const change = (next: AuditFilters) => {
+    window.clearTimeout(timer.current);
+    setFilters(next);
+    setApplied(next);
+  };
+
+  const typeQuery = (q: string) => {
+    setFilters((f) => ({ ...f, q }));
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setApplied((a) => ({ ...a, q })), SEARCH_PAUSE_MS);
+  };
+
+  const loadMore = async () => {
+    if (!result || !result.hasMore || result.next === null) return;
+    const from = result;
+    setLoadingMore(true);
+    setNotice(null);
+    try {
+      const page = await listAuditLogs(applied, from.next);
+      setResult((r) => (r && r.key === from.key ? { ...r, items: [...r.items, ...page.items], hasMore: page.has_more, next: page.next_before_seq } : r));
+    } catch (e) {
+      setNotice(messageOf(e, t("superAdmin.audit.loadFailed", "Could not load the audit log.")));
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const runVerify = async () => {
+    setVerify({ state: "running" });
+    try {
+      setVerify({ state: "done", result: await verifyAuditLog() });
+    } catch (e) {
+      setVerify({ state: "error", text: messageOf(e, t("superAdmin.audit.verifyFailed", "Could not check the audit log.")) });
+    }
+  };
+
+  const runExport = async (format: "csv" | "json") => {
+    setExporting(format);
+    setNotice(null);
+    try {
+      const { blob, filename } = await exportAuditLog(applied, format);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      // The export is itself written to the log, so the list is asked again to show it.
+      setReload((n) => n + 1);
+    } catch (e) {
+      setNotice(messageOf(e, t("superAdmin.audit.exportFailed", "Could not export the audit log.")));
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const showRequest = (requestId: string) => {
+    setSelected(null);
+    change({ ...filters, requestId });
+  };
+
+  const rows = loading ? [] : (result?.items ?? []);
+  const error = !loading && result?.error ? result.error : null;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <TopBar
+        title={t("superAdmin.audit.title", "Audit Logs")}
+        subtitle={t("superAdmin.audit.subtitle", "Everything done from the Super Admin: tokens, assignments, access and settings. Rows cannot be changed or deleted.")}
+        icon={<ScrollText size={22} strokeWidth={2} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2.5">
+            <BlueButton variant="outline" onClick={() => setReload((n) => n + 1)} disabled={loading} title={t("superAdmin.audit.refreshHint", "Read the log again")}>
+              <RefreshCw size={16} aria-hidden="true" className={loading ? "animate-spin motion-reduce:animate-none" : undefined} />
+              {t("superAdmin.audit.refresh", "Refresh")}
+            </BlueButton>
+            <BlueButton variant="outline" onClick={runVerify} disabled={verify.state === "running"} title={t("superAdmin.audit.verifyHint", "Check that no row was changed or removed")}>
+              <ShieldCheck size={16} aria-hidden="true" />
+              {verify.state === "running" ? t("superAdmin.audit.verifying", "Checking...") : t("superAdmin.audit.verify", "Verify")}
+            </BlueButton>
+            <BlueButton variant="outline" onClick={() => runExport("csv")} disabled={exporting !== null} title={t("superAdmin.audit.exportHint", "Download the rows that match the filters")}>
+              <Download size={16} aria-hidden="true" />
+              {exporting === "csv" ? t("superAdmin.audit.exporting", "Exporting...") : t("superAdmin.audit.exportCsv", "Export CSV")}
+            </BlueButton>
+            <BlueButton variant="outline" onClick={() => runExport("json")} disabled={exporting !== null} title={t("superAdmin.audit.exportHint", "Download the rows that match the filters")}>
+              <Download size={16} aria-hidden="true" />
+              {exporting === "json" ? t("superAdmin.audit.exporting", "Exporting...") : t("superAdmin.audit.exportJson", "Export JSON")}
+            </BlueButton>
+          </div>
+        }
+      />
+      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">
+        <div className="flex flex-col gap-4">
+          {verify.state === "done" && (
+            <div
+              role="status"
+              className={`flex items-start gap-3 rounded-[18px] px-5 py-3.5 text-[14px] font-semibold ${verify.result.ok ? "bg-status-success-bg text-status-success-text" : "bg-status-danger-bg text-status-danger-text"}`}
+            >
+              {verify.result.ok ? <CheckCircle2 size={20} aria-hidden="true" className="mt-px shrink-0" /> : <AlertTriangle size={20} aria-hidden="true" className="mt-px shrink-0" />}
+              <span>{verifyMessage(verify.result)}</span>
+            </div>
+          )}
+          {verify.state === "error" && (
+            <div role="alert" className="flex items-start gap-3 rounded-[18px] bg-status-danger-bg px-5 py-3.5 text-[14px] font-semibold text-status-danger-text">
+              <AlertTriangle size={20} aria-hidden="true" className="mt-px shrink-0" />
+              <span>{verify.text}</span>
+            </div>
+          )}
+          {notice && (
+            <div role="alert" className="rounded-[18px] bg-status-danger-bg px-5 py-3.5 text-[14px] font-semibold text-status-danger-text">{notice}</div>
+          )}
+
+          <section aria-label={t("superAdmin.audit.list", "Audit log")} className="min-w-0 rounded-[22px] bg-white/90 shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]">
+            <AuditFilterBar filters={filters} onQuery={typeQuery} onChange={change} meta={meta} tenants={tenants} />
+
+            {loading && <p role="status" className="px-5 py-12 text-center text-[14px] text-ink-muted">{t("superAdmin.audit.loading", "Loading the audit log...")}</p>}
+            {error && <p role="alert" className="px-5 py-12 text-center text-[14px] font-semibold text-status-danger-text">{error}</p>}
+            {!loading && !error && rows.length === 0 && (
+              <p className="px-5 py-12 text-center text-[14px] font-semibold text-ink">{t("superAdmin.audit.empty", "No rows match these filters.")}</p>
+            )}
+            {rows.length > 0 && <AuditTable rows={rows} meta={meta} onView={setSelected} />}
+
+            {rows.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-5 text-[13px] text-ink-muted">
+                <span>
+                  {t("superAdmin.audit.showing", "Showing")} {rows.length} {rows.length === 1 ? t("superAdmin.audit.row", "row") : t("superAdmin.audit.rows", "rows")}, {pageRange(rows)}
+                </span>
+                {result?.hasMore && (
+                  <BlueButton variant="outline" onClick={loadMore} disabled={loadingMore}>
+                    {loadingMore ? t("superAdmin.audit.loadingMore", "Loading...") : t("superAdmin.audit.loadMore", "Load older rows")}
+                  </BlueButton>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+
+      <AuditDrawer row={selected} meta={meta} onClose={() => setSelected(null)} onRequest={showRequest} />
+    </div>
+  );
+}

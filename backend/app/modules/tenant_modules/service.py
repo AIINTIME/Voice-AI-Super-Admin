@@ -7,7 +7,6 @@ rows in `sa_audit_log`. It never changes their structure.
 One Save is one transaction. All of it is applied or none of it.
 """
 
-import time
 import uuid
 from uuid import UUID
 
@@ -15,8 +14,8 @@ from fastapi import HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.audit import write_audit
 from app.modules.tenant_modules.schemas import ModulesOut, PageOut
-from app.modules.tenants.models import AuditLog
 
 
 def _catalogue(db: Session) -> list[dict]:
@@ -120,20 +119,15 @@ def save_modules(db: Session, tenant_id: UUID, wanted: dict[str, bool], actor: s
         if changes:
             save_id = str(uuid.uuid4())
             snapshot = {"save_id": save_id, "pages": {p["key"]: p["id"] in after for p in catalogue}}
-            now = int(time.time())
             for action, page in changes:
                 enabling = action == "page_enabled"
-                db.add(
-                    AuditLog(
-                        id=str(uuid.uuid4()),
-                        actor_email=actor,
-                        action=action,
-                        tenant_id=str(tenant_id),
-                        old_value="off" if enabling else "on",
-                        new_value=page["name"][:64],
-                        snapshot=snapshot,
-                        created_at=now,
-                    )
+                write_audit(
+                    db, actor, action,
+                    tenant_id=tenant_id,
+                    old="off" if enabling else "on",
+                    new=page["name"],
+                    snapshot=snapshot,
+                    details={"page": {"key": page["key"], "name": page["name"]}, "state": {"old": not enabling, "new": enabling}, "save_id": save_id},
                 )
 
         db.commit()

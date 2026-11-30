@@ -5,17 +5,15 @@ users.password_hash. It never changes their structure. Its own history lives in 
 """
 
 import logging
-import time
-import uuid
 from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.audit import write_audit
 from app.core.email import EmailError, send_email
 from app.modules.tenants.emails import password_email
-from app.modules.tenants.models import AuditLog
 from app.modules.tenants.passwords import generate_password, hash_password
 from app.modules.tenants.schemas import PasswordIssued, SaveResult, TenantOut
 
@@ -33,18 +31,10 @@ _SELECT = """
 """
 
 
-def _audit(db: Session, actor: str, action: str, tenant_id: UUID, old: str | None = None, new: str | None = None) -> None:
-    db.add(
-        AuditLog(
-            id=str(uuid.uuid4()),
-            actor_email=actor,
-            action=action,
-            tenant_id=str(tenant_id),
-            old_value=old,
-            new_value=new,
-            created_at=int(time.time()),
-        )
-    )
+def _audit(
+    db: Session, actor: str, action: str, tenant_id: UUID, old: str | None = None, new: str | None = None, details: dict | None = None
+) -> None:
+    write_audit(db, actor, action, tenant_id=tenant_id, old=old, new=new, details=details)
 
 
 def list_tenants(db: Session) -> list[TenantOut]:
@@ -88,7 +78,7 @@ def _issue_password(db: Session, tenant_id: UUID, tenant_status: str, actor: str
         {"h": hash_password(password), "uid": admin["id"]},
     )
     action = "password_generated" if first_time else "password_regenerated"
-    _audit(db, actor, action, tenant_id)
+    _audit(db, actor, action, tenant_id, details={"first_password": first_time, "tenant_status": tenant_status})
     return PasswordIssued(password=password, admin_email=admin["email"], action=action)
 
 
@@ -110,7 +100,7 @@ def save_tenant(db: Session, tenant_id: UUID, new_status: str | None, issue_pass
 
         if new_status is not None and new_status != current:
             db.execute(text("UPDATE tenants SET status = :s, updated_at = now() WHERE id = :id"), {"s": new_status, "id": tenant_id})
-            _audit(db, actor, "status_changed", tenant_id, current, new_status)
+            _audit(db, actor, "status_changed", tenant_id, current, new_status, details={"status": {"old": current, "new": new_status}})
 
         db.commit()
     except Exception:
@@ -141,7 +131,7 @@ def _email_password(db: Session, tenant: TenantOut, issued: PasswordIssued, acto
         logger.error("Password email to the admin of tenant %s failed: %s", tenant.id, exc)
         outcome = "password_email_failed"
     try:
-        _audit(db, actor, outcome, UUID(tenant.id))
+        _audit(db, actor, outcome, UUID(tenant.id), details={"password_action": issued.action})
         db.commit()
     except Exception:
         db.rollback()

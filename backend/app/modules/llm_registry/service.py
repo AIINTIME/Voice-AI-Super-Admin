@@ -15,7 +15,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.audit import write_audit
+from app.core.audit import diff_fields, write_audit
 from app.core.crypto import CryptoError, decrypt_secret, encrypt_secret
 from app.modules.llm_allocations import providers as provider_alloc
 from app.modules.llm_allocations.models import TenantLlmAllocation, TenantLlmProviderAllocation
@@ -173,10 +173,14 @@ def update_provider(db: Session, provider_id: UUID, payload: ProviderUpdate, act
         if changes["credit_available_status"] is None:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="credit_available_status cannot be empty")
         provider.credit_status_checked_at = _now()
+    before = {field: getattr(provider, field) for field in changes}
     for field, value in changes.items():
         setattr(provider, field, value)
     provider.updated_at = _now()
-    write_audit(db, actor, "llm_provider_updated", entity_type="llm_provider", entity_id=provider.id, new=", ".join(sorted(changes)))
+    write_audit(
+        db, actor, "llm_provider_updated", entity_type="llm_provider", entity_id=provider.id, new=", ".join(sorted(changes)),
+        details={"target": provider.display_name, "changed": diff_fields(before, changes)},
+    )
     _commit(db)
     db.refresh(provider)
     return _provider_out(db, provider)
@@ -376,10 +380,14 @@ def update_model(db: Session, model_id: UUID, payload: ModelUpdate, actor: str) 
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from None
 
+    before = {field: getattr(model, field) for field in changes}
     for field, value in changes.items():
         setattr(model, field, value)
     model.updated_at = _now()
-    write_audit(db, actor, "llm_model_updated", entity_type="llm_model", entity_id=model.id, new=", ".join(sorted(changes)))
+    write_audit(
+        db, actor, "llm_model_updated", entity_type="llm_model", entity_id=model.id, new=", ".join(sorted(changes)),
+        details={"target": f"{provider.display_name} / {model.display_name}", "changed": diff_fields(before, changes)},
+    )
     _commit(db)
     db.refresh(model)
     return _model_out(model, provider)
@@ -469,16 +477,30 @@ def delete_provider(db: Session, provider_id: UUID, confirm: str, actor: str) ->
         )
         tenants = {a.tenant_id for a in allocations} | {r.tenant_id for r in provider_rows}
 
+        # The rows are about to be deleted, so each audit row keeps a copy of what was removed (never the key).
         for a in allocations:
             write_audit(
                 db, actor, "llm_alloc_deleted", tenant_id=a.tenant_id, entity_type="llm_allocation", entity_id=a.id,
                 old=f"{provider.provider_code}/{code_by_id[a.model_id]}",
+                details={"target": f"{provider.display_name} / {code_by_id[a.model_id]}", "removed": {"was_enabled": a.is_enabled, "token_limit": a.token_limit}},
             )
         for m in models:
-            write_audit(db, actor, "llm_model_deleted", entity_type="llm_model", entity_id=m.id, old=f"{provider.provider_code}/{m.model_code}")
+            write_audit(
+                db, actor, "llm_model_deleted", entity_type="llm_model", entity_id=m.id, old=f"{provider.provider_code}/{m.model_code}",
+                details={"target": f"{provider.display_name} / {m.display_name}", "removed": {"model_code": m.model_code, "was_active": m.is_active}},
+            )
         write_audit(
             db, actor, "llm_provider_deleted", entity_type="llm_provider", entity_id=provider.id,
             old=provider.provider_code, new=f"{len(models)} models, {len(tenants)} tenants",
+            details={
+                "target": provider.display_name,
+                "removed": {
+                    "provider_code": provider.provider_code,
+                    "models": [m.model_code for m in models],
+                    "tenants_affected": len(tenants),
+                    "tenant_token_limits": [{"tenant_id": r.tenant_id, "token_limit": r.token_limit, "was_enabled": r.is_enabled} for r in provider_rows],
+                },
+            },
         )
         result = DeleteResult(
             provider_code=provider.provider_code, models_deleted=len(models), allocations_deleted=len(allocations), tenants_affected=len(tenants)

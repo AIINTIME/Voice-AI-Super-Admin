@@ -86,6 +86,7 @@ def set_enabled(db: Session, tenant_id: UUID, provider: LlmProvider, on: bool, a
         write_audit(
             db, actor, "llm_palloc_enabled", tenant_id=tenant_id, entity_type="llm_provider_allocation", entity_id=row.id,
             old="off", new=provider.provider_code,
+            details={"target": provider.display_name, "enabled": {"old": False, "new": True}, "token_limit": row.token_limit},
         )
         return True
     if row is None or not row.is_enabled:
@@ -95,6 +96,7 @@ def set_enabled(db: Session, tenant_id: UUID, provider: LlmProvider, on: bool, a
     write_audit(
         db, actor, "llm_palloc_disabled", tenant_id=tenant_id, entity_type="llm_provider_allocation", entity_id=row.id,
         old=provider.provider_code, new="off",
+        details={"target": provider.display_name, "enabled": {"old": True, "new": False}, "token_limit_kept": row.token_limit},
     )
     return True
 
@@ -110,6 +112,7 @@ def set_limit(db: Session, tenant_id: UUID, provider: LlmProvider, token_limit: 
     write_audit(
         db, actor, "llm_palloc_limit", tenant_id=tenant_id, entity_type="llm_provider_allocation", entity_id=row.id,
         old=str(old), new=str(token_limit),
+        details={"target": provider.display_name, "token_limit": {"old": old, "new": token_limit}},
     )
     return True
 
@@ -131,5 +134,9 @@ def disable_for_all_tenants(db: Session, provider: LlmProvider, actor: str) -> i
         write_audit(
             db, actor, "llm_palloc_disabled", tenant_id=row.tenant_id, entity_type="llm_provider_allocation", entity_id=row.id,
             old=provider.provider_code, new="off",
+            details={
+                "target": provider.display_name, "enabled": {"old": True, "new": False}, "token_limit_kept": row.token_limit,
+                "cause": "the provider was switched off in Settings",
+            },
         )
     return len(rows)

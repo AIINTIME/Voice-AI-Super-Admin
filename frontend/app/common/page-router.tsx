@@ -10,6 +10,7 @@ import SettingsPage from "@/app/pages/settings";
 import ProfilePage from "@/app/pages/profile";
 import AiServiceConsolePage from "@/app/pages/ai-service-console";
 import SupportTicketsPage from "@/app/pages/support-tickets";
+import AuditLogsPage from "@/app/pages/audit-logs";
 import FounderOverviewPage from "@/app/pages/founder-overview";
 import FounderRevenuePage from "@/app/pages/founder-revenue";
 import FounderUnitEconomicsPage from "@/app/pages/founder-unit-economics";
@@ -28,6 +29,7 @@ const pageRoutes = {
   profile: { component: ProfilePage, title: "Profile | Super Admin" },
   "ai-service-console": { component: AiServiceConsolePage, title: "AI Service Console | Super Admin" },
   "support-tickets": { component: SupportTicketsPage, title: "Support Tickets | Super Admin" },
+  "audit-logs": { component: AuditLogsPage, title: "Audit Logs | Super Admin" },
   "founder-overview": { component: FounderOverviewPage, title: "Founder Overview | Super Admin" },
   "founder-revenue": { component: FounderRevenuePage, title: "Revenue & Usage | Super Admin" },
   "founder-unit-economics": { component: FounderUnitEconomicsPage, title: "Unit Economics & Targets | Super Admin" },

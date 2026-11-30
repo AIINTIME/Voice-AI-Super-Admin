@@ -71,6 +71,25 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   return (await response.json()) as T;
 }
 
+/** Fetches a file (an export) with the same sign-in as `request`. Returns the bytes and the file name the server chose. */
+export async function requestFile(path: string): Promise<{ blob: Blob; filename: string }> {
+  const token = typeof window === "undefined" ? null : sessionStorage.getItem(TOKEN_KEY);
+  const response = await fetch(`${API_URL}/api${path}`, { cache: "no-store", headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!response.ok) {
+    let detail = `Request failed (${response.status})`;
+    try {
+      const body = await response.json();
+      if (typeof body?.detail === "string") detail = body.detail;
+    } catch {
+      /* not JSON: keep the generic message */
+    }
+    throw new Error(detail);
+  }
+  const disposition = response.headers.get("content-disposition") ?? "";
+  const filename = /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? "audit-log";
+  return { blob: await response.blob(), filename };
+}
+
 export const listTenants = () => request<Tenant[]>("/tenants");
 
 /** The changes staged in the tenant panel. Both are optional, but at least one must be set. */
