@@ -220,5 +220,6 @@ def test_the_migration_lists_exactly_the_actions_the_model_lists():
 
     migration = load_migration(VERSIONS / "a4f1c8e2b937_sa_kb_details.py")
     assert set(migration.NEW_ACTIONS) == set(KB_ACTIONS)
-    assert set(migration.OLD_ACTIONS) | set(migration.NEW_ACTIONS) == set(ALL_ACTIONS)
+    # llm_balance_updated belongs to the token limit revision (q9c4e6a8b730), a separate branch. The merge revision r1d7f3a9c850 joins the two.
+    assert set(migration.OLD_ACTIONS) | set(migration.NEW_ACTIONS) == set(ALL_ACTIONS) - {"llm_balance_updated"}
     assert set(migration.OLD_ACTIONS).isdisjoint(KB_ACTIONS)

@@ -362,6 +362,64 @@ def test_the_limit_revision_keeps_the_actions_another_revision_added_to_the_chec
         assert sorted(c.execute(text("SELECT action FROM sa_audit_log")).scalars()) == ["kb_alloc_enabled", "kb_alloc_limits", "llm_palloc_limit"]
 
 
+def test_the_merge_revision_makes_the_audit_check_allow_every_action(make_database, engine):
+    """The knowledge base revision (a4f1c8e2b937) puts a FIXED list in the audit check and the token limit revision (q9c4e6a8b730) adds to it. Run in that
+    order on a fresh database, the fixed list takes llm_balance_updated out again. The merge revision r1d7f3a9c850 puts it back."""
+    import re
+
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+
+    from app.modules.tenants.models import ALL_ACTIONS
+    from tests.conftest import LATER_MIGRATIONS
+
+    def allowed(c):
+        definition = c.execute(text("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_sa_audit_log_action' AND conrelid = 'sa_audit_log'::regclass")).scalar()
+        return set(re.findall(r"'([a-z_]+)'", definition))
+
+    # The finished chain allows exactly what the code can write.
+    with engine.connect() as c:
+        assert allowed(c) == set(ALL_ACTIONS)
+
+    # Without the merge, the clash is real.
+    fresh = make_database("merge_clash", migrated=False)
+    steps = [load_migration(p) for p in MIGRATIONS + LATER_MIGRATIONS[:-1]]  # everything except the merge
+    for step in steps:
+        with fresh.begin() as connection:
+            with Operations.context(MigrationContext.configure(connection)):
+                step.upgrade()
+    with fresh.connect() as c:
+        assert "llm_balance_updated" not in allowed(c) and "kb_alloc_enabled" in allowed(c)
+    merge = load_migration(LATER_MIGRATIONS[-1])
+    with fresh.begin() as connection:
+        with Operations.context(MigrationContext.configure(connection)):
+            merge.upgrade()
+    with fresh.connect() as c:
+        assert allowed(c) == set(ALL_ACTIONS)
+    with fresh.begin() as c:
+        c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES (:i, 'a@b.c', 'llm_balance_updated', 1)"), {"i": str(uuid.uuid4())})
+
+    # Run again, or on a check that is already complete, it changes nothing. Its downgrade changes nothing either.
+    for run in (merge.upgrade, merge.downgrade, merge.upgrade):
+        with fresh.begin() as connection:
+            with Operations.context(MigrationContext.configure(connection)):
+                run()
+    with fresh.connect() as c:
+        assert allowed(c) == set(ALL_ACTIONS)
+
+
+def test_the_repo_has_one_alembic_head_after_the_merge():
+    """The merge revision joins the two heads (the knowledge base one and the token limit one)."""
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    from tests.conftest import VERSIONS
+
+    config = Config()
+    config.set_main_option("script_location", str(VERSIONS.parent))
+    assert ScriptDirectory.from_config(config).get_heads() == ["r1d7f3a9c850"]
+
+
 def test_the_limit_revision_goes_down_and_up_with_data(make_database):
     from alembic.migration import MigrationContext
     from alembic.operations import Operations

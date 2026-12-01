@@ -48,6 +48,9 @@ MIGRATIONS = [
 # Revisions after the audit log one. Kept apart: tests of older revisions use MIGRATIONS[-1] as "the audit log revision".
 LATER_MIGRATIONS = [
     VERSIONS / "a4f1c8e2b937_sa_kb_details.py",
+    # Joins the knowledge base revision and the token limit revision. Without it the knowledge base revision's fixed action list would
+    # take the token limit action out of the audit check again.
+    VERSIONS / "r1d7f3a9c850_merge_kb_and_token_limit_heads.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (
