@@ -20,7 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.audit import write_audit
+from app.core.audit import diff_fields, write_audit
 from app.core.crypto import CryptoError, decrypt_secret, encrypt_secret
 from app.modules.llm_registry import catalog
 from app.modules.llm_registry.models import LlmModel, LlmProvider
@@ -189,11 +189,15 @@ def setup_llm(db: Session, payload: SetupRequest, actor: str) -> SetupResult:
             write_audit(db, actor, "llm_provider_created", entity_type="llm_provider", entity_id=provider.id, new=provider.provider_code)
         else:
             changed_fields = {k: v for k, v in edit_fields.items() if getattr(provider, k) != v}
+            before = {k: getattr(provider, k) for k in changed_fields}
             for k, v in changed_fields.items():
                 setattr(provider, k, v)
             if changed_fields:
                 provider.updated_at = _now()
-                write_audit(db, actor, "llm_provider_updated", entity_type="llm_provider", entity_id=provider.id, new=", ".join(sorted(changed_fields)))
+                write_audit(
+                    db, actor, "llm_provider_updated", entity_type="llm_provider", entity_id=provider.id, new=", ".join(sorted(changed_fields)),
+                    details={"target": provider.display_name, "changed": diff_fields(before, changed_fields)},
+                )
 
         if typed_key is not None:
             try:

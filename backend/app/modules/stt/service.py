@@ -23,7 +23,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
-from app.core.audit import write_audit
+from app.core.audit import diff_fields, write_audit
 from app.core.crypto import CryptoError, encrypt_secret
 from app.modules.stt import access
 from app.modules.stt.schemas import BalanceInput
@@ -179,9 +179,13 @@ def apply_balance(db: Session, provider: SttProvider, balance: BalanceInput, act
     provider_alloc.check_pool(db, provider, value)  # strict: the tenants' amounts must still fit in the new balance
     old = balance_text(provider)
     old_unit = provider.balance_unit
+    before = {"unit": provider.balance_unit, "value": provider.balance_value, "amount_paid": provider.amount_paid, "currency": provider.amount_currency}
     provider.balance_unit, provider.balance_value, provider.amount_paid, provider.amount_currency = balance.unit, value, paid, balance.currency
     provider.balance_updated_at = provider.updated_at = _now()
-    write_audit(db, actor, "stt_balance_updated", entity_type="stt_provider", entity_id=provider.id, old=old, new=balance_text(provider))
+    write_audit(
+        db, actor, "stt_balance_updated", entity_type="stt_provider", entity_id=provider.id, old=old, new=balance_text(provider),
+        details={"target": provider.display_name, "balance": diff_fields(before, {"unit": balance.unit, "value": value, "amount_paid": paid, "currency": balance.currency})},
+    )
     if old_unit != balance.unit:
         provider_alloc.rename_unit(db, provider, actor)
     return True
@@ -254,10 +258,14 @@ def update_provider(db: Session, provider_id: UUID, payload: ProviderUpdate, act
         if clash is not None:
             db.rollback()
             raise _fail(status.HTTP_409_CONFLICT, f"A provider named {name} already exists")
+    before = {field: getattr(provider, field) for field in changes}
     for field, value in changes.items():
         setattr(provider, field, value)
     provider.updated_at = _now()
-    write_audit(db, actor, "stt_provider_updated", entity_type="stt_provider", entity_id=provider.id, new=", ".join(sorted(changes)))
+    write_audit(
+        db, actor, "stt_provider_updated", entity_type="stt_provider", entity_id=provider.id, new=", ".join(sorted(changes)),
+        details={"target": provider.display_name, "changed": diff_fields(before, changes)},
+    )
     _commit(db)
     db.refresh(provider)
     return provider_out(db, provider)
@@ -419,7 +427,10 @@ def remove_version(db: Session, provider: SttProvider, version: SttProviderVersi
     if count:
         raise _fail(status.HTTP_409_CONFLICT, f"{count} tenant allocation(s) still use models of the version {version.display_name}. Remove them first, or switch the models off instead")
     for m in models:
-        write_audit(db, actor, "stt_model_deleted", entity_type="stt_model", entity_id=m.id, old=_label(provider, m))
+        write_audit(
+            db, actor, "stt_model_deleted", entity_type="stt_model", entity_id=m.id, old=_label(provider, m),
+            details={"target": _label(provider, m), "removed": {"model_code": m.model_code, "was_active": m.is_active}},
+        )
     write_audit(db, actor, "stt_version_deleted", entity_type="stt_version", entity_id=version.id, old=f"{provider.display_name}/{version.version_code}", new=f"{len(models)} models")
     if ids:
         db.execute(delete(SttModel).where(SttModel.version_id == version.id))
@@ -458,10 +469,14 @@ def update_model(db: Session, model_id: UUID, payload: ModelUpdate, actor: str) 
     for field in ("display_name", "sort_order"):
         if field in changes and changes[field] is None:
             raise _fail(status.HTTP_422_UNPROCESSABLE_ENTITY, f"{field} cannot be empty")
+    before = {field: getattr(model, field) for field in changes}
     for field, value in changes.items():
         setattr(model, field, value)
     model.updated_at = _now()
-    write_audit(db, actor, "stt_model_updated", entity_type="stt_model", entity_id=model.id, new=", ".join(sorted(changes)))
+    write_audit(
+        db, actor, "stt_model_updated", entity_type="stt_model", entity_id=model.id, new=", ".join(sorted(changes)),
+        details={"target": _label(provider, model), "changed": diff_fields(before, changes)},
+    )
     _commit(db)
     db.refresh(model)
     return model_out(model, provider, _get_version(db, model.version_id))
@@ -501,7 +516,10 @@ def remove_model(db: Session, provider: SttProvider, model: SttModel, actor: str
     count = db.scalar(select(func.count(TenantSttAllocation.id)).where(TenantSttAllocation.model_id == model.id)) or 0
     if count:
         raise _fail(status.HTTP_409_CONFLICT, f"{count} tenant(s) still have this model. Remove it from them, or switch the model off instead")
-    write_audit(db, actor, "stt_model_deleted", entity_type="stt_model", entity_id=model.id, old=_label(provider, model))
+    write_audit(
+        db, actor, "stt_model_deleted", entity_type="stt_model", entity_id=model.id, old=_label(provider, model),
+        details={"target": _label(provider, model), "removed": {"model_code": model.model_code, "was_active": model.is_active}},
+    )
     db.execute(delete(SttModel).where(SttModel.id == model.id))
 
 
@@ -586,9 +604,23 @@ def delete_provider(db: Session, provider_id: UUID, confirm: str, actor: str) ->
                 f"{count} tenant allocation(s) still use this provider's models. Remove them first, or switch the provider off instead",
             )
         for m in models:
-            write_audit(db, actor, "stt_model_deleted", entity_type="stt_model", entity_id=m.id, old=_label(provider, m))
+            write_audit(
+            db, actor, "stt_model_deleted", entity_type="stt_model", entity_id=m.id, old=_label(provider, m),
+            details={"target": _label(provider, m), "removed": {"model_code": m.model_code, "was_active": m.is_active}},
+        )
         versions = _version_count(db, [provider.id]).get(provider.id, 0)
-        write_audit(db, actor, "stt_provider_deleted", entity_type="stt_provider", entity_id=provider.id, old=provider.display_name, new=f"{versions} versions, {len(models)} models")
+        tenant_rows = list(db.scalars(select(TenantSttProviderAllocation).where(TenantSttProviderAllocation.provider_id == provider.id)))
+        write_audit(
+            db, actor, "stt_provider_deleted", entity_type="stt_provider", entity_id=provider.id, old=provider.display_name, new=f"{versions} versions, {len(models)} models",
+            details={
+                "target": provider.display_name,
+                "removed": {
+                    "versions": versions,
+                    "models": [m.model_code for m in models],
+                    "tenants": [{"tenant_id": r.tenant_id, "amount": r.balance_value, "unit": r.balance_unit, "was_enabled": r.is_enabled} for r in tenant_rows],
+                },
+            },
+        )
         result = DeleteResult(provider_name=provider.display_name, versions_deleted=versions, models_deleted=len(models))
         if model_ids:
             db.execute(delete(SttModel).where(SttModel.provider_id == provider.id))

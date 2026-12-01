@@ -4,8 +4,8 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Blocks, Bot, Building2, ChartNoAxesColumn, ChartPie, ChevronsLeft, ChevronsRight, Coins, Headset, LayoutDashboard, LayoutGrid, ShieldAlert, SlidersHorizontal, User, Wallet } from "lucide-react";
-import { FOUNDER_CLIENT_PORTFOLIO_PATH, FOUNDER_OVERVIEW_PATH, FOUNDER_PRODUCT_STRATEGY_PATH, FOUNDER_REVENUE_PATH, FOUNDER_RISKS_PATH, FOUNDER_UNIT_ECONOMICS_PATH, getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_MODULES_PATH, SUPER_ADMIN_PATH, SUPER_ADMIN_PROFILE_PATH, SUPER_ADMIN_SETTINGS_PATH, SUPER_ADMIN_SUPPORT_TICKETS_PATH, SUPER_ADMIN_TOKENS_PATH } from "@/app/common/lib/routes";
+import { Blocks, Bot, Building2, ChartNoAxesColumn, ChartPie, ChevronsLeft, ChevronsRight, Coins, Headset, LayoutDashboard, LayoutGrid, ScrollText, ShieldAlert, SlidersHorizontal, User, Wallet } from "lucide-react";
+import { FOUNDER_CLIENT_PORTFOLIO_PATH, FOUNDER_OVERVIEW_PATH, FOUNDER_PRODUCT_STRATEGY_PATH, FOUNDER_REVENUE_PATH, FOUNDER_RISKS_PATH, FOUNDER_UNIT_ECONOMICS_PATH, getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_AUDIT_LOGS_PATH, SUPER_ADMIN_MODULES_PATH, SUPER_ADMIN_PATH, SUPER_ADMIN_PROFILE_PATH, SUPER_ADMIN_SETTINGS_PATH, SUPER_ADMIN_SUPPORT_TICKETS_PATH, SUPER_ADMIN_TOKENS_PATH } from "@/app/common/lib/routes";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
 
@@ -45,6 +45,7 @@ export function SuperAdminSidebar() {
       title: t("sidebar.section.platformSettings", "Platform Settings"),
       items: [
         { label: t("sidebar.nav.aiServiceConsole", "AI Service Console"), href: SUPER_ADMIN_SETTINGS_PATH, icon: Bot },
+        { label: t("sidebar.nav.auditLogs", "Audit Logs"), href: SUPER_ADMIN_AUDIT_LOGS_PATH, icon: ScrollText },
         { label: t("sidebar.nav.profile", "Profile"), href: SUPER_ADMIN_PROFILE_PATH, icon: User },
       ],
     },

@@ -148,6 +148,7 @@ def set_enabled(db: Session, tenant_id: UUID, provider: SttProvider, on: bool, a
         write_audit(
             db, actor, "stt_palloc_enabled", tenant_id=tenant_id, entity_type="stt_provider_allocation", entity_id=row.id,
             old="off", new=provider.display_name,
+            details={"target": provider.display_name, "enabled": {"old": False, "new": True}, "amount": row.balance_value, "unit": row.balance_unit},
         )
         return True
     if row is None or not row.is_enabled:
@@ -157,6 +158,7 @@ def set_enabled(db: Session, tenant_id: UUID, provider: SttProvider, on: bool, a
     write_audit(
         db, actor, "stt_palloc_disabled", tenant_id=tenant_id, entity_type="stt_provider_allocation", entity_id=row.id,
         old=provider.display_name, new="off",
+        details={"target": provider.display_name, "enabled": {"old": True, "new": False}, "amount_kept": row.balance_value, "unit": row.balance_unit},
     )
     return True
 
@@ -171,12 +173,14 @@ def set_limit(db: Session, tenant_id: UUID, provider_id: UUID, value: Decimal, a
         return False
     check_room(db, provider, tenant_id, value)
     old = f"{_n(row.balance_value)} {row.balance_unit or ''}".strip()
+    old_value = row.balance_value
     row.balance_unit = provider.balance_unit
     row.balance_value = value
     row.updated_at = _now()
     write_audit(
         db, actor, "stt_palloc_limit", tenant_id=tenant_id, entity_type="stt_provider_allocation", entity_id=row.id,
         old=old, new=f"{_n(value)} {provider.balance_unit or ''}".strip(),
+        details={"target": provider.display_name, "amount": {"old": old_value, "new": value}, "unit": provider.balance_unit},
     )
     return True
 
@@ -192,6 +196,10 @@ def disable_for_all_tenants(db: Session, provider: SttProvider, actor: str) -> i
         write_audit(
             db, actor, "stt_palloc_disabled", tenant_id=row.tenant_id, entity_type="stt_provider_allocation", entity_id=row.id,
             old=provider.display_name, new="off",
+            details={
+                "target": provider.display_name, "enabled": {"old": True, "new": False}, "amount_kept": row.balance_value, "unit": row.balance_unit,
+                "cause": "the provider was switched off in Settings",
+            },
         )
     return len(rows)
 
@@ -207,5 +215,6 @@ def rename_unit(db: Session, provider: SttProvider, actor: str) -> int:
         write_audit(
             db, actor, "stt_palloc_unit", tenant_id=row.tenant_id, entity_type="stt_provider_allocation", entity_id=row.id,
             old=old or "none", new=provider.balance_unit or "none",
+            details={"target": provider.display_name, "unit": {"old": old, "new": provider.balance_unit}, "amount_unchanged": row.balance_value},
         )
     return len(rows)

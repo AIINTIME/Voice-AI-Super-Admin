@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.llm_allocations.router import router as llm_allocations_router
 from app.modules.llm_registry.router import router as llm_registry_router
@@ -20,3 +21,4 @@ api_router.include_router(stt_router, prefix="/stt", tags=["stt registry"])
 api_router.include_router(stt_allocations_router, tags=["stt allocations"])
 api_router.include_router(tts_router, prefix="/tts", tags=["tts registry"])
 api_router.include_router(tts_allocations_router, tags=["tts allocations"])
+api_router.include_router(audit_router, prefix="/audit-logs", tags=["audit log"])

@@ -19,6 +19,7 @@ DROP_MIGRATION = VERSIONS / "l4c8d6f0b175_sa_stt_tts_drop_unused_columns.py"
 BALANCE_MIGRATION = VERSIONS / "m5d9e7a1c286_sa_stt_tts_provider_balance.py"
 PALLOC_MIGRATION = VERSIONS / "n6e0f8b2d397_sa_tenant_llm_provider_allocations.py"
 SPEECH_MIGRATION = VERSIONS / "o7f1a9c3e408_sa_tenant_speech_provider_allocations.py"
+AUDIT_MIGRATION = VERSIONS / "p8b3d5f7a621_sa_audit_log_iso.py"
 STT_TABLES = ("sa_stt_providers", "sa_stt_provider_versions", "sa_stt_models", "sa_tenant_stt_allocations")
 
 
@@ -127,6 +128,7 @@ def test_downgrade_then_upgrade_again_round_trips(make_database):
         c.execute(text(
             "INSERT INTO sa_audit_log (id, actor_email, action, tenant_id, created_at) VALUES ('22222222-2222-2222-2222-222222222222', 'a@b.c', 'llm_provider_created', NULL, 1)"
         ))
+    _one(engine, "downgrade", AUDIT_MIGRATION)  # the audit revision sits on top, and its triggers refuse the deletes of the older revisions
     _one(engine, "downgrade", SPEECH_MIGRATION)  # the provider step sits on the STT tables, so it goes first
     _one(engine, "downgrade", BALANCE_MIGRATION)  # the provider step needs the balance columns it adds back
     _one(engine, "downgrade", DROP_MIGRATION)  # the older steps need the columns it dropped
@@ -148,6 +150,7 @@ def test_downgrade_then_upgrade_again_round_trips(make_database):
     _one(engine, "upgrade", DROP_MIGRATION)
     _one(engine, "upgrade", BALANCE_MIGRATION)
     _one(engine, "upgrade", SPEECH_MIGRATION)
+    _one(engine, "upgrade", AUDIT_MIGRATION)
     assert set(STT_TABLES) <= _tables(engine)
     with engine.connect() as c:
         assert c.execute(text("SELECT count(*) FROM sa_stt_providers")).scalar() == 9
@@ -185,13 +188,15 @@ def test_the_audit_check_knows_every_stt_action_and_matches_the_model(engine):
     speech = load_migration(SPEECH_MIGRATION)
     stt_palloc = tuple(a for a in speech.SPEECH_PALLOC_ACTIONS if a.startswith("stt_"))
     assert tuple(migration.STT_ACTIONS) + tuple(versions.VERSION_ACTIONS) + ("stt_balance_updated",) + stt_palloc == STT_ACTIONS
-    assert set(speech.PRIOR_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) == set(ALL_ACTIONS)  # the newest check allows exactly what the model lists
+    audit = load_migration(AUDIT_MIGRATION)
+    assert set(audit.PRIOR_ACTIONS) | set(audit.AUDIT_ACTIONS) == set(ALL_ACTIONS)  # the newest check allows exactly what the model lists
+    assert set(speech.PRIOR_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) == set(audit.PRIOR_ACTIONS)
     palloc = load_migration(PALLOC_MIGRATION)
-    assert set(palloc.PRIOR_ACTIONS) | set(palloc.PALLOC_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) == set(ALL_ACTIONS)
-    assert set(balance.PRIOR_ACTIONS) | set(balance.BALANCE_ACTIONS) | set(palloc.PALLOC_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) == set(ALL_ACTIONS)
+    assert set(palloc.PRIOR_ACTIONS) | set(palloc.PALLOC_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) | set(audit.AUDIT_ACTIONS) == set(ALL_ACTIONS)
+    assert set(balance.PRIOR_ACTIONS) | set(balance.BALANCE_ACTIONS) | set(palloc.PALLOC_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) | set(audit.AUDIT_ACTIONS) == set(ALL_ACTIONS)
     assert tuple(versions.STT_ACTIONS) == tuple(migration.STT_ACTIONS) and tuple(versions.OLD_ACTIONS) == tuple(migration.OLD_ACTIONS)
     assert all(len(a) <= 32 for a in ALL_ACTIONS) and len(set(ALL_ACTIONS)) == len(ALL_ACTIONS)
-    assert set(migration.OLD_ACTIONS) | set(migration.STT_ACTIONS) | set(versions.VERSION_ACTIONS) | set(TTS_ACTIONS) | set(balance.BALANCE_ACTIONS) | set(palloc.PALLOC_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) == set(ALL_ACTIONS)
+    assert set(migration.OLD_ACTIONS) | set(migration.STT_ACTIONS) | set(versions.VERSION_ACTIONS) | set(TTS_ACTIONS) | set(balance.BALANCE_ACTIONS) | set(palloc.PALLOC_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) | set(audit.AUDIT_ACTIONS) == set(ALL_ACTIONS)
     with engine.begin() as c:
         for n, action in enumerate(ALL_ACTIONS):
             c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES (:i, 'a@b.c', :a, 1)"), {"i": str(uuid.uuid4()), "a": action})
@@ -384,6 +389,7 @@ def test_the_balance_migration_round_trips_and_removes_only_its_own_audit_rows(m
         c.execute(text(f"UPDATE sa_{kind}_providers SET balance_unit = 'minutes', balance_value = 5, amount_paid = 6, amount_currency = 'INR', balance_updated_at = now() WHERE display_name = 'OpenAI'"))
         for i, action in (("1", f"{kind}_balance_updated"), ("2", "llm_provider_created")):
             c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES (:i, 'a@b.c', :a, 1)"), {"i": i * 8 + "-1111-1111-1111-" + i * 12, "a": action})
+    _one(engine, "downgrade", AUDIT_MIGRATION)  # its triggers refuse the deletes the balance downgrade makes
     _one(engine, "downgrade", BALANCE_MIGRATION)
     assert not BALANCE_COLUMNS & _columns(engine, f"sa_{kind}_providers") and not BALANCE_COLUMNS & _columns(engine, "sa_tts_providers" if kind == "stt" else "sa_stt_providers")
     with engine.connect() as c:
@@ -392,6 +398,7 @@ def test_the_balance_migration_round_trips_and_removes_only_its_own_audit_rows(m
         with engine.begin() as c:
             c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES ('33333333-3333-3333-3333-333333333333', 'a@b.c', :a, 1)"), {"a": f"{kind}_balance_updated"})
     _one(engine, "upgrade", BALANCE_MIGRATION)
+    _one(engine, "upgrade", AUDIT_MIGRATION)
     assert BALANCE_COLUMNS <= _columns(engine, f"sa_{kind}_providers")
     with engine.connect() as c:
         assert c.execute(text(f"SELECT count(*) FROM sa_{kind}_providers WHERE balance_unit IS NOT NULL")).scalar() == 0  # the typed values are gone, the rows stay

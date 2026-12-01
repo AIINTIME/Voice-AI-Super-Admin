@@ -42,6 +42,7 @@ MIGRATIONS = [
     VERSIONS / "m5d9e7a1c286_sa_stt_tts_provider_balance.py",
     VERSIONS / "n6e0f8b2d397_sa_tenant_llm_provider_allocations.py",
     VERSIONS / "o7f1a9c3e408_sa_tenant_speech_provider_allocations.py",
+    VERSIONS / "p8b3d5f7a621_sa_audit_log_iso.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (
@@ -131,6 +132,8 @@ def engine(make_database):
 def clean(engine):
     """Every test starts with no allocations, models, tenants, extra audit rows, and the five seeded providers reset."""
     with engine.begin() as connection:
+        # The audit table refuses TRUNCATE (it is append-only). A test database is the one place the owner switches that off for a moment.
+        connection.execute(text("ALTER TABLE sa_audit_log DISABLE TRIGGER USER"))
         connection.execute(
             text(
                 "TRUNCATE sa_tenant_tts_provider_allocations, sa_tenant_stt_provider_allocations, sa_tenant_tts_allocations, sa_tts_models, sa_tts_provider_versions, sa_tenant_llm_provider_allocations, "
@@ -138,6 +141,7 @@ def clean(engine):
                 "sa_audit_log, tenants CASCADE"
             )
         )
+        connection.execute(text("ALTER TABLE sa_audit_log ENABLE TRIGGER USER"))
         # The nine seeded STT providers are made again, off, with no credential and in their original order. A provider has no code to
         # find it by, and a test may have renamed or deleted one, so all of them are replaced.
         connection.execute(text("DELETE FROM sa_stt_providers"))
@@ -173,6 +177,15 @@ def clean(engine):
                 "ON CONFLICT (provider_code) DO UPDATE SET display_name = EXCLUDED.display_name, sort_order = EXCLUDED.sort_order"
             )
         )
+
+
+@pytest.fixture(autouse=True)
+def no_refusal_rows(monkeypatch):
+    """The older tests are about business rules and count audit rows after a refused request. The middleware's refused-request rows are
+    switched off for them and tested on their own (tests/test_audit_requests.py turns them on)."""
+    from app.core import audit_context
+
+    monkeypatch.setattr(audit_context, "LOG_REFUSALS", False)
 
 
 @pytest.fixture()

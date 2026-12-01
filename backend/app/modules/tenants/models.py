@@ -1,5 +1,9 @@
-from sqlalchemy import BigInteger, CheckConstraint, Index, String
-from sqlalchemy.dialects.postgresql import JSONB
+import uuid
+from datetime import datetime
+
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, FetchedValue, Index, String, text
+from sqlalchemy.dialects.postgresql import INET, JSONB
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -119,24 +123,43 @@ TTS_ACTIONS = (
     "tts_palloc_unit",
 )
 
-ALL_ACTIONS = TENANT_ACTIONS + LLM_ACTIONS + STT_ACTIONS + TTS_ACTIONS
+# Audit trail actions. change_refused is one refused or failed request (the reason is in the row). audit_exported is one export of the log.
+AUDIT_ACTIONS = (
+    "change_refused",
+    "audit_exported",
+)
+
+ALL_ACTIONS = TENANT_ACTIONS + LLM_ACTIONS + STT_ACTIONS + TTS_ACTIONS + AUDIT_ACTIONS
 _ACTION_CHECK = "action IN (" + ",".join(f"'{a}'" for a in ALL_ACTIONS) + ")"
+
+OUTCOMES = ("success", "refused", "failure")
 
 
 class AuditLog(Base):
     """What the Super Admin did to a tenant, a provider, a model or an allocation. Never holds a password or an API key.
-    Owned by the Super Admin backend.
+    Owned by the Super Admin backend. Append-only: the database refuses UPDATE, DELETE and TRUNCATE.
 
     For page_enabled and page_disabled, new_value is the page name and `snapshot` holds the state of every page after that
     save ({"save_id": ..., "pages": {"<page key>": true or false}}). Other actions leave `snapshot` empty.
     tenant_id is empty for platform-level events (a provider or a model). entity_type and entity_id say which record changed.
+
+    ISO/IEC 27002:2022 8.15 record: who (actor_email, actor_id, actor_role, actor_type), what (action, category, details with the full
+    before and after), when (occurred_at, UTC, from the database clock), from where (source_ip, user_agent, request_id), whether it
+    worked (outcome, reason). seq, occurred_at, created_at, prev_hash and row_hash are set by a database trigger, not by the app:
+    row_hash chains each row to the one before it, and sa_audit_verify() names the first row that no longer fits.
     """
 
     __tablename__ = "sa_audit_log"
     __table_args__ = (
         CheckConstraint(_ACTION_CHECK, name="ck_sa_audit_log_action"),
+        CheckConstraint("outcome IN ('success','refused','failure')", name="ck_sa_audit_log_outcome"),
+        CheckConstraint("actor_type IN ('user','system')", name="ck_sa_audit_log_actor_type"),
         Index("idx_sa_audit_log_tenant_id", "tenant_id"),
         Index("idx_sa_audit_log_created_at", "created_at"),
+        Index("uq_sa_audit_log_seq", "seq", unique=True),
+        Index("idx_sa_audit_log_entity", "entity_type", "entity_id"),
+        Index("idx_sa_audit_log_request_id", "request_id"),
+        Index("idx_sa_audit_log_category", "category"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
@@ -149,3 +172,21 @@ class AuditLog(Base):
     new_value: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[int] = mapped_column(BigInteger, nullable=False)
     snapshot: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    # Set by the database trigger on insert. The app leaves them out (FetchedValue), and anything it sends is overwritten.
+    seq: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=FetchedValue())
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=FetchedValue())
+    prev_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, server_default=FetchedValue())
+    row_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, server_default=FetchedValue())
+    # Set by the app.
+    category: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    outcome: Mapped[str] = mapped_column(String(10), nullable=False, server_default="success")
+    reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    actor_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    actor_role: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    actor_type: Mapped[str] = mapped_column(String(10), nullable=False, server_default="user")
+    source_ip: Mapped[str | None] = mapped_column(INET, nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    request_id: Mapped[uuid.UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    details: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    app_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    is_legacy: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
