@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -43,12 +44,16 @@ class LlmProvider(Base):
             "credit_available_status IN ('available','exhausted','unknown')", name="ck_sa_llm_providers_credit_status"
         ),
         CheckConstraint("key_status IN ('unchecked','valid','rejected')", name="ck_sa_llm_providers_key_status"),
+        CheckConstraint("token_limit IS NULL OR token_limit >= 0", name="ck_sa_llm_providers_token_limit"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     provider_code: Mapped[str] = mapped_column(String(50), nullable=False)
     display_name: Mapped[str] = mapped_column(String(100), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The provider's token limit, set in Settings: ONE total shared by all its models. All tenants together cannot be given more than this
+    # (llm_allocations/providers.py enforces it). NULL means no limit is set yet, and then no tenant can be given tokens from the provider.
+    token_limit: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     credential_name: Mapped[str | None] = mapped_column(String(100), nullable=True)

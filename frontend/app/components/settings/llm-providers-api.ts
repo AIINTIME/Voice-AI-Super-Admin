@@ -21,6 +21,8 @@ export interface LlmProvider {
   last_validated_at: string | null;
   credit_available_status: CreditStatus;
   credit_status_checked_at: string | null;
+  /** The provider's token limit, shared by all its models and by all tenants together. Null until one is set. */
+  token_limit: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -94,8 +96,9 @@ export interface SetupModelInput {
 /** Add or edit an LLM. Send provider_id for an existing provider, or provider for a new one. */
 export interface SetupInput {
   provider_id?: string;
-  provider?: { provider_code: string; display_name: string; description?: string | null };
-  provider_edit?: { display_name?: string };
+  provider?: { provider_code: string; display_name: string; description?: string | null; token_limit?: number };
+  /** token_limit cannot be set below what tenants already hold: the server refuses it and says how much they hold. */
+  provider_edit?: { display_name?: string; token_limit?: number };
   /** Needed for a new provider and for one without a key. Leave out to keep the stored key. */
   api_key?: string | null;
   /** A label for the key, for example "Production". Only used when a key is sent. */

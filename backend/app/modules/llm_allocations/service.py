@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -278,8 +278,8 @@ def save_tenant_models(db: Session, tenant_id: UUID, wanted: dict[UUID, bool], a
             unknown_providers = [str(i) for i in wanted_providers if i not in known]
             if unknown_providers:
                 raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Unknown provider: {', '.join(unknown_providers)}")
-            for provider_id, on in wanted_providers.items():
-                provider_alloc.set_enabled(db, tenant_id, known[provider_id], on, actor)
+            for provider_id in sorted(wanted_providers):  # a fixed order, so two saves cannot wait on each other in a circle
+                provider_alloc.set_enabled(db, tenant_id, known[provider_id], wanted_providers[provider_id], actor)
 
         models = {m.id: m for m in db.scalars(select(LlmModel).where(LlmModel.id.in_(list(wanted))))} if wanted else {}
         unknown = [str(i) for i in wanted if i not in models]
@@ -353,10 +353,22 @@ def list_tenant_limits(db: Session, tenant_id: UUID) -> TenantLimitsOut:
     by_provider: dict[UUID, list[LimitModel]] = {}
     for model_id, name, provider_id in given:
         by_provider.setdefault(provider_id, []).append(LimitModel(model_id=model_id, display_name=name))
+    # What every tenant that has the provider switched on holds, for the "given" and "left" of the provider's limit.
+    totals = {
+        provider_id: int(total or 0)
+        for provider_id, total in db.execute(
+            select(TenantLlmProviderAllocation.provider_id, func.sum(TenantLlmProviderAllocation.token_limit))
+            .where(TenantLlmProviderAllocation.is_enabled)
+            .group_by(TenantLlmProviderAllocation.provider_id)
+        )
+    }
     providers = [
         ProviderLimitOut(
             provider_id=p.id, provider_code=p.provider_code, provider_name=p.display_name,
             models=by_provider.get(p.id, []), token_limit=row.token_limit,
+            account_limit=p.token_limit,
+            given_total=totals.get(p.id, 0),
+            left=max(p.token_limit - totals.get(p.id, 0), 0) if p.token_limit is not None else None,
         )
         for row, p in rows
     ]
@@ -376,8 +388,8 @@ def save_tenant_limits(db: Session, tenant_id: UUID, limits: dict[UUID, int], ac
         unknown = [str(i) for i in limits if i not in known]
         if unknown:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Unknown provider: {', '.join(unknown)}")
-        for provider_id, token_limit in limits.items():
-            provider_alloc.set_limit(db, tenant_id, known[provider_id], token_limit, actor)
+        for provider_id in sorted(limits):  # a fixed order, so two saves cannot wait on each other in a circle
+            provider_alloc.set_limit(db, tenant_id, known[provider_id], limits[provider_id], actor)
         db.commit()
     except Exception:
         db.rollback()

@@ -43,6 +43,7 @@ MIGRATIONS = [
     VERSIONS / "n6e0f8b2d397_sa_tenant_llm_provider_allocations.py",
     VERSIONS / "o7f1a9c3e408_sa_tenant_speech_provider_allocations.py",
     VERSIONS / "p8b3d5f7a621_sa_audit_log_iso.py",
+    VERSIONS / "q9c4e6a8b730_sa_llm_provider_token_limit.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (
@@ -58,6 +59,8 @@ ACTOR = "super@example.com"
 # The balance every test provider starts with, so a test about something else is not stopped by the "balance is needed" rule.
 DEFAULT_BALANCE = {"unit": "credits", "value": "100", "amount_paid": "10", "currency": "USD"}
 DEFAULT_URL = "https://api.example.com/v1"
+# The token limit every test LLM provider gets from `world.activate_provider`, so tests about other things are not stopped by the pool rule.
+POOL = 10**15
 TEST_KEY = base64.b64encode(bytes(range(32))).decode()
 
 # What exists before the migration: the SaaS tenants table and sa_audit_log as the previous revision left it.
@@ -162,7 +165,8 @@ def clean(engine):
         connection.execute(
             text(
                 "UPDATE sa_llm_providers SET is_active = false, encrypted_api_key = NULL, encryption_nonce = NULL, "
-                "credential_name = NULL, last_validated_at = NULL, credit_available_status = 'unknown', credit_status_checked_at = NULL, key_status = 'unchecked'"
+                "credential_name = NULL, last_validated_at = NULL, credit_available_status = 'unknown', credit_status_checked_at = NULL, key_status = 'unchecked', "
+                "token_limit = NULL"
             )
         )
         # A test may have deleted a seeded provider (hard delete). Put back any that are missing, and the seeded names and URLs.
@@ -258,13 +262,18 @@ def world(engine, app_client):
         w.tenant_b = connection.execute(text("INSERT INTO tenants (name) VALUES ('B') RETURNING id")).scalar()
         w.provider = connection.execute(text("SELECT id FROM sa_llm_providers WHERE provider_code = 'openai'")).scalar()
 
-    def activate_provider(provider_id=None, key="sk-test-SECRETVALUE123"):
-        """Add the key. The first key switches the provider on by itself. A provider switched off by hand is switched back on."""
+    def activate_provider(provider_id=None, key="sk-test-SECRETVALUE123", pool=POOL):
+        """Add the key. The first key switches the provider on by itself. A provider switched off by hand is switched back on.
+        The provider also gets a big token limit straight in the database (no audit row), so a test about something else is not stopped by the
+        rule that a provider with no limit gives no tokens. Pass pool=None to leave it empty."""
         pid = provider_id or w.provider
         response = app_client.put(f"/api/llm/providers/{pid}/credential", json={"api_key": key})
         assert response.status_code == 200, response.text
         if not response.json()["is_active"]:
             assert app_client.patch(f"/api/llm/providers/{pid}/status", json={"is_active": True}).status_code == 200
+        if pool is not None:
+            with engine.begin() as connection:
+                connection.execute(text("UPDATE sa_llm_providers SET token_limit = :v WHERE id = :p"), {"v": pool, "p": pid})
 
     def make_model(code="gpt-test", provider_id=None, url=DEFAULT_URL, **extra):
         body = {"provider_id": str(provider_id or w.provider), "model_code": code, "display_name": code, "api_base_url": url, **extra}

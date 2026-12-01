@@ -14,6 +14,7 @@ from app.modules.llm_registry.validators import UnsafeUrlError, check_base_url_s
 CreditStatus = Literal["available", "exhausted", "unknown"]
 KeyStatus = Literal["unchecked", "valid", "rejected"]
 MAX_URLS_PER_REQUEST = 10
+MAX_TOKEN_LIMIT = 9_000_000_000_000_000_000  # stays inside BIGINT. The same number as llm_allocations/schemas.py.
 
 
 def _clean_url(value: str | None) -> str | None:
@@ -41,6 +42,8 @@ class ProviderCreate(BaseModel):
     sort_order: int = Field(default=0, ge=0, le=100000)
     # A provider switches on when its first key is added, so a new one is always created off.
     is_active: bool = False
+    # The provider's token limit, shared by all its models and by all tenants together. Left out, none is set yet.
+    token_limit: int | None = Field(default=None, ge=0, le=MAX_TOKEN_LIMIT)
 
 
 class ProviderUpdate(BaseModel):
@@ -52,6 +55,8 @@ class ProviderUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     sort_order: int | None = Field(default=None, ge=0, le=100000)
     credit_available_status: CreditStatus | None = None
+    # Cannot be set below what tenants already hold. Sending null is refused: a limit is changed, not cleared.
+    token_limit: int | None = Field(default=None, ge=0, le=MAX_TOKEN_LIMIT)
 
 
 class StatusRequest(BaseModel):
@@ -86,6 +91,8 @@ class ProviderOut(BaseModel):
     last_validated_at: datetime | None
     credit_available_status: CreditStatus
     credit_status_checked_at: datetime | None
+    # The provider's token limit from Settings, shared by all its models and by all tenants together. None until one is set.
+    token_limit: int | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -196,6 +203,8 @@ class SetupNewProvider(BaseModel):
     provider_code: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{1,49}$")
     display_name: str = Field(min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=2000)
+    # The screen needs it. The API accepts it empty: a provider with no limit simply cannot give tenants tokens yet.
+    token_limit: int | None = Field(default=None, ge=0, le=MAX_TOKEN_LIMIT)
 
 
 class SetupProviderEdit(BaseModel):
@@ -205,6 +214,8 @@ class SetupProviderEdit(BaseModel):
 
     display_name: str | None = Field(default=None, min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=2000)
+    # Cannot be set below what tenants already hold.
+    token_limit: int | None = Field(default=None, ge=0, le=MAX_TOKEN_LIMIT)
 
 
 class SetupModel(BaseModel):

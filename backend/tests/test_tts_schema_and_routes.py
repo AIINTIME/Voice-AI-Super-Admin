@@ -17,6 +17,7 @@ BALANCE_MIGRATION = VERSIONS / "m5d9e7a1c286_sa_stt_tts_provider_balance.py"
 PALLOC_MIGRATION = VERSIONS / "n6e0f8b2d397_sa_tenant_llm_provider_allocations.py"
 SPEECH_MIGRATION = VERSIONS / "o7f1a9c3e408_sa_tenant_speech_provider_allocations.py"
 AUDIT_MIGRATION = VERSIONS / "p8b3d5f7a621_sa_audit_log_iso.py"
+POOL_MIGRATION = VERSIONS / "q9c4e6a8b730_sa_llm_provider_token_limit.py"
 TTS_TABLES = ("sa_tts_providers", "sa_tts_provider_versions", "sa_tts_models", "sa_tenant_tts_allocations")
 
 
@@ -76,6 +77,7 @@ def test_downgrade_then_upgrade_again_round_trips(make_database):
             c.execute(text(
                 "INSERT INTO sa_audit_log (id, actor_email, action, tenant_id, created_at) VALUES (:i, 'a@b.c', :a, NULL, 1)"), {"i": i * 8 + "-1111-1111-1111-" + i * 12, "a": action}
             )
+    _one(engine, "downgrade", POOL_MIGRATION)  # the token limit revision sits on top of the audit one
     _one(engine, "downgrade", AUDIT_MIGRATION)  # the audit revision sits on top, and its triggers refuse the deletes of the older revisions
     _one(engine, "downgrade", SPEECH_MIGRATION)  # the provider step sits on the TTS tables, so it goes first
     _one(engine, "downgrade", BALANCE_MIGRATION)  # the provider step needs the balance columns it adds back
@@ -94,6 +96,7 @@ def test_downgrade_then_upgrade_again_round_trips(make_database):
     _one(engine, "upgrade", BALANCE_MIGRATION)
     _one(engine, "upgrade", SPEECH_MIGRATION)
     _one(engine, "upgrade", AUDIT_MIGRATION)
+    _one(engine, "upgrade", POOL_MIGRATION)
     assert set(TTS_TABLES) <= _tables(engine)
     with engine.connect() as c:
         assert c.execute(text("SELECT count(*) FROM sa_tts_providers")).scalar() == 9
@@ -103,6 +106,7 @@ def test_the_upgrade_does_not_change_the_stt_tables_or_double_the_seed(make_data
     engine = make_database("seedonce")
     with engine.connect() as c:
         before = c.execute(text("SELECT count(*) FROM sa_stt_providers")).scalar()
+    _one(engine, "downgrade", POOL_MIGRATION)  # the token limit revision sits on top of the audit one
     _one(engine, "downgrade", AUDIT_MIGRATION)
     _one(engine, "downgrade", SPEECH_MIGRATION)
     _one(engine, "downgrade", BALANCE_MIGRATION)
@@ -113,6 +117,7 @@ def test_the_upgrade_does_not_change_the_stt_tables_or_double_the_seed(make_data
     _one(engine, "upgrade", BALANCE_MIGRATION)
     _one(engine, "upgrade", SPEECH_MIGRATION)
     _one(engine, "upgrade", AUDIT_MIGRATION)
+    _one(engine, "upgrade", POOL_MIGRATION)
     with engine.connect() as c:
         assert c.execute(text("SELECT count(*) FROM sa_stt_providers")).scalar() == before
         assert c.execute(text("SELECT count(*) FROM sa_tts_providers")).scalar() == 9
@@ -140,13 +145,15 @@ def test_the_audit_check_knows_every_tts_action_and_matches_the_model(engine):
     tts_palloc = tuple(a for a in speech.SPEECH_PALLOC_ACTIONS if a.startswith("tts_"))
     assert tuple(migration.TTS_ACTIONS) + ("tts_balance_updated",) + tts_palloc == TTS_ACTIONS
     audit = load_migration(AUDIT_MIGRATION)
-    assert set(audit.PRIOR_ACTIONS) | set(audit.AUDIT_ACTIONS) == set(ALL_ACTIONS)
+    pool = load_migration(POOL_MIGRATION)
+    assert set(pool.PRIOR_ACTIONS) | set(pool.POOL_ACTIONS) == set(ALL_ACTIONS)
+    assert set(audit.PRIOR_ACTIONS) | set(audit.AUDIT_ACTIONS) == set(pool.PRIOR_ACTIONS)
     assert set(speech.PRIOR_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) == set(audit.PRIOR_ACTIONS)
     palloc = load_migration(PALLOC_MIGRATION)
-    assert set(palloc.PRIOR_ACTIONS) | set(palloc.PALLOC_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) | set(audit.AUDIT_ACTIONS) == set(ALL_ACTIONS)
+    assert set(palloc.PRIOR_ACTIONS) | set(palloc.PALLOC_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) | set(audit.AUDIT_ACTIONS) | set(pool.POOL_ACTIONS) == set(ALL_ACTIONS)
     assert set(migration.OLD_ACTIONS) >= set(STT_ACTIONS) - {a for a in STT_ACTIONS if "balance" in a or "palloc" in a}  # the TTS migration keeps every STT action the check then allowed
     assert all(len(a) <= 32 for a in ALL_ACTIONS) and len(set(ALL_ACTIONS)) == len(ALL_ACTIONS)
-    assert set(migration.OLD_ACTIONS) | set(migration.TTS_ACTIONS) | set(balance.BALANCE_ACTIONS) | set(palloc.PALLOC_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) | set(audit.AUDIT_ACTIONS) == set(ALL_ACTIONS)
+    assert set(migration.OLD_ACTIONS) | set(migration.TTS_ACTIONS) | set(balance.BALANCE_ACTIONS) | set(palloc.PALLOC_ACTIONS) | set(speech.SPEECH_PALLOC_ACTIONS) | set(audit.AUDIT_ACTIONS) | set(pool.POOL_ACTIONS) == set(ALL_ACTIONS)
     with engine.begin() as c:
         for n, action in enumerate(ALL_ACTIONS):
             c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES (:i, 'a@b.c', :a, 1)"), {"i": str(uuid.uuid4()), "a": action})

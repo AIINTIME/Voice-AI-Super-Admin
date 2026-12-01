@@ -79,9 +79,30 @@ def _provider_out(db: Session, p: LlmProvider, urls: dict[UUID, list[str]] | Non
         last_validated_at=p.last_validated_at,
         credit_available_status=p.credit_available_status,  # type: ignore[arg-type]
         credit_status_checked_at=p.credit_status_checked_at,
+        token_limit=p.token_limit,
         created_at=p.created_at,
         updated_at=p.updated_at,
     )
+
+
+def apply_token_limit(db: Session, provider: LlmProvider, value: int, actor: str, creating: bool = False) -> bool:
+    """Set the token limit of a locked provider row (Settings). The caller commits. Returns True when it changed: the same number again changes
+    nothing and writes no audit row.
+
+    The limit is a fixed pool that tenants share: it cannot be set below what tenants already hold (409)."""
+    if provider.token_limit == value:
+        return False
+    if not creating:
+        provider_alloc.check_pool(db, provider, value)  # strict: the tenants' amounts must still fit
+    old = provider.token_limit
+    provider.token_limit = value
+    provider.updated_at = _now()
+    write_audit(
+        db, actor, "llm_balance_updated", entity_type="llm_provider", entity_id=provider.id,
+        old=str(old) if old is not None else "none", new=str(value),
+        details={"target": provider.display_name, "token_limit": {"old": old, "new": value}},
+    )
+    return True
 
 
 def _model_out(m: LlmModel, p: LlmProvider) -> ModelOut:
@@ -153,6 +174,8 @@ def create_provider(db: Session, payload: ProviderCreate, actor: str) -> Provide
         db.add(provider)
         db.flush()
         write_audit(db, actor, "llm_provider_created", entity_type="llm_provider", entity_id=provider.id, new=provider.provider_code)
+        if payload.token_limit is not None:
+            apply_token_limit(db, provider, payload.token_limit, actor, creating=True)
         _commit(db)
     except IntegrityError:
         db.rollback()
@@ -166,21 +189,26 @@ def update_provider(db: Session, provider_id: UUID, payload: ProviderUpdate, act
     changes = payload.model_dump(exclude_unset=True)
     if not changes:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="There is nothing to save")
-    for field in ("display_name", "sort_order"):
+    for field in ("display_name", "sort_order", "token_limit"):
         if field in changes and changes[field] is None:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"{field} cannot be empty")
     if "credit_available_status" in changes:
         if changes["credit_available_status"] is None:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="credit_available_status cannot be empty")
-        provider.credit_status_checked_at = _now()
-    before = {field: getattr(provider, field) for field in changes}
-    for field, value in changes.items():
-        setattr(provider, field, value)
-    provider.updated_at = _now()
-    write_audit(
-        db, actor, "llm_provider_updated", entity_type="llm_provider", entity_id=provider.id, new=", ".join(sorted(changes)),
-        details={"target": provider.display_name, "changed": diff_fields(before, changes)},
-    )
+    new_limit = changes.pop("token_limit", None)  # the limit has its own rule (the pool) and its own audit row
+    if new_limit is not None:
+        apply_token_limit(db, provider, new_limit, actor)
+    if changes:
+        if "credit_available_status" in changes:
+            provider.credit_status_checked_at = _now()
+        before = {field: getattr(provider, field) for field in changes}
+        for field, value in changes.items():
+            setattr(provider, field, value)
+        provider.updated_at = _now()
+        write_audit(
+            db, actor, "llm_provider_updated", entity_type="llm_provider", entity_id=provider.id, new=", ".join(sorted(changes)),
+            details={"target": provider.display_name, "changed": diff_fields(before, changes)},
+        )
     _commit(db)
     db.refresh(provider)
     return _provider_out(db, provider)
@@ -496,6 +524,7 @@ def delete_provider(db: Session, provider_id: UUID, confirm: str, actor: str) ->
                 "target": provider.display_name,
                 "removed": {
                     "provider_code": provider.provider_code,
+                    "token_limit": provider.token_limit,
                     "models": [m.model_code for m in models],
                     "tenants_affected": len(tenants),
                     "tenant_token_limits": [{"tenant_id": r.tenant_id, "token_limit": r.token_limit, "was_enabled": r.is_enabled} for r in provider_rows],

@@ -92,6 +92,7 @@ _OWN = {
     "tts_version_deleted": "deleted a TTS version",
     # tokens, credits and minutes
     "llm_palloc_limit": "set the token total of the LLM provider for {tenant}",
+    "llm_balance_updated": "set the token limit of the LLM provider",
     "stt_palloc_limit": "set the credits or minutes of the STT provider for {tenant}",
     "tts_palloc_limit": "set the credits or minutes of the TTS provider for {tenant}",
     "stt_palloc_unit": "changed the unit of the STT provider for {tenant}, because the unit changed in Settings",

@@ -61,6 +61,7 @@ function seed(kind: SettingsKind, options: ModelOption[]): Store {
         last_validated_at: iso(60 * 24),
         credit_available_status: "available",
         credit_status_checked_at: iso(60 * 24),
+        token_limit: null,
         created_at: iso(60 * 24 * 7),
         updated_at: iso(60 * 24),
       };
@@ -212,6 +213,7 @@ export function createSampleApi(kind: Exclude<SettingsKind, "llm">): ProviderSet
           last_validated_at: iso(),
           credit_available_status: "available",
           credit_status_checked_at: iso(),
+          token_limit: null,
           created_at: iso(),
           updated_at: iso(),
         };

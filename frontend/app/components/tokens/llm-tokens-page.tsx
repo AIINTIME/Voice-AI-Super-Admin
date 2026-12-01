@@ -10,7 +10,7 @@ import { Tag } from "@/app/components/agent-studio/controls";
 import { TopBar } from "@/app/components/layout/top-bar";
 import { Modal } from "@/app/components/modal";
 import { PermissionActions } from "@/app/components/permission-actions";
-import { LLM_TOKEN_STEP, MAX_LLM_TOKENS, changedLimits, limitsDirty, limitsMap, providersWithLimit, totalLimit } from "@/app/components/tokens/llm-limits-view";
+import { changedLimits, limitsDirty, limitsMap, maxFor, poolNote, providersWithLimit, stepFor, totalLimit } from "@/app/components/tokens/llm-limits-view";
 import { TokenProviderRow } from "@/app/components/tokens/token-provider-row";
 import { TokenSummaryCard } from "@/app/components/tokens/token-summary-card";
 import { TenantSwitcher, tenantItems } from "@/app/components/tenants/tenant-switcher";
@@ -266,11 +266,16 @@ export function LlmTokensPage({ tabs, panelId, labelledBy }: { tabs: ReactNode; 
                         onToggleEditing={() => toggleEditing(p.provider_id)}
                         onTogglePayAsYouGo={() => undefined}
                         formatNumber={formatNumber}
-                        max={MAX_LLM_TOKENS}
-                        step={LLM_TOKEN_STEP}
+                        max={maxFor(p)}
+                        step={stepFor(maxFor(p))}
                         showUsage={false}
                         showPayAsYouGo={false}
                         noModelsText={t("superAdmin.tokens.llm.noModels", "No model given yet")}
+                        poolNote={
+                          p.account_limit == null
+                            ? t("superAdmin.tokens.llm.noLimit", "No token limit in Settings yet. Set it there first (Settings > LLMs).")
+                            : poolNote(p, formatNumber)
+                        }
                       />
                     ))}
                   </ul>

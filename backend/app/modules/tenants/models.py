@@ -47,6 +47,7 @@ LLM_ACTIONS = (
     "llm_palloc_enabled",
     "llm_palloc_disabled",
     "llm_palloc_limit",
+    "llm_balance_updated",
 )
 
 # STT registry actions. Each is 32 characters or fewer, because the column is VARCHAR(32).

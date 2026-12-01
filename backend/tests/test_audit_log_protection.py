@@ -277,8 +277,12 @@ def test_the_category_function_matches_the_app_for_every_action(engine):
 
 
 # ------------------------------------------------------------------ the upgrade and the downgrade with data
+# The audit revision is not the newest any more: the token limit revision sits on top of it.
+AUDIT_INDEX = next(i for i, p in enumerate(MIGRATIONS) if p.name.startswith("p8b3d5f7a621"))
+
+
 def upgrade_to_before_audit_revision(engine) -> None:
-    for path in MIGRATIONS[:-1]:
+    for path in MIGRATIONS[:AUDIT_INDEX]:
         migration = load_migration(path)
         with engine.begin() as connection:
             with Operations.context(MigrationContext.configure(connection)):
@@ -297,7 +301,7 @@ def test_existing_rows_are_kept_marked_legacy_and_chained(make_database):
                 text("INSERT INTO sa_audit_log (id, actor_email, action, tenant_id, old_value, new_value, created_at) VALUES (:i, 'old@x.y', :a, NULL, 'o', 'n', :t)"),
                 {"i": row_id, "a": action, "t": 1_700_000_000 + n * 10},
             )
-    migration = load_migration(MIGRATIONS[-1])
+    migration = load_migration(MIGRATIONS[AUDIT_INDEX])
     with engine.begin() as connection:
         with Operations.context(MigrationContext.configure(connection)):
             migration.upgrade()
@@ -335,15 +339,18 @@ def test_the_downgrade_removes_rows_with_the_two_new_actions(make_database):
         put(c, "change_refused")
         put(c, "audit_exported")
         keep = put(c, "llm_key_set")
-    migration = load_migration(MIGRATIONS[-1])  # only this revision, so the older revisions keep their own rows
-    with engine.begin() as connection:
-        with Operations.context(MigrationContext.configure(connection)):
-            migration.downgrade()
+    # Only the audit revision and the one on top of it, so the older revisions keep their own rows.
+    pool_migration, audit_migration = load_migration(MIGRATIONS[AUDIT_INDEX + 1]), load_migration(MIGRATIONS[AUDIT_INDEX])
+    for migration in (pool_migration, audit_migration):
+        with engine.begin() as connection:
+            with Operations.context(MigrationContext.configure(connection)):
+                migration.downgrade()
     with engine.connect() as c:
         assert c.execute(text("SELECT id FROM sa_audit_log")).scalars().all() == [keep]
-    with engine.begin() as connection:
-        with Operations.context(MigrationContext.configure(connection)):
-            migration.upgrade()
+    for migration in (audit_migration, pool_migration):
+        with engine.begin() as connection:
+            with Operations.context(MigrationContext.configure(connection)):
+                migration.upgrade()
     with engine.connect() as c:
         assert verify(c)["ok"] is True
 

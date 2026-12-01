@@ -28,9 +28,26 @@ export const totalLimit = (draft: Record<string, number>, providerIds: string[])
 /** How many providers have a number above zero. */
 export const providersWithLimit = (draft: Record<string, number>, providerIds: string[]): number => providerIds.filter((id) => (draft[id] ?? 0) > 0).length;
 
-/** The most the box accepts and the amount one arrow moves. These are screen limits only; the database allows far more. */
-export const MAX_LLM_TOKENS = 10_000_000;
-export const LLM_TOKEN_STEP = 50_000;
+/** A number the box may hold: a whole number, 0 or more. The most it takes is set per provider (maxFor): what is left of the provider's limit. */
+export const validLimit = (value: number): boolean => Number.isSafeInteger(value) && value >= 0;
 
-/** A number the box may hold: a whole number from 0 to the maximum. */
-export const validLimit = (value: number): boolean => Number.isSafeInteger(value) && value >= 0 && value <= MAX_LLM_TOKENS;
+/**
+ * The most this tenant's box accepts: what the tenant already holds plus what is left of the provider's token limit (so what the other tenants
+ * hold is respected). Zero while the provider has no token limit in Settings: nothing can be given.
+ */
+export function maxFor(p: Pick<LlmProviderLimit, "token_limit" | "account_limit" | "left">): number {
+  if (p.account_limit == null || p.left == null) return 0;
+  return Math.max(0, p.token_limit + p.left);
+}
+
+/** The amount one arrow moves: a hundredth of the box's size, in round steps, and 1 for a small box. */
+export function stepFor(max: number): number {
+  if (!Number.isFinite(max) || max < 1000) return 1;
+  return 10 ** (Math.floor(Math.log10(max)) - 2);
+}
+
+/** The note under a provider: its limit, what is given, what is left. Without a limit in Settings it says so. */
+export function poolNote(p: Pick<LlmProviderLimit, "account_limit" | "given_total" | "left">, format: (n: number) => string): string {
+  if (p.account_limit == null || p.left == null) return "";
+  return `${format(p.account_limit)} tokens in the account · ${format(p.given_total)} given · ${format(p.left)} left`;
+}

@@ -60,7 +60,14 @@ export interface LlmProviderLimit {
   provider_code: string;
   provider_name: string;
   models: LlmLimitModel[];
+  /** The tenant's token total for this provider. */
   token_limit: number;
+  /** The provider's own token limit from Settings, which all tenants share. Null until one is set (then no amount above 0 can be given). */
+  account_limit: number | null;
+  /** What every tenant that has the provider switched on holds together. */
+  given_total: number;
+  /** What is left of the provider's limit. Null while there is no limit. */
+  left: number | null;
 }
 
 export interface TenantLlmLimits {

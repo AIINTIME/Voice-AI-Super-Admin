@@ -22,10 +22,11 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import diff_fields, write_audit
 from app.core.crypto import CryptoError, decrypt_secret, encrypt_secret
+from app.modules.llm_allocations import providers as provider_alloc
 from app.modules.llm_registry import catalog
 from app.modules.llm_registry.models import LlmModel, LlmProvider
 from app.modules.llm_registry.schemas import RejectedModel, SetupModel, SetupRequest, SetupResult
-from app.modules.llm_registry.service import _get_provider, _provider_out, list_models
+from app.modules.llm_registry.service import _get_provider, _provider_out, apply_token_limit, list_models
 
 
 def _now() -> datetime:
@@ -83,6 +84,7 @@ def setup_llm(db: Session, payload: SetupRequest, actor: str) -> SetupResult:
         )
         existing: dict[UUID, LlmModel] = {}
         edit_fields: dict = {}
+        new_limit = spec.token_limit
     else:
         assert payload.provider_id is not None
         provider = _get_provider(db, payload.provider_id, lock=True)
@@ -90,6 +92,12 @@ def setup_llm(db: Session, payload: SetupRequest, actor: str) -> SetupResult:
         edit_fields = payload.provider_edit.model_dump(exclude_unset=True) if payload.provider_edit else {}
         if "display_name" in edit_fields and edit_fields["display_name"] is None:
             raise _unprocessable("display_name cannot be empty")
+        if "token_limit" in edit_fields and edit_fields["token_limit"] is None:
+            raise _unprocessable("token_limit cannot be empty")
+        new_limit = edit_fields.pop("token_limit", None)  # the limit has its own rule (the pool) and its own audit row
+        if new_limit is not None and new_limit != provider.token_limit:
+            # Early, before any call to the provider: a limit below what tenants hold is refused without checking keys or models.
+            provider_alloc.check_pool(db, provider, new_limit)
 
     typed_key = payload.api_key
     has_stored_key = (not creating) and provider.encrypted_api_key is not None
@@ -187,7 +195,11 @@ def setup_llm(db: Session, payload: SetupRequest, actor: str) -> SetupResult:
             db.add(provider)
             db.flush()
             write_audit(db, actor, "llm_provider_created", entity_type="llm_provider", entity_id=provider.id, new=provider.provider_code)
+            if new_limit is not None:
+                apply_token_limit(db, provider, new_limit, actor, creating=True)
         else:
+            if new_limit is not None:
+                apply_token_limit(db, provider, new_limit, actor)
             changed_fields = {k: v for k, v in edit_fields.items() if getattr(provider, k) != v}
             before = {k: getattr(provider, k) for k in changed_fields}
             for k, v in changed_fields.items():

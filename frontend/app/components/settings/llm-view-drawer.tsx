@@ -7,6 +7,7 @@ import { Tag } from "@/app/components/agent-studio/controls";
 import { BlueButton } from "@/app/components/ui/blue-button";
 import { Drawer } from "@/app/components/ui/drawer";
 import type { LlmModelRow, LlmProvider, ProviderSettingsApi } from "@/app/components/settings/llm-providers-api";
+import { formatLimit } from "@/app/components/settings/llm-token-limit";
 
 /** A read only side panel for one provider: its key, credit and models. Edit is inside it, so a change is a second, deliberate step. */
 export function LlmViewDrawer({
@@ -51,6 +52,11 @@ export function LlmViewDrawer({
     { label: t("superAdmin.llms.col.key", "API key"), value: <Tag tone={keyTone}>{keyLabel}</Tag> },
     { label: t("superAdmin.llms.form.labelField", "Key label (optional)"), value: provider.credential_name || "-" },
     { label: t("superAdmin.llms.col.checked", "Last checked"), value: checked },
+    {
+      // One total for all the provider's models, shared by all tenants together.
+      label: t("superAdmin.llms.form.limit", "Token limit"),
+      value: provider.token_limit === null ? t("superAdmin.llms.view.noLimit", "Not set yet") : `${formatLimit(provider.token_limit)} ${t("superAdmin.llms.form.limitUnit", "tokens")}`,
+    },
   ];
 
   return (

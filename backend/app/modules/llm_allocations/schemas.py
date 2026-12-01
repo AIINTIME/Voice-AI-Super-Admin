@@ -125,6 +125,11 @@ class ProviderLimitOut(BaseModel):
     provider_name: str
     models: list[LimitModel]
     token_limit: int
+    # The provider's own token limit from Settings, which all tenants share. None while none is set (then no amount above 0 can be given).
+    account_limit: int | None = None
+    # What every tenant that has the provider switched on holds together, and what is left of the limit (None while there is no limit).
+    given_total: int = 0
+    left: int | None = None
 
 
 class TenantLimitsOut(BaseModel):

@@ -8,6 +8,7 @@ import { Drawer } from "@/app/components/ui/drawer";
 import { BlueButton } from "@/app/components/ui/blue-button";
 import type { KeyCheck, LlmProvider, ProviderSettingsApi, SetupInput } from "@/app/components/settings/llm-providers-api";
 import { KIND_COPY, type SettingsKind } from "@/app/components/settings/provider-kinds";
+import { formatLimit, limitText, tokenLimitForEdit, tokenLimitForNew, tokenLimitProblem, type TokenLimitProblem } from "@/app/components/settings/llm-token-limit";
 
 const INPUT = "glass-pill h-10 w-full rounded-xl px-3 text-[13px] text-ink outline-none disabled:opacity-60";
 const CODE_PATTERN = /^[a-z0-9][a-z0-9_-]{1,49}$/;
@@ -101,6 +102,8 @@ export function LlmFormModal({
 
   const [name, setName] = useState(startsEditing ? provider.display_name : "");
   const [code, setCode] = useState("");
+  /** The token limit as typed: one total for the provider, shared by all its models and by all tenants together. */
+  const [limitInput, setLimitInput] = useState(startsEditing ? limitText(provider.token_limit) : "");
   const codeTouched = useRef(false);
   const [apiKey, setApiKey] = useState("");
   const [label, setLabel] = useState("");
@@ -146,6 +149,13 @@ export function LlmFormModal({
     };
   }, [api, editId, t]);
 
+  const limitMessage = (problem: TokenLimitProblem): string =>
+    problem === "empty"
+      ? t("superAdmin.llms.form.limitEmpty", "Enter the token limit. It is the total for this provider that all its tenants share.")
+      : problem === "big"
+        ? t("superAdmin.llms.form.limitBig", "That token limit is too large.")
+        : t("superAdmin.llms.form.limitFormat", "The token limit is a whole number, for example 10000000.");
+
   const keyRequired = !hasKey;
   const changedRows = rows.filter((r) => r.modelId && ((r.originalCode && r.code.trim() !== r.originalCode) || (r.originalUrl && cleanUrl(r.url) !== r.originalUrl)));
 
@@ -172,6 +182,8 @@ export function LlmFormModal({
       if (!CODE_PATTERN.test(code.trim())) return setProblem(t("superAdmin.llms.form.badCode", "The provider code uses lower case letters, numbers, - and _ (2 to 50 characters)."));
       if (filled.length === 0) return setProblem(t("superAdmin.llms.form.needModel", "Add at least one model. Its URL is used to check the key."));
     }
+    const limitProblem = tokenLimitProblem(limitInput, !editing);
+    if (limitProblem) return setProblem(limitMessage(limitProblem));
     if (keyRequired && !key) return setProblem(t("superAdmin.llms.form.needKey", "Enter the API key. A provider needs one so its models can be checked."));
     if (key && (key.length < MIN_KEY || /\s/.test(key))) return setProblem(t("superAdmin.llms.keyShort", "A key has at least 8 characters and no spaces."));
     if (filled.some((r) => !r.code.trim() || /\s/.test(r.code.trim()))) return setProblem(t("superAdmin.llms.form.badModelCode", "Each model needs a code with no spaces."));
@@ -188,9 +200,14 @@ export function LlmFormModal({
     const input: SetupInput = { models, ...(key ? { api_key: key, ...(label.trim() ? { credential_name: label.trim() } : {}) } : {}) };
     if (target) {
       input.provider_id = target.id;
-      if (name.trim() && name.trim() !== target.display_name) input.provider_edit = { display_name: name.trim() };
+      const edit: { display_name?: string; token_limit?: number } = {};
+      if (name.trim() && name.trim() !== target.display_name) edit.display_name = name.trim();
+      const newLimit = tokenLimitForEdit(limitInput, target.token_limit);
+      if (newLimit !== undefined) edit.token_limit = newLimit;
+      if (Object.keys(edit).length > 0) input.provider_edit = edit;
     } else {
-      input.provider = { provider_code: code.trim(), display_name: name.trim() };
+      const newLimit = tokenLimitForNew(limitInput);
+      input.provider = { provider_code: code.trim(), display_name: name.trim(), ...(newLimit !== undefined ? { token_limit: newLimit } : {}) };
     }
 
     setBusy(true);
@@ -214,6 +231,7 @@ export function LlmFormModal({
         setTarget(result.provider);
         setHasKey(result.provider.has_credential);
         setName(result.provider.display_name);
+        setLimitInput(limitText(result.provider.token_limit));
       }
       const refused = filled.filter((r) => reasons.has(r.code.trim()));
       if (refused.length === 0) {
@@ -344,6 +362,24 @@ export function LlmFormModal({
                 </span>
               </label>
             )}
+            <Field
+              label={t("superAdmin.llms.form.limit", "Token limit")}
+              hint={
+                editing && target && target.token_limit !== null
+                  ? `${t("superAdmin.llms.form.limitSaved", "Saved")}: ${formatLimit(target.token_limit)} ${t("superAdmin.llms.form.limitUnit", "tokens")}. ${t("superAdmin.llms.form.limitHelp", "One total for all this provider's models. All tenants together cannot be given more. It cannot be set below what tenants already hold.")}`
+                  : t("superAdmin.llms.form.limitHelpNew", "One total for all this provider's models, for example 10000000. All tenants together cannot be given more. You can change it later.")
+              }
+            >
+              <input
+                className={INPUT}
+                inputMode="numeric"
+                value={limitInput}
+                maxLength={20}
+                placeholder="e.g. 10000000"
+                onChange={(e) => setLimitInput(e.target.value)}
+                aria-label={t("superAdmin.llms.form.limit", "Token limit")}
+              />
+            </Field>
           </div>
         </fieldset>
 

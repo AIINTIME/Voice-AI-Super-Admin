@@ -65,15 +65,36 @@ test("the total and the count of providers with a number come from the draft", (
   assert.strictEqual(v.totalLimit({}, ids), 0);
 });
 
-test("the box takes whole numbers from 0 to the maximum", () => {
-  for (const ok of [0, 1, 50_000, 10_000_000]) assert.strictEqual(v.validLimit(ok), true, String(ok));
-  for (const bad of [-1, 1.5, 10_000_001, NaN, Infinity, 2 ** 60]) assert.strictEqual(v.validLimit(bad), false, String(bad));
+test("the box takes whole numbers, 0 or more", () => {
+  for (const ok of [0, 1, 50_000, 10_000_000, 2 ** 52]) assert.strictEqual(v.validLimit(ok), true, String(ok));
+  for (const bad of [-1, 1.5, NaN, Infinity, 2 ** 60]) assert.strictEqual(v.validLimit(bad), false, String(bad));
 });
 
-test("the screen limits match what the sample page used and what the backend allows", () => {
-  assert.strictEqual(v.MAX_LLM_TOKENS, 10_000_000);
-  assert.strictEqual(v.LLM_TOKEN_STEP, 50_000);
+const limit = (over = {}) => ({ token_limit: 500_000, account_limit: 2_000_000, given_total: 800_000, left: 1_200_000, ...over });
+const fmt = (n) => String(n);
+
+test("the box stops at what the tenant holds plus what is left of the provider's limit", () => {
+  // The limit is 2,000,000, 800,000 is given (500,000 of it to this tenant), 1,200,000 is left: this tenant can go up to 1,700,000.
+  assert.strictEqual(v.maxFor(limit()), 1_700_000);
+  assert.strictEqual(v.maxFor(limit({ token_limit: 0, given_total: 0, left: 2_000_000 })), 2_000_000);
+  assert.strictEqual(v.maxFor(limit({ left: 0 })), 500_000); // nothing left: it can only keep what it has
+});
+
+test("a provider with no limit in Settings accepts nothing", () => {
+  assert.strictEqual(v.maxFor(limit({ account_limit: null, left: null })), 0);
+  assert.strictEqual(v.poolNote(limit({ account_limit: null, left: null }), fmt), "");
+});
+
+test("the arrow step follows the size of the box", () => {
+  assert.deepStrictEqual([0, 999, 1000, 9999, 10_000, 1_700_000, 10_000_000, 5_000_000_000].map(v.stepFor), [1, 1, 10, 10, 100, 10_000, 100_000, 10_000_000]);
+  assert.strictEqual(v.stepFor(NaN), 1);
+});
+
+test("the note under a provider says the limit, what is given and what is left", () => {
+  assert.strictEqual(v.poolNote(limit(), fmt), "2000000 tokens in the account · 800000 given · 1200000 left");
+});
+
+test("the numbers the screen reads exist in the backend reply", () => {
   const schema = fs.readFileSync(path.join(root, "..", "backend", "app", "modules", "llm_allocations", "schemas.py"), "utf8");
-  const backendMax = Number(/MAX_TOKEN_LIMIT = ([\d_]+)/.exec(schema)[1].replace(/_/g, ""));
-  assert.ok(v.MAX_LLM_TOKENS <= backendMax);
+  for (const field of ["account_limit", "given_total", "left"]) assert.ok(new RegExp(`^    ${field}:`, "m").test(schema), field);
 });
