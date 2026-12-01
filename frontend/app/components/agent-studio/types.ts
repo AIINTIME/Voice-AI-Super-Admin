@@ -54,10 +54,5 @@ export interface AgentStudioPermissions {
   tools: boolean;
   /** The Regression Tests page. */
   regressionTests: boolean;
-  /** The Knowledge Base page and uploads. While off, the two limits below do not apply. */
-  knowledgeBase: boolean;
-  /** Largest single file this admin may upload to the Knowledge Base, in MB. */
-  kbMaxFileMb: number;
-  /** Most files this admin may keep in the Knowledge Base. */
-  kbMaxFiles: number;
+  // The Knowledge Base switch and its two limits are not here: they are live data (sa_kb_details), see kb-api.ts.
 }

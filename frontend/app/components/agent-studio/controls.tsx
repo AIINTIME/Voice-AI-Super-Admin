@@ -97,6 +97,9 @@ export function Tag({ tone, children, size }: { tone: keyof typeof TAG_TONES; ch
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
+/** Keys that would let a number box hold a decimal, an exponent or a sign. */
+const BLOCKED_NUMBER_KEYS = [".", ",", "e", "E", "+", "-"];
+
 /** One small up or down arrow of a number field. Keeps focus in the box; the box's own arrow keys do the same job. */
 function StepButton({ direction, label, disabled, onStep }: { direction: "up" | "down"; label: string; disabled?: boolean; onStep: () => void }) {
   const Icon = direction === "up" ? ChevronUp : ChevronDown;
@@ -189,9 +192,18 @@ export function LimitControl({
             value={typed ?? String(value)}
             aria-label={`${label} (${unit})`}
             disabled={disabled}
+            // Whole numbers only: the keys that make a decimal, an exponent or a sign are blocked, a paste must be digits, and
+            // anything else that reaches the box (a drop) is stripped to its digits.
+            onKeyDown={(e) => {
+              if (BLOCKED_NUMBER_KEYS.includes(e.key)) e.preventDefault();
+            }}
+            onPaste={(e) => {
+              if (!/^\d+$/.test(e.clipboardData.getData("text").trim())) e.preventDefault();
+            }}
             onChange={(e) => {
-              setTyped(e.target.value);
-              const n = parse(e.target.value);
+              const digits = e.target.value.replace(/\D/g, "");
+              setTyped(digits);
+              const n = parse(digits);
               if (n !== null && n >= min && n <= max) onChange(n);
             }}
             onBlur={() => {

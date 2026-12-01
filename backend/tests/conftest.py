@@ -45,6 +45,10 @@ MIGRATIONS = [
     VERSIONS / "p8b3d5f7a621_sa_audit_log_iso.py",
     VERSIONS / "q9c4e6a8b730_sa_llm_provider_token_limit.py",
 ]
+# Revisions after the audit log one. Kept apart: tests of older revisions use MIGRATIONS[-1] as "the audit log revision".
+LATER_MIGRATIONS = [
+    VERSIONS / "a4f1c8e2b937_sa_kb_details.py",
+]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (
     ("openai", "OpenAI"), ("google", "Google"), ("deepgram", "Deepgram"), ("cartesia", "Cartesia"), ("elevenlabs", "ElevenLabs"),
@@ -84,7 +88,8 @@ def load_migration(path: Path):
 
 def run_migration(engine, direction: str) -> None:
     """upgrade runs the migrations in order; downgrade runs them in reverse."""
-    for path in MIGRATIONS if direction == "upgrade" else list(reversed(MIGRATIONS)):
+    everything = MIGRATIONS + LATER_MIGRATIONS
+    for path in everything if direction == "upgrade" else list(reversed(everything)):
         migration = load_migration(path)
         with engine.begin() as connection:
             with Operations.context(MigrationContext.configure(connection)):

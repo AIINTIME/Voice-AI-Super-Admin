@@ -21,6 +21,8 @@ import type { TtsTenantProvider } from "@/app/components/settings/tts-api";
 import { TtsModelsCard } from "@/app/components/agent-studio/tts-models-card";
 import { sttChangedIds, sttSavedMap, type TenantSttModel } from "@/app/components/settings/stt-view";
 import { ttsChangedIds, ttsSavedMap, type TenantTtsModel } from "@/app/components/settings/tts-view";
+import { getTenantKb, kbDefaults, kbDraftOf, kbSame, saveTenantKb, type KbDraft, type TenantKb } from "@/app/components/agent-studio/kb-api";
+import { KbCard } from "@/app/components/agent-studio/kb-card";
 import { PermissionsPanel } from "@/app/components/agent-studio/permissions-panel";
 import { AGENT_STUDIO_TABS_ID, samePermissions } from "@/app/components/agent-studio/permissions";
 import type { AgentStudioPermissions, AgentStudioTab } from "@/app/components/agent-studio/types";
@@ -40,8 +42,12 @@ const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.mess
  * card in one request: all of a card's changes are applied or none of them, and one audit entry is written for each change.
  * If one card fails to save, its draft stays and the message says which part saved and which did not.
  *
- * Still sample data, with no backend yet: the Text to speech card, and the Tools and Knowledge Base tabs. Their edits live in
- * memory per tenant and are lost on reload. One Save and one Reset to defaults cover all parts.
+ * The Knowledge Base tab is live too: the tenant's row in sa_kb_details (status, maximum file size, maximum number of files). Its
+ * draft is separate from the other parts. Reset to defaults only changes the draft (Disabled, 20 MB, 10 files). The database is
+ * written only by Save changes, in one request.
+ *
+ * Still sample data, with no backend yet: the Tools tab. Its edits live in memory per tenant and are lost on reload. One Save and
+ * one Reset to defaults cover all parts.
  * The default for language models and for speech to text models is All Off.
  */
 export default function AgentConfigPage() {
@@ -69,6 +75,10 @@ export default function AgentConfigPage() {
   /** The providers given to this tenant for TTS, as saved and as the screen shows them (with the unsaved switches). */
   const [ttsProviders, setTtsProviders] = useState<TtsTenantProvider[]>([]);
   const [ttsProviderDraft, setTtsProviderDraft] = useState<Record<string, boolean>>({});
+  /** The Knowledge Base of this tenant: what the server holds, the draft (null until loaded), and why it could not load. */
+  const [kbServer, setKbServer] = useState<TenantKb | null>(null);
+  const [kbDraft, setKbDraft] = useState<KbDraft | null>(null);
+  const [kbError, setKbError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedOnce, setSavedOnce] = useState(false);
@@ -162,6 +172,22 @@ export default function AgentConfigPage() {
     };
   }, [tenantId, t]);
 
+  useEffect(() => {
+    if (!tenantId) return;
+    let cancelled = false;
+    getTenantKb(tenantId)
+      .then((kb) => {
+        if (cancelled) return;
+        setKbServer(kb);
+        setKbDraft(kbDraftOf(kb));
+        setKbError(null);
+      })
+      .catch((e) => !cancelled && setKbError(messageOf(e, t("superAdmin.agentStudio.kb.loadFailed", "Could not load the Knowledge Base settings."))));
+    return () => {
+      cancelled = true;
+    };
+  }, [tenantId, t]);
+
   const saved = useMemo(() => (server ? toMap(server) : {}), [server]);
   const sttSaved = useMemo(() => (sttServer ? sttSavedMap(sttServer) : {}), [sttServer]);
   const ttsSaved = useMemo(() => (ttsServer ? ttsSavedMap(ttsServer) : {}), [ttsServer]);
@@ -178,8 +204,10 @@ export default function AgentConfigPage() {
   const ttsProviderSaved = useMemo(() => Object.fromEntries(ttsProviders.map((p) => [p.provider_id, p.enabled])) as Record<string, boolean>, [ttsProviders]);
   const ttsProviderChanged = Object.keys(ttsProviderSaved).filter((id) => (ttsProviderDraft[id] ?? false) !== ttsProviderSaved[id]);
   const ttsDirty = ttsChanged.length > 0 || ttsProviderChanged.length > 0;
+  const kbDirty = !!kbServer && !!kbDraft && !kbSame(kbDraft, kbDraftOf(kbServer));
+  const kbAtDefaults = !kbServer || !kbDraft || kbSame(kbDraft, kbDefaults(kbServer));
   /** Unsaved switches on a live card. The sample parts keep their own draft. */
-  const liveDirty = llmDirty || sttDirty || ttsDirty;
+  const liveDirty = llmDirty || sttDirty || ttsDirty || kbDirty;
   const dirty = liveDirty || draft.dirty;
   const llmAtDefaults = Object.keys(saved).every((id) => !llmDraft[id]) && Object.keys(providerSaved).every((id) => !providerDraft[id]);
   const sttAtDefaults = Object.keys(sttSaved).every((id) => !sttDraft[id]) && Object.keys(sttProviderSaved).every((id) => !sttProviderDraft[id]);
@@ -195,8 +223,13 @@ export default function AgentConfigPage() {
 
   const suspended = server?.tenant_status === "suspended";
   const locked = !server || suspended || saving;
+  /** The Knowledge Base card is locked on its own state, so it works even if the model lists could not load. */
+  const kbLocked = !kbServer || kbServer.tenant_status === "suspended" || saving;
 
   const switchTenant = (id: string) => {
+    setKbServer(null);
+    setKbDraft(null);
+    setKbError(null);
     setServer(null);
     setLlmDraft({});
     setProviderDraft({});
@@ -234,6 +267,8 @@ export default function AgentConfigPage() {
     setSttProviderDraft(Object.fromEntries(Object.keys(sttProviderSaved).map((id) => [id, false])));
     setTtsDraft(Object.fromEntries(Object.keys(ttsSaved).map((id) => [id, false])));
     setTtsProviderDraft(Object.fromEntries(Object.keys(ttsProviderSaved).map((id) => [id, false])));
+    // Knowledge Base: back to Disabled, 20 MB and 10 files, on screen only. Nothing is written until Save changes.
+    if (kbServer) setKbDraft(kbDefaults(kbServer));
     draft.reset();
   };
 
@@ -316,6 +351,18 @@ export default function AgentConfigPage() {
         failed.push(`${t("superAdmin.agentStudio.tts.part", "Text to speech")}: ${messageOf(e, t("superAdmin.agentStudio.tts.saveFailed", "Could not save the text to speech models."))}`);
       }
     }
+    if (kbDirty && kbDraft) {
+      try {
+        // One request: the status and both limits are applied together or not at all.
+        const result = await saveTenantKb(tenantId, kbDraft);
+        setKbServer(result);
+        setKbDraft(kbDraftOf(result));
+        done.push(`${t("superAdmin.agentStudio.kb.savedFor", "Knowledge Base saved for")} ${tenantName}.`);
+      } catch (e) {
+        // The draft stays, so nothing the Super Admin chose is lost.
+        failed.push(`${t("superAdmin.agentStudio.kb.part", "Knowledge Base")}: ${messageOf(e, t("superAdmin.agentStudio.kb.saveFailed", "Could not save the Knowledge Base settings."))}`);
+      }
+    }
     if (done.length > 0) setSavedOnce(true);
     if (failed.length === 0) {
       draft.save();
@@ -349,7 +396,7 @@ export default function AgentConfigPage() {
         actions={
           <PermissionActions
             dirty={dirty}
-            atDefaults={llmAtDefaults && sttAtDefaults && ttsAtDefaults && draft.atDefaults}
+            atDefaults={llmAtDefaults && sttAtDefaults && ttsAtDefaults && kbAtDefaults && draft.atDefaults}
             savedThisSession={(savedOnce || draft.savedThisSession) && !dirty}
             onReset={reset}
             onSave={() => void save()}
@@ -385,6 +432,16 @@ export default function AgentConfigPage() {
             llmCard={<LlmModelsCard models={server ? server.models : null} providers={server ? server.providers : []} enabled={llmDraft} onChange={setLlmDraft} providerEnabled={providerDraft} onProviderChange={setProviderDraft} locked={locked} loading={loading} />}
             sttCard={<SttModelsCard models={sttServer} providers={sttProviders} enabled={sttDraft} onChange={setSttDraft} providerEnabled={sttProviderDraft} onProviderChange={setSttProviderDraft} locked={locked || !sttServer} loading={!sttServer && !sttError} error={sttError} />}
             ttsCard={<TtsModelsCard models={ttsServer} providers={ttsProviders} enabled={ttsDraft} onChange={setTtsDraft} providerEnabled={ttsProviderDraft} onProviderChange={setTtsProviderDraft} locked={locked || !ttsServer} loading={!ttsServer && !ttsError} error={ttsError} />}
+            kbCard={
+              <KbCard
+                kb={kbServer}
+                draft={kbDraft ?? { enabled: false, fileMb: 0, files: 0 }}
+                onChange={(patch) => setKbDraft((prev) => (prev ? { ...prev, ...patch } : prev))}
+                locked={kbLocked}
+                loading={!kbServer && !kbError}
+                error={kbError}
+              />
+            }
           />
         </>
       )}

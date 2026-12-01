@@ -26,6 +26,7 @@ MANIFEST: dict[str, tuple[str, ...] | tuple[str, str]] = {
     # tenants and modules
     "PATCH /api/tenants/{tenant_id}": ("status_changed", "password_generated", "password_regenerated", "password_emailed", "password_email_failed"),
     "PUT /api/tenants/{tenant_id}/modules": ("page_enabled", "page_disabled"),
+    "PUT /api/tenants/{tenant_id}/kb-settings": ("kb_alloc_enabled", "kb_alloc_disabled", "kb_alloc_limits"),
     # LLM registry (Settings)
     "POST /api/llm/providers/setup": ("llm_provider_created", "llm_provider_updated", "llm_key_set", "llm_key_replaced", "llm_model_created", "llm_model_updated", "llm_model_enabled", "llm_model_disabled", "llm_credit_status", "llm_key_rejected", "llm_balance_updated"),
     "POST /api/llm/providers": ("llm_provider_created", "llm_balance_updated"),

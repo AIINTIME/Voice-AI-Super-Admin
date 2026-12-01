@@ -25,8 +25,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   sa_auth_sessions, sa_support_tickets, sa_tenant_page_access,
   sa_llm_providers, sa_llm_models, sa_tenant_llm_allocations, sa_tenant_llm_provider_allocations,
   sa_stt_providers, sa_stt_provider_versions, sa_stt_models, sa_tenant_stt_allocations, sa_tenant_stt_provider_allocations,
-  sa_tts_providers, sa_tts_provider_versions, sa_tts_models, sa_tenant_tts_allocations, sa_tenant_tts_provider_allocations
+  sa_tts_providers, sa_tts_provider_versions, sa_tts_models, sa_tenant_tts_allocations, sa_tenant_tts_provider_allocations,
+  sa_kb_details
 TO sa_app;
+-- The tenant app reads sa_kb_details to apply the Knowledge Base limits to uploads. Its own database user needs: GRANT SELECT ON sa_kb_details TO <tenant app user>;
 
 -- ---------------------------------------------------------------------------------------------------------------------------------
 -- 3. The audit log: add and read only. No UPDATE, no DELETE, no TRUNCATE, no ALTER, no ownership.
