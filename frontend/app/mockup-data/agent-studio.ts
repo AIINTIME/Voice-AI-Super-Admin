@@ -7,12 +7,6 @@
  */
 import type { AgentStudioPermissions, ModelOption } from "@/app/components/agent-studio/types";
 
-/** Hard ceilings of the platform. The Super Admin can set an admin anywhere between min and max. [TO CONFIRM] against the real upload limits. */
-export const PLATFORM_LIMITS = {
-  fileMb: { min: 1, max: 100, presets: [5, 10, 25, 50, 100] },
-  files: { min: 1, max: 500, presets: [25, 50, 100, 250, 500] },
-};
-
 /** The language models the Voice & Models tab offers today (the same four providers the app serves). The backend catalog also lists Claude Haiku 4.5, Claude Opus 5, Groq GPT-OSS 120B and 20B, and OpenRouter. [TO CONFIRM] whether to add them here. */
 export const LLM_MODELS: ModelOption[] = [
   {
@@ -92,9 +86,6 @@ export const PLATFORM_DEFAULTS: AgentStudioPermissions = {
   models: Object.fromEntries(ALL_MODELS.map((m) => [m.id, true])),
   tools: true,
   regressionTests: true,
-  knowledgeBase: true,
-  kbMaxFileMb: 25,
-  kbMaxFiles: 100,
 };
 
 function withOverrides(
@@ -111,8 +102,8 @@ function withOverrides(
 /** Each admin's saved Agent Studio permissions, keyed by admin id (ids are in ./admins.ts). */
 export const SAMPLE_PERMISSIONS: Record<string, AgentStudioPermissions> = {
   "adm-1": withOverrides({}),
-  "adm-2": withOverrides({ disabledModels: ["openai-gpt-4o", "smallest-pulse", "fish-audio-s2"], kbMaxFileMb: 10 }),
-  "adm-3": withOverrides({ regressionTests: false, kbMaxFiles: 50 }),
-  "adm-4": withOverrides({ tools: false, regressionTests: false, disabledModels: ["gemini-2.5-flash", "openai-gpt-4o-mini", "soniox-realtime", "soniox-tts"], kbMaxFileMb: 50 }),
-  "adm-5": withOverrides({ knowledgeBase: false }),
+  "adm-2": withOverrides({ disabledModels: ["openai-gpt-4o", "smallest-pulse", "fish-audio-s2"] }),
+  "adm-3": withOverrides({ regressionTests: false }),
+  "adm-4": withOverrides({ tools: false, regressionTests: false, disabledModels: ["gemini-2.5-flash", "openai-gpt-4o-mini", "soniox-realtime", "soniox-tts"] }),
+  "adm-5": withOverrides({}),
 };

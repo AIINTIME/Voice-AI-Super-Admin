@@ -129,7 +129,14 @@ AUDIT_ACTIONS = (
     "audit_exported",
 )
 
-ALL_ACTIONS = TENANT_ACTIONS + LLM_ACTIONS + STT_ACTIONS + TTS_ACTIONS + AUDIT_ACTIONS
+# Knowledge Base access and limits per tenant. "_alloc_" in the name files them under the Agent Config category.
+KB_ACTIONS = (
+    "kb_alloc_enabled",
+    "kb_alloc_disabled",
+    "kb_alloc_limits",
+)
+
+ALL_ACTIONS = TENANT_ACTIONS + LLM_ACTIONS + STT_ACTIONS + TTS_ACTIONS + AUDIT_ACTIONS + KB_ACTIONS
 _ACTION_CHECK = "action IN (" + ",".join(f"'{a}'" for a in ALL_ACTIONS) + ")"
 
 OUTCOMES = ("success", "refused", "failure")

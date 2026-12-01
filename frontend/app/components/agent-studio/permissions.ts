@@ -4,14 +4,11 @@ import type { AgentStudioPermissions, ModelOption } from "@/app/components/agent
 /** Prefix for the ids that tie the Agent Studio tab buttons to their panels. */
 export const AGENT_STUDIO_TABS_ID = "agent-studio";
 
-/** True when two permission sets hold the same values (model switches, Tools, Regression Tests, upload limits). */
+/** True when two permission sets hold the same values (model switches, Tools, Regression Tests). The Knowledge Base is live and has its own draft. */
 export function samePermissions(a: AgentStudioPermissions, b: AgentStudioPermissions): boolean {
   return (
     a.tools === b.tools &&
     a.regressionTests === b.regressionTests &&
-    a.knowledgeBase === b.knowledgeBase &&
-    a.kbMaxFileMb === b.kbMaxFileMb &&
-    a.kbMaxFiles === b.kbMaxFiles &&
     ALL_MODELS.every((m) => (a.models[m.id] ?? false) === (b.models[m.id] ?? false))
   );
 }

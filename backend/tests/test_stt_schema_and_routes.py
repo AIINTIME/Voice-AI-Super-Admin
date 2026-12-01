@@ -181,7 +181,9 @@ def test_the_stt_migrations_form_one_chain_with_no_fork():
 
 # ------------------------------------------------------------------ audit
 def test_the_audit_check_knows_every_stt_action_and_matches_the_model(engine):
-    from app.modules.tenants.models import ALL_ACTIONS, STT_ACTIONS, TTS_ACTIONS
+    from app.modules.tenants.models import ALL_ACTIONS as EVERY_ACTION, KB_ACTIONS, STT_ACTIONS, TTS_ACTIONS
+
+    ALL_ACTIONS = tuple(a for a in EVERY_ACTION if a not in KB_ACTIONS)  # these revisions all come before the Knowledge Base one
 
     migration, versions = load_migration(MIGRATION), load_migration(VERSION_MIGRATION)
     balance = load_migration(BALANCE_MIGRATION)

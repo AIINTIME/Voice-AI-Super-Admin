@@ -1,13 +1,13 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { AudioLines, Cpu, Database, FlaskConical, Mic, Wrench } from "lucide-react";
+import { AudioLines, Cpu, FlaskConical, Mic, Wrench } from "lucide-react";
 import { InactiveTenantNotice } from "@/app/components/inactive-tenant-notice";
 import { tabButtonId, tabPanelId } from "@/app/components/pill-tabs";
 import { useTenantLocked } from "@/app/components/context/use-tenant-locked";
 import { useT } from "@/app/common/lib/i18n/language-provider";
-import { ALL_MODELS, LLM_MODELS, PLATFORM_LIMITS, STT_MODELS, TTS_MODELS } from "@/app/mockup-data/agent-studio";
-import { LimitControl, Tag, ToggleSwitch } from "@/app/components/agent-studio/controls";
+import { ALL_MODELS, LLM_MODELS, STT_MODELS, TTS_MODELS } from "@/app/mockup-data/agent-studio";
+import { Tag } from "@/app/components/agent-studio/controls";
 import { ModelProviders } from "@/app/components/agent-studio/model-providers";
 import { ProviderToggles } from "@/app/components/agent-studio/provider-toggles";
 import { AGENT_STUDIO_TABS_ID, enabledModelCount, isProviderEnabled, vendorsOf } from "@/app/components/agent-studio/permissions";
@@ -16,7 +16,7 @@ import type { AgentStudioPermissions, AgentStudioTab, ModelOption } from "@/app/
 
 /** The Agent Studio permissions of the selected admin, one tab at a time under the page header. Only the three Super
  *  Admin controls live here: Models (LLM, STT and TTS, provider by provider), Tools (Tools and Regression Tests), and
- *  Knowledge Base (on or off, and the upload limits). The tab bar itself is drawn by the page. */
+ *  Knowledge Base (its card is passed in by the page). The tab bar itself is drawn by the page. */
 export function PermissionsPanel({
   tab,
   permissions: stored,
@@ -24,6 +24,7 @@ export function PermissionsPanel({
   llmCard,
   sttCard,
   ttsCard,
+  kbCard,
   locked: lockedProp,
   showTenantNotice = true,
 }: {
@@ -37,6 +38,8 @@ export function PermissionsPanel({
   sttCard?: ReactNode;
   /** Replaces the sample Text to speech card, for example with the one that reads the TTS registry. */
   ttsCard?: ReactNode;
+  /** The Knowledge Base card, which reads and writes sa_kb_details. */
+  kbCard?: ReactNode;
   /** Overrides the "tenant is switched off" state of the sample admin picker, for pages that pick real tenants. */
   locked?: boolean;
   /** The sample admin notice. Pages with a real tenant picker show their own. */
@@ -48,7 +51,7 @@ export function PermissionsPanel({
   const sampleLocked = useTenantLocked();
   const locked = lockedProp ?? sampleLocked;
   const permissions: AgentStudioPermissions = locked
-    ? { ...stored, tools: false, regressionTests: false, knowledgeBase: false, models: Object.fromEntries(ALL_MODELS.map((m) => [m.id, false])) }
+    ? { ...stored, tools: false, regressionTests: false, models: Object.fromEntries(ALL_MODELS.map((m) => [m.id, false])) }
     : stored;
   const lockedHint = t("superAdmin.tenants.lockedHint", "This tenant is switched off. Switch it on to change this.");
   const countBadge = (enabled: number, total: number) => (
@@ -173,56 +176,8 @@ export function PermissionsPanel({
             </SettingsCard>
           )}
 
-          {/* Knowledge Base: on or off, and the upload limits */}
-          {tab === "knowledgeBase" && (
-            <SettingsCard
-              icon={Database}
-              title={t("superAdmin.agentStudio.kb.title", "Knowledge Base uploads")}
-              hint={t(
-                "superAdmin.agentStudio.kb.hint",
-                "Allow this admin to upload and manage Knowledge Base files, and set how much they can upload. Limits apply to new uploads."
-              )}
-              badge={
-                <span className="flex shrink-0 items-center gap-3">
-                  <span className="hidden text-[12px] font-medium text-ink-muted xs:block">
-                    {permissions.knowledgeBase ? t("superAdmin.agentStudio.state.on", "Enabled") : t("superAdmin.agentStudio.state.off", "Disabled")}
-                  </span>
-                  <ToggleSwitch
-                    checked={permissions.knowledgeBase}
-                    onChange={(next) => onChange({ knowledgeBase: next })}
-                    label={t("superAdmin.agentStudio.kb.title", "Knowledge Base uploads")}
-                    disabled={locked}
-                    title={locked ? lockedHint : undefined}
-                  />
-                </span>
-              }
-            >
-              <div className="grid gap-4 md:grid-cols-2">
-                <LimitControl
-                  label={t("superAdmin.agentStudio.kb.fileSize", "Maximum file size")}
-                  hint={`${t("superAdmin.agentStudio.kb.fileSizeHint", "Largest single file.")} ${t("superAdmin.agentStudio.kb.platformMax", "Platform maximum:")} ${PLATFORM_LIMITS.fileMb.max} MB.`}
-                  unit="MB"
-                  value={permissions.kbMaxFileMb}
-                  min={PLATFORM_LIMITS.fileMb.min}
-                  max={PLATFORM_LIMITS.fileMb.max}
-                  presets={PLATFORM_LIMITS.fileMb.presets}
-                  onChange={(next) => onChange({ kbMaxFileMb: next })}
-                  disabled={!permissions.knowledgeBase}
-                />
-                <LimitControl
-                  label={t("superAdmin.agentStudio.kb.fileCount", "Maximum number of files")}
-                  hint={`${t("superAdmin.agentStudio.kb.fileCountHint", "Most files kept in the Knowledge Base.")} ${t("superAdmin.agentStudio.kb.platformMax", "Platform maximum:")} ${PLATFORM_LIMITS.files.max}.`}
-                  unit={t("superAdmin.agentStudio.kb.filesUnit", "files")}
-                  value={permissions.kbMaxFiles}
-                  min={PLATFORM_LIMITS.files.min}
-                  max={PLATFORM_LIMITS.files.max}
-                  presets={PLATFORM_LIMITS.files.presets}
-                  onChange={(next) => onChange({ kbMaxFiles: next })}
-                  disabled={!permissions.knowledgeBase}
-                />
-              </div>
-            </SettingsCard>
-          )}
+          {/* Knowledge Base: on or off, and the upload limits. Live: the card is built by the page from the database. */}
+          {tab === "knowledgeBase" && kbCard}
         </div>
       </div>
     </section>

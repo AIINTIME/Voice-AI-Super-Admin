@@ -132,7 +132,9 @@ def test_the_tts_migration_is_one_link_on_the_stt_chain_with_no_fork():
 
 # ------------------------------------------------------------------ audit
 def test_the_audit_check_knows_every_tts_action_and_matches_the_model(engine):
-    from app.modules.tenants.models import ALL_ACTIONS, STT_ACTIONS, TTS_ACTIONS
+    from app.modules.tenants.models import ALL_ACTIONS as EVERY_ACTION, KB_ACTIONS, STT_ACTIONS, TTS_ACTIONS
+
+    ALL_ACTIONS = tuple(a for a in EVERY_ACTION if a not in KB_ACTIONS)  # these revisions all come before the Knowledge Base one
 
     migration = load_migration(MIGRATION)
     balance = load_migration(BALANCE_MIGRATION)
