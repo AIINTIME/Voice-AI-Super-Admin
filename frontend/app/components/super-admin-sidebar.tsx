@@ -36,8 +36,8 @@ export function SuperAdminSidebar() {
       title: t("sidebar.section.permissionsAndAccessability", "Permissions and accessability"),
       items: [
         { label: t("sidebar.nav.manageTenants", "Manage Tenants"), href: `${SUPER_ADMIN_PATH}/manage-tenants`, icon: Building2 },
-        { label: t("sidebar.nav.agentStudio", "Agent Config"), href: SUPER_ADMIN_AGENT_STUDIO_PATH, icon: SlidersHorizontal },
-        { label: t("sidebar.nav.tokens", "Tokens"), href: SUPER_ADMIN_TOKENS_PATH, icon: Coins },
+        { label: t("sidebar.nav.agentStudio", "Studio Controls"), href: SUPER_ADMIN_AGENT_STUDIO_PATH, icon: SlidersHorizontal },
+        { label: t("sidebar.nav.tokens", "Credits and Usage"), href: SUPER_ADMIN_TOKENS_PATH, icon: Coins },
         { label: t("sidebar.nav.enableModules", "Enable Modules"), href: SUPER_ADMIN_MODULES_PATH, icon: Blocks },
       ],
     },

@@ -556,7 +556,7 @@ export function SttFormModal({
         <fieldset className="flex flex-col gap-3" disabled={busy}>
           {!(mode === "add" && !saved) && <legend className="mb-1 text-[13px] font-semibold text-ink">{t("superAdmin.llms.form.provider", "Provider")}</legend>}
           {mode === "add" && !saved ? (
-            <Field label={t("superAdmin.llms.form.name", "Provider name")} hint={t("superAdmin.stt.form.nameHint", "Shown on screen, for example in Settings and Agent Config.")}>
+            <Field label={t("superAdmin.llms.form.name", "Provider name")} hint={t("superAdmin.stt.form.nameHint", "Shown on screen, for example in Settings and Studio Controls.")}>
               <input className={INPUT} value={name} maxLength={100} placeholder="e.g. OpenAI" onChange={(e) => setName(e.target.value)} data-autofocus />
             </Field>
           ) : (

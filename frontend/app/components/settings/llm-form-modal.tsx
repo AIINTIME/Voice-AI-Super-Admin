@@ -324,7 +324,7 @@ export function LlmFormModal({
                   if (!editing && !codeTouched.current) setCode(slug(e.target.value));
                 }}
               />
-              <span className="text-[12px] leading-snug text-ink-muted">{t("superAdmin.llms.form.nameHelp", "Shown on screen, for example in Settings and Agent Config. You can change it later.")}</span>
+              <span className="text-[12px] leading-snug text-ink-muted">{t("superAdmin.llms.form.nameHelp", "Shown on screen, for example in Settings and Studio Controls. You can change it later.")}</span>
             </label>
             {!editing && (
               <label className="flex min-w-0 flex-col gap-1.5">

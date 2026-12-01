@@ -38,7 +38,7 @@ export default function SettingsPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <TopBar
-        title={t("superAdmin.settings.title", "Settings")}
+        title={t("sidebar.nav.aiServiceConsole", "AI Service Console")}
         subtitle={t("superAdmin.settings.subtitle", "Platform settings that apply to every tenant.")}
         icon={<Settings size={22} strokeWidth={2} />}
         actions={
@@ -52,7 +52,7 @@ export default function SettingsPage() {
       <div className="shrink-0 px-4 pb-4 pt-4">
         <PillTabs tabs={tabs} value={tab} onChange={pickTab} label={t("superAdmin.settings.tabs.label", "Settings sections")} idPrefix={SETTINGS_TABS_ID} />
       </div>
-      <section aria-label={t("superAdmin.settings.title", "Settings")} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-1">
+      <section aria-label={t("sidebar.nav.aiServiceConsole", "AI Service Console")} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-1">
         <div role="tabpanel" id={tabPanelId(SETTINGS_TABS_ID, tab)} aria-labelledby={tabButtonId(SETTINGS_TABS_ID, tab)}>
           {/* key: each tab starts from its own state, so a form left open in one never shows in another. */}
           {tab === "llm" && <ProviderSettingsTab key="llm" kind="llm" api={llmApi} addOpen={adding} onAddClose={() => setAdding(false)} />}

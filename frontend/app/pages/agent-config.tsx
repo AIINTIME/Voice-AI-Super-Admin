@@ -342,7 +342,7 @@ export default function AgentConfigPage() {
   return (
     <div className="viewport-fit flex min-h-0 flex-1 flex-col">
       <TopBar
-        title={t("superAdmin.agentStudio.title", "Agent Config")}
+        title={t("superAdmin.agentStudio.title", "Studio Controls")}
         subtitle={t("superAdmin.agentStudio.subtitle", "Control what each admin can use in Agent Studio.")}
         icon={<SlidersHorizontal size={22} strokeWidth={2} />}
         center={picker}

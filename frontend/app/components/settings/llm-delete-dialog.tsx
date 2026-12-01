@@ -135,7 +135,7 @@ export function LlmDeleteDialog({
 
         {blocked && (
           <p role="alert" className="rounded-xl bg-status-danger-bg px-3 py-2 text-[12.5px] leading-snug text-status-danger-text">
-            {t("superAdmin.llms.delete.blocked", "This cannot be deleted while tenants still have its models. Remove the models from those tenants first in Agent Config, or switch the provider off instead.")}
+            {t("superAdmin.llms.delete.blocked", "This cannot be deleted while tenants still have its models. Remove the models from those tenants first in Studio Controls, or switch the provider off instead.")}
           </p>
         )}
 

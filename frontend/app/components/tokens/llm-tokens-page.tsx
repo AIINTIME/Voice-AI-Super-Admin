@@ -168,9 +168,9 @@ export function LlmTokensPage({ tabs, panelId, labelledBy }: { tabs: ReactNode; 
   );
 
   return (
-    <div className="grow-scroll flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="viewport-fit flex min-h-0 flex-1 flex-col overflow-hidden">
       <TopBar
-        title={t("superAdmin.tokens.title", "Tokens")}
+        title={t("superAdmin.tokens.title", "Credits and Usage")}
         subtitle={t("superAdmin.tokens.subtitle", "Allocate monthly LLM tokens for the selected tenant.")}
         icon={<Coins size={22} strokeWidth={2} />}
         center={picker}
@@ -187,7 +187,7 @@ export function LlmTokensPage({ tabs, panelId, labelledBy }: { tabs: ReactNode; 
           />
         }
       />
-      <section aria-label={t("superAdmin.tokens.label", "Token allocation")} className="grow-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-hidden p-4 sm:p-5">
+      <section aria-label={t("superAdmin.tokens.label", "Token allocation")} className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden p-4 sm:p-5">
         {error && (
           <p role="alert" className="shrink-0 rounded-2xl border border-status-danger/30 bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">
             {error}
@@ -206,15 +206,15 @@ export function LlmTokensPage({ tabs, panelId, labelledBy }: { tabs: ReactNode; 
               {tenantsLoading ? t("superAdmin.modules.loading", "Loading...") : error ? "" : t("superAdmin.tokens.noTenant", "Create a tenant to manage token allocations.")}
             </p>
           ) : (
-            <>
-              <ul aria-label={t("superAdmin.tokens.summary", "Token summary")} className="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="scrollbar-thin viewport-fit-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden -mr-[14px] pr-[6px]">
+              <ul aria-label={t("superAdmin.tokens.summary", "Token summary")} className="mb-5 grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <TokenSummaryCard label={t("superAdmin.tokens.totalAllocation", "Monthly allocation")} value={compact.format(total)} exact={formatNumber(total)} caption={t("superAdmin.tokens.allocationCaption", "Total across LLM providers")} icon={Database} tone="green" />
                 <TokenSummaryCard label={t("superAdmin.tokens.used", "Used this month")} value={compact.format(used)} exact={formatNumber(used)} caption={t("superAdmin.tokens.usedCaption", "Sample token usage")} icon={ChartNoAxesColumn} tone="purple" />
                 <TokenSummaryCard label={t("superAdmin.tokens.available", "Available tokens")} value={compact.format(available)} exact={formatNumber(available)} caption={t("superAdmin.tokens.availableCaption", "Unused provider balances")} icon={Activity} tone="blue" />
                 <TokenSummaryCard label={t("superAdmin.tokens.allocatedProviders", "Allocated providers")} value={`${formatNumber(given)} / ${formatNumber(providers.length)}`} caption={t("superAdmin.tokens.providersCaption", "Providers with a token allocation")} icon={Network} tone="orange" />
               </ul>
 
-              <section aria-label={t("superAdmin.tokens.providers", "LLM providers")} className="grow-clip flex min-h-0 flex-1 flex-col overflow-hidden rounded-[26px] border border-white bg-white/60 shadow-[0_8px_24px_rgba(41,123,85,0.07)]">
+              <section aria-label={t("superAdmin.tokens.providers", "LLM providers")} className="flex shrink-0 basis-full min-h-[320px] flex-col overflow-hidden rounded-[26px] border border-white bg-white/60 shadow-[0_8px_24px_rgba(41,123,85,0.07)]">
                 <div className="shrink-0 px-5 pt-5">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 pb-5">
                     <div className="flex items-center gap-4">
@@ -237,13 +237,13 @@ export function LlmTokensPage({ tabs, panelId, labelledBy }: { tabs: ReactNode; 
                   <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
                     <Activity size={22} aria-hidden="true" className="text-ink-muted" />
                     <p className="max-w-md text-sm text-ink-muted">
-                      {t("superAdmin.tokens.llm.none", "This tenant has no LLM provider yet. Enable a provider for this tenant in Agent Config first.")}
+                      {t("superAdmin.tokens.llm.none", "This tenant has no LLM provider yet. Enable a provider for this tenant in Studio Controls first.")}
                     </p>
                     <Link
                       href={SUPER_ADMIN_AGENT_STUDIO_PATH}
                       className="rounded-full border border-accent-violet-500/25 bg-white/70 px-3.5 py-1.5 text-xs font-medium text-[#345746] transition-all duration-200 hover:-translate-y-px hover:border-accent-violet-500"
                     >
-                      {t("superAdmin.tokens.llm.openAgentConfig", "Open Agent Config")}
+                      {t("superAdmin.tokens.llm.openAgentConfig", "Open Studio Controls")}
                     </Link>
                   </div>
                 ) : (
@@ -251,7 +251,7 @@ export function LlmTokensPage({ tabs, panelId, labelledBy }: { tabs: ReactNode; 
                     aria-label={t("superAdmin.tokens.providers", "LLM providers")}
                     tabIndex={0}
                     style={{ scrollbarColor: "auto" }}
-                    className="scrollbar-visible grow-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-scroll overscroll-contain px-5 py-5 [scrollbar-gutter:stable] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-violet-500"
+                    className="scrollbar-thin viewport-fit-scroll scrollbar-visible flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto px-5 py-5 [scrollbar-gutter:stable] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-violet-500"
                   >
                     {providers.map((p) => (
                       <TokenProviderRow
@@ -276,7 +276,7 @@ export function LlmTokensPage({ tabs, panelId, labelledBy }: { tabs: ReactNode; 
                   </ul>
                 )}
               </section>
-            </>
+            </div>
           )}
         </div>
       </section>

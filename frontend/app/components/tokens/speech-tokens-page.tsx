@@ -33,13 +33,13 @@ const COPY: Record<Kind, { title: string; subtitle: string; none: string; icon: 
   stt: {
     title: "Speech to text providers",
     subtitle: "Allocate STT minutes or credits for the selected tenant.",
-    none: "This tenant has no speech to text provider yet. Enable a provider for this tenant in Agent Config first.",
+    none: "This tenant has no speech to text provider yet. Enable a provider for this tenant in Studio Controls first.",
     icon: Mic,
   },
   tts: {
     title: "Text to speech providers",
     subtitle: "Allocate TTS minutes or credits for the selected tenant.",
-    none: "This tenant has no text to speech provider yet. Enable a provider for this tenant in Agent Config first.",
+    none: "This tenant has no text to speech provider yet. Enable a provider for this tenant in Studio Controls first.",
     icon: AudioLines,
   },
 };
@@ -209,7 +209,7 @@ export function SpeechTokensPage({ kind, tabs, panelId, labelledBy }: { kind: Ki
   return (
     <div className="grow-scroll flex min-h-0 flex-1 flex-col overflow-hidden">
       <TopBar
-        title={t("superAdmin.tokens.title", "Tokens")}
+        title={t("superAdmin.tokens.title", "Credits and Usage")}
         subtitle={t(`superAdmin.tokens.${kind}.subtitle`, copy.subtitle)}
         icon={<Coins size={22} strokeWidth={2} />}
         center={picker}
@@ -283,7 +283,7 @@ export function SpeechTokensPage({ kind, tabs, panelId, labelledBy }: { kind: Ki
                       href={SUPER_ADMIN_AGENT_STUDIO_PATH}
                       className="rounded-full border border-accent-violet-500/25 bg-white/70 px-3.5 py-1.5 text-xs font-medium text-[#345746] transition-all duration-200 hover:-translate-y-px hover:border-accent-violet-500"
                     >
-                      {t("superAdmin.tokens.llm.openAgentConfig", "Open Agent Config")}
+                      {t("superAdmin.tokens.llm.openAgentConfig", "Open Studio Controls")}
                     </Link>
                   </div>
                 ) : (

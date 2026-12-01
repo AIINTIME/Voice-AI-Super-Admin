@@ -21,10 +21,10 @@ import FounderRisksPage from "@/app/pages/founder-risks";
 const pageRoutes = {
   dashboard: { component: DashboardPage, title: "Super Admin" },
   "manage-tenants": { component: ManageTenantsPage, title: "Manage Tenants | Super Admin" },
-  "agent-config": { component: AgentConfigPage, title: "Agent Config | Super Admin" },
-  tokens: { component: TokensPage, title: "Tokens | Super Admin" },
+  "agent-config": { component: AgentConfigPage, title: "Studio Controls | Super Admin" },
+  tokens: { component: TokensPage, title: "Credits and Usage | Super Admin" },
   modules: { component: ModulesPage, title: "Enable Modules | Super Admin" },
-  settings: { component: SettingsPage, title: "Settings | Super Admin" },
+  settings: { component: SettingsPage, title: "AI Service Console | Super Admin" },
   profile: { component: ProfilePage, title: "Profile | Super Admin" },
   "ai-service-console": { component: AiServiceConsolePage, title: "AI Service Console | Super Admin" },
   "support-tickets": { component: SupportTicketsPage, title: "Support Tickets | Super Admin" },
