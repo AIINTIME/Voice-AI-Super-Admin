@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# uploaded Super Admin profile photo (runtime data)
+/public/sa-profile/

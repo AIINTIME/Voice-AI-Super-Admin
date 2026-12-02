@@ -23,11 +23,13 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def create_access_token(subject: str) -> tuple[str, int]:
+def create_access_token(subject: str, session_id: str | None = None) -> tuple[str, int]:
     validate_settings()
     now = int(time.time())
     expires_at = now + settings.access_token_expire_minutes * 60
     payload = {"sub": subject, "type": "access", "iat": now, "exp": expires_at}
+    if session_id:
+        payload["sid"] = session_id
     encoded_payload = _b64(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
     signature = _b64(hmac.new(settings.jwt_secret_key.encode(), encoded_payload.encode(), hashlib.sha256).digest())
     return f"{encoded_payload}.{signature}", settings.access_token_expire_minutes * 60

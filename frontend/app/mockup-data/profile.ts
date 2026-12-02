@@ -26,20 +26,6 @@ export const SAMPLE_PROFILE: SampleProfile = {
 
 export const TIMEZONES = ["Asia/Kolkata (IST)", "Asia/Dhaka (BST)", "Asia/Dubai (GST)", "UTC"];
 
-export interface SampleSession {
-  id: string;
-  device: string;
-  place: string;
-  lastActive: string;
-  current: boolean;
-}
-
-export const SAMPLE_SESSIONS: SampleSession[] = [
-  { id: "s-1", device: "Chrome on Windows", place: "Kolkata, India", lastActive: "Active now", current: true },
-  { id: "s-2", device: "Safari on iPhone", place: "Kolkata, India", lastActive: "Yesterday, 6:42 PM", current: false },
-  { id: "s-3", device: "Edge on Windows", place: "Dubai, UAE", lastActive: "24 Nov 2026, 11:05 AM", current: false },
-];
-
 /** Photo rules shown on the page and checked in the browser. */
 export const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 export const PHOTO_TYPES = ["image/png", "image/jpeg", "image/webp"];
@@ -60,16 +46,3 @@ export const SAMPLE_ACCOUNT = {
 
 export const LANGUAGES = ["English", "Hindi", "Bengali", "Arabic"];
 
-export interface SampleActivity {
-  id: string;
-  title: string;
-  place: string;
-  when: string;
-  recent: boolean;
-}
-
-export const SAMPLE_ACTIVITY: SampleActivity[] = [
-  { id: "a-1", title: "Signed in from Chrome (Windows)", place: "Kolkata, India", when: "Now", recent: true },
-  { id: "a-2", title: "Updated profile details", place: "Kolkata, India", when: "Yesterday, 6:42 PM", recent: false },
-  { id: "a-3", title: "Changed password", place: "Dubai, UAE", when: "24 Nov 2026, 11:05 AM", recent: false },
-];

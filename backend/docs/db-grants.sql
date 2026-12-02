@@ -40,6 +40,7 @@ GRANT USAGE, SELECT ON SEQUENCE sa_support_ticket_seq TO sa_app;
 --    Triggers on the table refuse UPDATE, DELETE and TRUNCATE for everyone as well (migration p8b3d5f7a621).
 -- ---------------------------------------------------------------------------------------------------------------------------------
 GRANT SELECT, INSERT ON sa_audit_log TO sa_app;
+GRANT SELECT ON sa_profile TO sa_app;                               -- the Super Admin's own profile, read only
 
 -- ---------------------------------------------------------------------------------------------------------------------------------
 -- 4. SaaS tables the application reads or changes. The least it needs, found by scanning the code.

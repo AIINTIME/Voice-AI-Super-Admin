@@ -15,6 +15,15 @@ const automat = localFont({
   adjustFontFallback: "Arial",
 });
 
+// Lora (SIL Open Font License), self-hosted. Used for the name on the Profile card only.
+const lora = localFont({
+  src: "./fonts/lora-600.ttf",
+  weight: "600",
+  variable: "--font-lora",
+  display: "swap",
+  adjustFontFallback: "Times New Roman",
+});
+
 export const metadata: Metadata = {
   title: "Hi & Hello | Super Admin",
   icons: {
@@ -26,7 +35,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   // Browser extensions can add attributes to <html> before React hydrates.
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${automat.variable} font-sans`}>
+      <body className={`${automat.variable} ${lora.variable} font-sans`}>
         <Suspense fallback={null}>
           <LanguageProvider>
             <SuperAdminLayout>{children}</SuperAdminLayout>

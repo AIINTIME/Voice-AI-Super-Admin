@@ -11,6 +11,7 @@ from app.modules.auth import models as _auth_models  # noqa: F401
 from app.modules.kb_settings import models as _kb_settings_models  # noqa: F401
 from app.modules.llm_allocations import models as _llm_allocations_models  # noqa: F401
 from app.modules.llm_registry import models as _llm_registry_models  # noqa: F401
+from app.modules.profile import models as _profile_models  # noqa: F401
 from app.modules.stt import models as _stt_models  # noqa: F401
 from app.modules.stt_allocations import models as _stt_allocations_models  # noqa: F401
 from app.modules.support import models as _support_models  # noqa: F401
