@@ -1,7 +1,7 @@
 name: CI / CD - Super Admin
 
 # Push to main      -> CI, then deploy to the MAIN VPS using the plain secrets (VPS_*).
-# Push to dev-parna -> CI, then deploy to the DEV VPS using the DEV_ secrets (DEV_VPS_*).
+# Push to dev       -> CI, then deploy to the DEV VPS using the DEV_ secrets (DEV_VPS_*).
 # Any other branch  -> no run. A manual run on any other branch runs CI only, never a deploy.
 # The deploy logic lives in deploy.yml, shared with rollback.yml.
 
@@ -9,7 +9,7 @@ on:
   push:
     branches:
       - main
-      - dev-parna
+      - dev
   workflow_dispatch:
     inputs:
       run_migrations:
@@ -142,7 +142,7 @@ jobs:
     name: CD - Deploy ${{ github.ref_name == 'main' && 'main' || 'dev' }}
     needs: ci
     # Only these two branches can deploy. The environment is chosen from the branch name here.
-    if: github.ref_name == 'main' || github.ref_name == 'dev-parna'
+    if: github.ref_name == 'main' || github.ref_name == 'dev'
     uses: ./.github/workflows/deploy.yml
     with:
       environment: ${{ github.ref_name == 'main' && 'main' || 'dev' }}
