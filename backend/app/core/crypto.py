@@ -15,7 +15,9 @@ import binascii
 import os
 
 from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from app.core.config import settings
 
@@ -60,3 +62,44 @@ def decrypt_secret(ciphertext: bytes, nonce: bytes, aad: str) -> str:
     except (InvalidTag, ValueError):
         # Wrong master key, wrong row, or tampered data. Do not say which.
         raise CryptoError("The stored secret could not be decrypted") from None
+
+
+# ---------------------------------------------------------------------------------------------- personal data (PII), per tenant
+# Support ticket chat and S3 file keys. They use PII_ENCRYPTION_MASTER_KEY, never LLM_KEY_ENCRYPTION_KEY.
+# A key is derived for each tenant: HKDF-SHA256(master key, info = "hi-hello:pii:<tenant_id>"), 32 bytes. The Hi and Hello app must derive
+# it the same way. Data of one tenant cannot be opened with the key of another, even by mistake.
+PII_INFO_PREFIX = "hi-hello:pii:"
+
+
+def _pii_master_key() -> bytes:
+    raw = settings.pii_encryption_master_key.strip()
+    if not raw:
+        raise CryptoError("PII_ENCRYPTION_MASTER_KEY is not set")
+    try:
+        # urlsafe_b64decode also accepts standard base64 ("+" and "/"), so either spelling of the key works.
+        key = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
+    except (binascii.Error, ValueError):
+        raise CryptoError("PII_ENCRYPTION_MASTER_KEY is not valid base64") from None
+    if len(key) != KEY_BYTES:
+        raise CryptoError("PII_ENCRYPTION_MASTER_KEY must decode to exactly 32 bytes")
+    return key
+
+
+def _tenant_key(tenant_id: str) -> bytes:
+    return HKDF(algorithm=hashes.SHA256(), length=KEY_BYTES, salt=None, info=(PII_INFO_PREFIX + str(tenant_id)).encode("utf-8")).derive(_pii_master_key())
+
+
+def encrypt_for_tenant(plaintext: str, tenant_id: str, aad: str) -> tuple[bytes, bytes]:
+    """Return (ciphertext with tag, nonce) under the tenant's own key. A fresh nonce is drawn on every call."""
+    if not plaintext:
+        raise CryptoError("Nothing to encrypt")
+    nonce = os.urandom(NONCE_BYTES)
+    return AESGCM(_tenant_key(tenant_id)).encrypt(nonce, plaintext.encode("utf-8"), aad.encode("utf-8")), nonce
+
+
+def decrypt_for_tenant(ciphertext: bytes, nonce: bytes, tenant_id: str, aad: str) -> str:
+    try:
+        return AESGCM(_tenant_key(tenant_id)).decrypt(bytes(nonce), bytes(ciphertext), aad.encode("utf-8")).decode("utf-8")
+    except (InvalidTag, ValueError):
+        # Wrong master key, wrong tenant, wrong row, or tampered data. Do not say which.
+        raise CryptoError("The stored data could not be decrypted") from None

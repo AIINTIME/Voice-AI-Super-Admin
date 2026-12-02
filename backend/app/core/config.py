@@ -53,6 +53,9 @@ class Settings:
     trust_proxy_headers: bool = _as_bool(os.getenv("TRUST_PROXY_HEADERS"))
     # Base64 of exactly 32 random bytes. Locks the provider API keys stored in sa_llm_providers. Never store it in the database.
     llm_key_encryption_key: str = os.getenv("LLM_KEY_ENCRYPTION_KEY", "")
+    # Base64 (standard or URL-safe) of exactly 32 random bytes. Locks personal data stored for a tenant (support ticket chat and file keys).
+    # A separate key is derived from it for every tenant. Never store it in the database.
+    pii_encryption_master_key: str = os.getenv("PII_ENCRYPTION_MASTER_KEY", "")
     # Support ticket attachments live in a private S3 bucket. The keys are read from the environment only, never stored or logged.
     aws_access_key_id: str = os.getenv("AWS_ACCESS_KEY_ID", "")
     aws_secret_access_key: str = os.getenv("AWS_SECRET_ACCESS_KEY", "")

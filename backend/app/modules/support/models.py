@@ -14,7 +14,8 @@ class SupportTicket(Base):
     ticket_id is made by the database: HH-0001, HH-0002 and so on, from the sequence sa_support_ticket_seq. The # on screen is display only.
     tenant_id points at tenants.id (a SaaS table), so that foreign key lives in the migration only.
 
-    live_chat is a JSON array of messages. Only the text of each message is encrypted (AES-256-GCM, see app.modules.support.store).
+    live_chat is a JSON array of messages. Only the text of each message is encrypted (AES-256-GCM with a per-tenant key derived from
+    PII_ENCRYPTION_MASTER_KEY, see app.modules.support.store).
     attachment_details holds the S3 folder name and, per file, the encrypted S3 object key. See store.py for the exact shape.
     """
 

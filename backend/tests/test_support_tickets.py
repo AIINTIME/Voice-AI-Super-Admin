@@ -17,6 +17,7 @@ from tests.conftest import ACTOR, VERSIONS, load_migration
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 32
 JPG = b"\xff\xd8\xff\xe0" + b"0" * 32
 PDF = b"%PDF-1.4 test"
+TENANT = "5b27a0e0-f2bb-4843-b2a1-a66364e9f153"
 
 
 # ------------------------------------------------------------------ helpers
@@ -175,7 +176,7 @@ def test_the_stored_key_is_encrypted_and_readable_back(engine, bucket):
     details = _row(engine, ticket)["attachment_details"]
     raw = json.dumps(details)
     assert "_attachments/images" not in raw and ticket + "_image" not in raw  # the key is not in the clear
-    files = store.read_files(ticket, details)
+    files = store.read_files(ticket, tenant, details)
     assert files[0]["url"] == f"https://signed.example/{tenant}_attachments/images/{ticket}_image_1.png?expires=900"
     assert (files[0]["kind"], files[0]["file_name"], files[0]["size"]) == ("image", "a.png", len(PNG))
 
@@ -185,7 +186,7 @@ def test_a_key_copied_to_another_ticket_cannot_be_read(engine, bucket):
     a = _ticket(engine, tenant, files=[("a.png", PNG)])
     b = _ticket(engine, tenant)
     stolen = _row(engine, a)["attachment_details"]
-    assert store.read_files(b, stolen)[0]["url"] is None  # wrong associated data: no link, no crash
+    assert store.read_files(b, tenant, stolen)[0]["url"] is None  # wrong associated data: no link, no crash
 
 
 def test_a_failed_upload_removes_the_files_already_stored_and_leaves_no_ticket(engine, bucket):
@@ -220,7 +221,7 @@ def test_chat_messages_are_encrypted_in_order_and_read_back(engine):
     chat = _row(engine, ticket)["live_chat"]
     assert [m["seq"] for m in chat] == [1, 2] and [m["sender"] for m in chat] == ["tenant", "support"]
     assert "calls drop" not in json.dumps(chat) and "Looking into" not in json.dumps(chat)
-    assert [(m["seq"], m["sender"], m["text"]) for m in store.read_chat(ticket, chat)] == [(1, "tenant", "My calls drop after 30 seconds"), (2, "support", "Looking into it")]
+    assert [(m["seq"], m["sender"], m["text"]) for m in store.read_chat(ticket, tenant, chat)] == [(1, "tenant", "My calls drop after 30 seconds"), (2, "support", "Looking into it")]
 
 
 def test_a_chat_message_moved_to_another_ticket_or_position_is_unreadable(engine):
@@ -230,19 +231,19 @@ def test_a_chat_message_moved_to_another_ticket_or_position_is_unreadable(engine
         store.append_message(db, a, "tenant", "secret")
         db.commit()
     message = _row(engine, a)["live_chat"]
-    assert store.read_chat(b, message)[0]["unreadable"] is True  # another ticket
+    assert store.read_chat(b, tenant, message)[0]["unreadable"] is True  # another ticket
     moved = [{**message[0], "seq": 2}]
-    assert store.read_chat(a, moved)[0]["unreadable"] is True  # another position
-    assert store.read_chat(a, message)[0]["unreadable"] is False
+    assert store.read_chat(a, tenant, moved)[0]["unreadable"] is True  # another position
+    assert store.read_chat(a, tenant, message)[0]["unreadable"] is False
 
 
 def test_an_empty_or_too_long_message_is_refused(engine):
     with pytest.raises(ValueError):
-        store.encrypt_message("HH-0001", 1, "tenant", "   ")
+        store.encrypt_message("HH-0001", TENANT, 1, "tenant", "   ")
     with pytest.raises(ValueError):
-        store.encrypt_message("HH-0001", 1, "tenant", "x" * (store.MAX_CHAT_CHARS + 1))
+        store.encrypt_message("HH-0001", TENANT, 1, "tenant", "x" * (store.MAX_CHAT_CHARS + 1))
     with pytest.raises(ValueError):
-        store.encrypt_message("HH-0001", 1, "robot", "hi")
+        store.encrypt_message("HH-0001", TENANT, 1, "robot", "hi")
 
 
 # ------------------------------------------------------------------ remarks
@@ -394,3 +395,45 @@ def test_the_migration_adds_exactly_the_support_actions(make_database):
     from app.modules.tenants.models import SUPPORT_ACTIONS
 
     assert set(load_migration(VERSIONS / "s2e8b4d6f071_sa_support_tickets_rebuild.py").NEW_ACTIONS) == set(SUPPORT_ACTIONS)
+
+
+# ------------------------------------------------------------------ which key locks the data
+def test_chat_and_file_keys_use_the_pii_key_per_tenant_and_not_the_llm_key(engine, bucket, monkeypatch):
+    import dataclasses
+
+    tenant, other = _tenant(engine, "One"), _tenant(engine, "Two")
+    ticket = _ticket(engine, tenant, files=[("a.png", PNG)])
+    with Session(engine) as db:
+        store.append_message(db, ticket, "tenant", "private words")
+        db.commit()
+    row = _row(engine, ticket)
+    # Another tenant's key cannot open it (even with the right ticket id).
+    assert store.read_chat(ticket, other, row["live_chat"])[0]["unreadable"] is True
+    assert store.read_files(ticket, other, row["attachment_details"])[0]["url"] is None
+    # The LLM key is not used: changing it changes nothing...
+    monkeypatch.setattr(crypto, "settings", dataclasses.replace(crypto.settings, llm_key_encryption_key=""))
+    assert store.read_chat(ticket, tenant, row["live_chat"])[0]["text"] == "private words"
+    assert store.read_files(ticket, tenant, row["attachment_details"])[0]["url"] is not None
+    # ...and a different PII key cannot open the data.
+    wrong = "A" * 43 + "="
+    monkeypatch.setattr(crypto, "settings", dataclasses.replace(crypto.settings, pii_encryption_master_key=wrong))
+    assert store.read_chat(ticket, tenant, row["live_chat"])[0]["unreadable"] is True
+
+
+def test_the_pii_key_accepts_standard_and_url_safe_base64_and_is_checked(monkeypatch):
+    import base64
+    import dataclasses
+
+    raw = bytes([251, 255, 254, 253] * 8)  # standard base64 has "+" and "/" here, url-safe has "-" and "_"
+    standard, urlsafe = base64.b64encode(raw).decode(), base64.urlsafe_b64encode(raw).decode()
+    assert standard != urlsafe
+    ct = None
+    for key in (standard, urlsafe):
+        monkeypatch.setattr(crypto, "settings", dataclasses.replace(crypto.settings, pii_encryption_master_key=key))
+        if ct is None:
+            ct = crypto.encrypt_for_tenant("hello", TENANT, "aad")
+        assert crypto.decrypt_for_tenant(*ct[:1], ct[1], TENANT, "aad") == "hello"  # the same key, spelled two ways
+    for bad in ("", "not base64!!", base64.b64encode(b"short").decode()):
+        monkeypatch.setattr(crypto, "settings", dataclasses.replace(crypto.settings, pii_encryption_master_key=bad))
+        with pytest.raises(crypto.CryptoError):
+            crypto.encrypt_for_tenant("x", TENANT, "aad")

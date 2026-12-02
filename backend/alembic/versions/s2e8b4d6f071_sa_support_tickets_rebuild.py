@@ -1,7 +1,7 @@
 """sa_support_tickets rebuilt for tickets raised by tenant admins
 
 Revision ID: s2e8b4d6f071
-Revises: r1d7f3a9c850
+Revises: s3f9b5d7c041
 Create Date: 2026-12-02
 
 The old table (subject, problem, admin_id, category and so on) was never used by any API. It is dropped and made again with these columns:
@@ -38,7 +38,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = "s2e8b4d6f071"
-down_revision: Union[str, None] = "r1d7f3a9c850"
+down_revision: Union[str, None] = "s3f9b5d7c041"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
