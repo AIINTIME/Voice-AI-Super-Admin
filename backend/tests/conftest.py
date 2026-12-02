@@ -21,6 +21,7 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 pgserver = pytest.importorskip("pgserver")
@@ -122,7 +123,9 @@ def make_database(pg_server):
         name = f"{prefix}_{uuid.uuid4().hex[:10]}"
         with admin.connect() as connection:
             connection.execute(text(f'CREATE DATABASE "{name}"'))
-        engine = create_engine(base_uri.rsplit("/", 1)[0] + "/" + name, future=True)
+        # Swap the database name with SQLAlchemy, not by cutting the text at the last "/". On Linux pgserver returns a socket address
+        # (postgresql://postgres:@/postgres?host=/tmp/xyz) and the last "/" is inside the host folder, so the cut pointed at /tmp/<name>.
+        engine = create_engine(make_url(base_uri).set(database=name), future=True)
         engines.append(engine)
         with engine.begin() as connection:
             for statement in [s for s in PRE_STATE.split(";") if s.strip()]:
