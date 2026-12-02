@@ -8,3 +8,7 @@ backend/**/__pycache__/
 # keep the template
 !.env.example
 !backend/.env.example
+.outputs/
+
+# personal task files, not part of the app
+outputs/ishanu_tasks_20261201/
