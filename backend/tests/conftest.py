@@ -70,6 +70,8 @@ DEFAULT_URL = "https://api.example.com/v1"
 # The token limit every test LLM provider gets from `world.activate_provider`, so tests about other things are not stopped by the pool rule.
 POOL = 10**15
 TEST_KEY = base64.b64encode(bytes(range(32))).decode()
+# A different key for personal data (support ticket chat and file keys), in the URL-safe spelling the real key uses.
+TEST_PII_KEY = base64.urlsafe_b64encode(bytes(range(100, 132))).decode()
 
 # What exists before the migration: the SaaS tenants table and sa_audit_log as the previous revision left it.
 PRE_STATE = """
@@ -210,7 +212,9 @@ def session_factory(engine):
 def master_key(monkeypatch):
     from app.core import crypto
 
-    monkeypatch.setattr(crypto, "settings", dataclasses.replace(crypto.settings, llm_key_encryption_key=TEST_KEY))
+    monkeypatch.setattr(
+        crypto, "settings", dataclasses.replace(crypto.settings, llm_key_encryption_key=TEST_KEY, pii_encryption_master_key=TEST_PII_KEY)
+    )
 
 
 @pytest.fixture()

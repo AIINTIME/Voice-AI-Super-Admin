@@ -46,8 +46,13 @@ The first bytes must match the extension (text files must be UTF-8 with no NUL b
 
 ## Encryption
 
-AES-256-GCM, 12-byte random nonce for every value, key from `LLM_KEY_ENCRYPTION_KEY` (base64 of 32 bytes), the same key in both apps.
-Use `app/core/crypto.py`. The key is never stored in the database or logged. Losing it makes stored keys and chats unreadable.
+AES-256-GCM, 12-byte random nonce for every value. The master key is `PII_ENCRYPTION_MASTER_KEY` (base64 or URL-safe base64 of
+32 bytes), the same value in both apps. `LLM_KEY_ENCRYPTION_KEY` is not used for tickets.
+
+Each tenant has its own key: `HKDF-SHA256(master key, salt none, info = "hi-hello:pii:<tenant_id>")`, 32 bytes. `<tenant_id>` is the
+lowercase hyphenated UUID text. Use `encrypt_for_tenant` and `decrypt_for_tenant` in `app/core/crypto.py`. Data of one tenant cannot
+be opened with the key of another. The master key is never stored in the database or logged. Losing it makes stored keys and chats
+unreadable, and rotating it needs a re-encryption step.
 
 attachment_details:
 

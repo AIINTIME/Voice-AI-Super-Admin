@@ -48,8 +48,8 @@ def get_ticket(db: Session, ticket_id: str) -> TicketDetail:
     return TicketDetail(
         **row,
         description=ticket.description,
-        files=[TicketFile(**f) for f in store.read_files(ticket_id, ticket.attachment_details)],
-        chat=[ChatMessageOut(**m) for m in store.read_chat(ticket_id, ticket.live_chat)],
+        files=[TicketFile(**f) for f in store.read_files(ticket_id, ticket.tenant_id, ticket.attachment_details)],
+        chat=[ChatMessageOut(**m) for m in store.read_chat(ticket_id, ticket.tenant_id, ticket.live_chat)],
         remarks=[RemarkOut(**r) for r in store.read_remarks(ticket.remarks)],
     )
 

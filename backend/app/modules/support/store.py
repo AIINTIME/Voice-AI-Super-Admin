@@ -16,7 +16,8 @@ attachment_details (JSONB):
      "files": [{"kind": "image", "file_name": "error.png", "content_type": "image/png", "size": 20480,
                 "key_enc": "<base64 ciphertext>", "nonce": "<base64>"}]}
 
-key_enc is the S3 object key, encrypted with app.core.crypto (AES-256-GCM). The associated data is "<ticket_id>:file:<kind>:<n>".
+key_enc is the S3 object key, encrypted with app.core.crypto.encrypt_for_tenant (AES-256-GCM). The key is derived for the tenant from
+PII_ENCRYPTION_MASTER_KEY (HKDF-SHA256, info "hi-hello:pii:<tenant_id>"). The associated data is "<ticket_id>:file:<kind>:<n>".
 
 live_chat (JSONB), one element per message, in order:
 
@@ -166,7 +167,7 @@ def store_files(tenant_id: UUID | str, ticket_id: str, files: list[CheckedFile])
             key = object_key(tenant_id, ticket_id, f.kind, n, f.ext)
             s3.put_object(key, f.data, f.content_type)
             stored.append(key)
-            enc, nonce = crypto.encrypt_secret(key, _file_aad(ticket_id, f.kind, n))
+            enc, nonce = crypto.encrypt_for_tenant(key, str(tenant_id), _file_aad(ticket_id, f.kind, n))
             entries.append(
                 {"kind": f.kind, "file_name": f.file_name, "content_type": f.content_type, "size": len(f.data), "key_enc": _b64(enc), "nonce": _b64(nonce)}
             )
@@ -182,14 +183,14 @@ def file_number(details: dict, entry: dict) -> int:
     return same.index(entry) + 1
 
 
-def read_files(ticket_id: str, details: dict | None) -> list[dict]:
+def read_files(ticket_id: str, tenant_id: UUID | str, details: dict | None) -> list[dict]:
     """The files of a ticket as the screen needs them: name, kind, size and a link that works for 15 minutes.
     A file whose key cannot be decrypted is listed without a link (and the problem is logged without any secret)."""
     out = []
     for entry in (details or {}).get("files", []):
         item = {"kind": entry.get("kind"), "file_name": entry.get("file_name"), "content_type": entry.get("content_type"), "size": entry.get("size"), "url": None}
         try:
-            key = crypto.decrypt_secret(_unb64(entry["key_enc"]), _unb64(entry["nonce"]), _file_aad(ticket_id, entry["kind"], file_number(details, entry)))
+            key = crypto.decrypt_for_tenant(_unb64(entry["key_enc"]), _unb64(entry["nonce"]), str(tenant_id), _file_aad(ticket_id, entry["kind"], file_number(details, entry)))
             item["url"] = s3.presigned_get_url(key, filename=entry.get("file_name"))
         except (crypto.CryptoError, s3.StorageError, KeyError, ValueError):
             logger.warning("support ticket %s: an attachment link could not be made", ticket_id)
@@ -198,7 +199,7 @@ def read_files(ticket_id: str, details: dict | None) -> list[dict]:
 
 
 # ------------------------------------------------------------------ chat
-def encrypt_message(ticket_id: str, seq: int, sender: str, message: str, at: datetime | None = None) -> dict:
+def encrypt_message(ticket_id: str, tenant_id: UUID | str, seq: int, sender: str, message: str, at: datetime | None = None) -> dict:
     if sender not in SENDERS:
         raise ValueError("sender must be 'tenant' or 'support'")
     message = (message or "").strip()
@@ -206,18 +207,18 @@ def encrypt_message(ticket_id: str, seq: int, sender: str, message: str, at: dat
         raise ValueError("The message is empty")
     if len(message) > MAX_CHAT_CHARS:
         raise ValueError(f"A message can be at most {MAX_CHAT_CHARS} characters")
-    enc, nonce = crypto.encrypt_secret(message, _chat_aad(ticket_id, seq))
+    enc, nonce = crypto.encrypt_for_tenant(message, str(tenant_id), _chat_aad(ticket_id, seq))
     when = (at or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
     return {"seq": seq, "sender": sender, "at": when, "text_enc": _b64(enc), "nonce": _b64(nonce)}
 
 
-def read_chat(ticket_id: str, live_chat: list | None) -> list[dict]:
+def read_chat(ticket_id: str, tenant_id: UUID | str, live_chat: list | None) -> list[dict]:
     """The chat as plain messages. A message that cannot be decrypted is shown as an error line, not as a 500."""
     out = []
     for m in live_chat or []:
         base = {"seq": m.get("seq"), "sender": m.get("sender"), "at": m.get("at")}
         try:
-            out.append({**base, "text": crypto.decrypt_secret(_unb64(m["text_enc"]), _unb64(m["nonce"]), _chat_aad(ticket_id, int(m["seq"]))), "unreadable": False})
+            out.append({**base, "text": crypto.decrypt_for_tenant(_unb64(m["text_enc"]), _unb64(m["nonce"]), str(tenant_id), _chat_aad(ticket_id, int(m["seq"]))), "unreadable": False})
         except (crypto.CryptoError, KeyError, ValueError, TypeError):
             logger.warning("support ticket %s: chat message %s could not be decrypted", ticket_id, m.get("seq"))
             out.append({**base, "text": "This message could not be read.", "unreadable": True})
@@ -227,11 +228,11 @@ def read_chat(ticket_id: str, live_chat: list | None) -> list[dict]:
 def append_message(db: Session, ticket_id: str, sender: str, message: str) -> dict | None:
     """Add one message to the end of a ticket's chat. Locks the ticket row so two writers never take the same seq.
     Returns the stored message (still encrypted), or None when the ticket does not exist. The caller commits."""
-    row = db.execute(text("SELECT live_chat FROM sa_support_tickets WHERE ticket_id = :t FOR UPDATE"), {"t": ticket_id}).first()
+    row = db.execute(text("SELECT tenant_id, live_chat FROM sa_support_tickets WHERE ticket_id = :t FOR UPDATE"), {"t": ticket_id}).first()
     if row is None:
         return None
-    existing = row[0] or []
-    entry = encrypt_message(ticket_id, len(existing) + 1, sender, message)
+    existing = row[1] or []
+    entry = encrypt_message(ticket_id, row[0], len(existing) + 1, sender, message)
     db.execute(
         text("UPDATE sa_support_tickets SET live_chat = CAST(:chat AS jsonb) WHERE ticket_id = :t"),
         {"chat": json.dumps(existing + [entry], separators=(",", ":")), "t": ticket_id},
