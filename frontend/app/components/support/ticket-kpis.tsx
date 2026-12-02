@@ -1,6 +1,8 @@
 import { CircleCheck, Clock, Flag, Ticket } from "lucide-react";
 import { cn } from "@/app/common/lib/utils";
-import { PRIORITY_LABEL, PRIORITIES, type SupportTicket, type TicketPriority } from "@/app/mockup-data/support-tickets";
+import { PRIORITY_LABEL, PRIORITIES, type TicketPriority, type TicketRow } from "@/app/components/support/ticket-api";
+
+type SupportTicket = TicketRow;
 
 /** The four headline cards of Support Tickets. Each has its own layout, and all numbers are worked out from the tickets.
  *  They are kept short so the list below shows five tickets at once. */
@@ -86,12 +88,10 @@ export function InProgressCard({ tickets }: { tickets: SupportTicket[] }) {
   );
 }
 
-/** Resolved: a solid green card with the resolution rate and a small bar chart. */
-export function ResolvedCard({ tickets, trend }: { tickets: SupportTicket[]; trend: readonly number[] }) {
+/** Resolved: a solid green card with the resolution rate and a bar that fills to that rate. */
+export function ResolvedCard({ tickets }: { tickets: SupportTicket[] }) {
   const resolved = tickets.filter((x) => x.status === "resolved").length;
   const rate = percent(resolved, tickets.length);
-  const bars = trend.slice(-8);
-  const peak = Math.max(...bars, 1);
   return (
     <div className={cn(CARD, "gap-3 bg-gradient-to-br from-[#1E9E5A] to-[#127A43] px-4 text-white")}>
       <div className="min-w-0">
@@ -103,10 +103,8 @@ export function ResolvedCard({ tickets, trend }: { tickets: SupportTicket[]; tre
       </div>
       <div className="ml-2 flex min-w-[90px] flex-1 flex-col items-end gap-1.5">
         <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[12px] font-bold">{rate}% resolved</span>
-        <div className="flex h-[26px] w-full items-end gap-1" role="img" aria-label="Resolved tickets, recent trend">
-          {bars.map((v, i) => (
-            <span key={i} className={cn("flex-1 rounded-sm", i === bars.length - 1 ? "bg-white" : "bg-white/40")} style={{ height: `${Math.max(14, (v / peak) * 100)}%` }} />
-          ))}
+        <div className="h-[10px] w-full overflow-hidden rounded-full bg-white/25" role="img" aria-label={`${rate}% of tickets resolved`}>
+          <span className="block h-full rounded-full bg-white" style={{ width: `${rate}%` }} />
         </div>
       </div>
     </div>

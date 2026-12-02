@@ -1,6 +1,5 @@
-import { CircleCheck, Clock } from "lucide-react";
 import { cn } from "@/app/common/lib/utils";
-import { PRIORITY_LABEL, STATUS_LABEL, type TicketPriority, type TicketSla, type TicketStatus } from "@/app/mockup-data/support-tickets";
+import { PRIORITY_LABEL, STATUS_LABEL, type TicketPriority, type TicketStatus } from "@/app/components/support/ticket-api";
 
 /** Fill and text per status and priority. The dot colour follows the text. */
 export const STATUS_TONE: Record<TicketStatus, string> = {
@@ -35,18 +34,6 @@ export function PriorityPill({ priority }: { priority: TicketPriority }) {
     <span className={cn(PILL, PRIORITY_TONE[priority])}>
       <Dot />
       {PRIORITY_LABEL[priority]}
-    </span>
-  );
-}
-
-/** Time left on the SLA: a clock and hours, or a tick once it is met. Shown on the SLA Watch tab. */
-export function SlaCell({ sla }: { sla: TicketSla }) {
-  if (sla.state === "met") return <CircleCheck size={18} className="text-[#1E9E5A]" aria-label="SLA met" />;
-  const tone = sla.hours <= 2 ? "text-[#B42318]" : sla.hours <= 4 ? "text-[#C26A12]" : "text-ink-muted";
-  return (
-    <span className={cn("inline-flex items-center gap-1.5 text-[13px] font-semibold", tone)}>
-      <Clock size={15} aria-hidden="true" />
-      {sla.hours}h
     </span>
   );
 }

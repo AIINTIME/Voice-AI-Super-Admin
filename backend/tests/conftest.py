@@ -51,6 +51,7 @@ LATER_MIGRATIONS = [
     # Joins the knowledge base revision and the token limit revision. Without it the knowledge base revision's fixed action list would
     # take the token limit action out of the audit check again.
     VERSIONS / "r1d7f3a9c850_merge_kb_and_token_limit_heads.py",
+    VERSIONS / "s2e8b4d6f071_sa_support_tickets_rebuild.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (
@@ -149,7 +150,7 @@ def clean(engine):
             text(
                 "TRUNCATE sa_tenant_tts_provider_allocations, sa_tenant_stt_provider_allocations, sa_tenant_tts_allocations, sa_tts_models, sa_tts_provider_versions, sa_tenant_llm_provider_allocations, "
                 "sa_tenant_stt_allocations, sa_stt_models, sa_stt_provider_versions, sa_tenant_llm_allocations, sa_llm_models, "
-                "sa_audit_log, tenants CASCADE"
+                "sa_support_tickets, sa_audit_log, tenants CASCADE"
             )
         )
         connection.execute(text("ALTER TABLE sa_audit_log ENABLE TRIGGER USER"))
