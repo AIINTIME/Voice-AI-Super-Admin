@@ -20,3 +20,6 @@ class AuthSession(Base):
     last_activity_at: Mapped[int] = mapped_column(BigInteger, nullable=False)
     expires_at: Mapped[int] = mapped_column(BigInteger, nullable=False)
     revoked_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # Where the sign-in came from. Empty for sessions made before these columns existed.
+    user_agent: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True)

@@ -1,6 +1,8 @@
 /** Sample tickets for Operations > Support Tickets. Frontend only: no API call. [TO CONFIRM] Replace with real data when the backend exists.
  *  Tenant names, people and times are made up for the screen. */
 
+import sampleAttachmentImage from "./sample-attachment.svg";
+
 export type TicketPriority = "high" | "medium" | "low";
 export type TicketStatus = "open" | "in-progress" | "resolved";
 
@@ -32,7 +34,7 @@ export interface TicketAttachment {
   size: string;
 }
 
-export const SAMPLE_ATTACHMENT: TicketAttachment = { name: "call-log-screenshot.svg", url: "/support/sample-attachment.svg", size: "4 KB" };
+export const SAMPLE_ATTACHMENT: TicketAttachment = { name: "call-log-screenshot.svg", url: sampleAttachmentImage.src, size: "4 KB" };
 
 export interface TicketEvent {
   kind: TicketEventKind;
