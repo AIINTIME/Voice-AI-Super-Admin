@@ -1,0 +1,5 @@
+-r requirements.txt
+# Test only. conftest.py skips every test quietly if pgserver is missing, so it must be installed in CI.
+pytest==8.3.4
+httpx==0.28.1
+pgserver>=0.1.4,<1

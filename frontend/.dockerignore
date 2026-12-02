@@ -1,0 +1,15 @@
+# .env.local would override the build-time API URL and must never enter an image.
+.env
+.env.*
+**/.env
+**/.env.*
+
+node_modules
+.next
+out
+build
+coverage
+tests
+tsconfig.tsbuildinfo
+npm-debug.log*
+*.pem

@@ -1,0 +1,15 @@
+# Secrets never go into an image. The real backend/.env is mounted at run time.
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+
+# Not needed to run the API
+tests
+docs
+.pytest_cache
+**/__pycache__
+**/*.pyc
+.venv
+venv

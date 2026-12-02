@@ -1,0 +1,268 @@
+name: Deploy (reusable)
+
+# Called by ci-cd.yml (after CI passes) and by rollback.yml. Not started by hand.
+#
+# One job, two environments:
+#   environment "main" reads the plain secrets: VPS_HOST, VPS_PORT, VPS_USER, VPS_SSH_KEY, VPS_APP_DIR,
+#                       BACKEND_ENV_FILE, NEXT_PUBLIC_API_URL, MIGRATION_DATABASE_URL
+#   environment "dev"  reads the same names with a DEV_ prefix (DEV_VPS_HOST, DEV_VPS_PORT, ...)
+# There is deliberately NO fallback from a DEV_ secret to the plain one. A missing or misspelled DEV_ secret fails the
+# "Validate" step. It never deploys dev to the main server.
+#
+# Nginx and certbot are set up by hand on each VPS. This workflow only starts the containers on 127.0.0.1.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "dev or main. Picks the secret set, ports and container names."
+        type: string
+        required: true
+      ref:
+        description: "Git SHA, tag or branch to deploy."
+        type: string
+        required: true
+      run_migrations:
+        description: "Run alembic upgrade head with the owner database URL. Off by default, see the Migrate step."
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.environment }} to VPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    # Two deploys to the same environment never run at the same time. The second waits.
+    concurrency:
+      group: sa-deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      # Inputs go through env, never straight into a shell script, so an odd ref name cannot inject commands.
+      DEPLOY_REF: ${{ inputs.ref }}
+      RUN_MIGRATIONS: ${{ inputs.run_migrations }}
+      SECRET_PREFIX: ${{ inputs.environment == 'dev' && 'DEV_' || '' }}
+      VPS_HOST: ${{ secrets[format('{0}VPS_HOST', inputs.environment == 'dev' && 'DEV_' || '')] }}
+      VPS_PORT: ${{ secrets[format('{0}VPS_PORT', inputs.environment == 'dev' && 'DEV_' || '')] }}
+      VPS_USER: ${{ secrets[format('{0}VPS_USER', inputs.environment == 'dev' && 'DEV_' || '')] }}
+      VPS_SSH_KEY: ${{ secrets[format('{0}VPS_SSH_KEY', inputs.environment == 'dev' && 'DEV_' || '')] }}
+      DEPLOY_PATH: ${{ secrets[format('{0}VPS_APP_DIR', inputs.environment == 'dev' && 'DEV_' || '')] }}
+      BACKEND_ENV_FILE: ${{ secrets[format('{0}BACKEND_ENV_FILE', inputs.environment == 'dev' && 'DEV_' || '')] }}
+      NEXT_PUBLIC_API_URL: ${{ secrets[format('{0}NEXT_PUBLIC_API_URL', inputs.environment == 'dev' && 'DEV_' || '')] }}
+      MIGRATION_DATABASE_URL: ${{ secrets[format('{0}MIGRATION_DATABASE_URL', inputs.environment == 'dev' && 'DEV_' || '')] }}
+      # The other environment's host and folder. Used only to refuse a deploy that would wipe the other environment's folder
+      # when both environments run on one VPS.
+      OTHER_VPS_HOST: ${{ secrets[format('{0}VPS_HOST', inputs.environment == 'main' && 'DEV_' || '')] }}
+      OTHER_DEPLOY_PATH: ${{ secrets[format('{0}VPS_APP_DIR', inputs.environment == 'main' && 'DEV_' || '')] }}
+      # Names and ports per environment. Inside the containers the app always uses 8008 (API) and 3001 (web).
+      NAME_PREFIX: ${{ inputs.environment == 'dev' && 'dev_' || '' }}
+      BACKEND_PORT: ${{ inputs.environment == 'dev' && '8012' || '8010' }}
+      FRONTEND_PORT: ${{ inputs.environment == 'dev' && '8013' || '8011' }}
+
+    steps:
+      - name: Validate environment and secrets
+        run: |
+          # Prints names and the prefix only, never a secret value.
+          if [ "$ENVIRONMENT" != "dev" ] && [ "$ENVIRONMENT" != "main" ]; then
+            echo "::error::environment must be 'dev' or 'main', got '$ENVIRONMENT'"
+            exit 1
+          fi
+          echo "Deploying '${DEPLOY_REF}' to ${ENVIRONMENT} using ${SECRET_PREFIX:-plain (no prefix)} secrets"
+
+          missing=0
+          for name in VPS_HOST VPS_PORT VPS_USER VPS_SSH_KEY VPS_APP_DIR BACKEND_ENV_FILE NEXT_PUBLIC_API_URL; do
+            # VPS_APP_DIR is held in DEPLOY_PATH.
+            var="$name"; [ "$name" = "VPS_APP_DIR" ] && var="DEPLOY_PATH"
+            if [ -z "${!var}" ]; then
+              echo "::error::Missing or empty repository secret ${SECRET_PREFIX}${name}"
+              missing=1
+            fi
+          done
+          if [ "$RUN_MIGRATIONS" = "true" ] && [ -z "$MIGRATION_DATABASE_URL" ]; then
+            echo "::error::Migration requested but repository secret ${SECRET_PREFIX}MIGRATION_DATABASE_URL is missing or empty"
+            missing=1
+          fi
+          [ "$missing" = "0" ] || exit 1
+
+          # Shape checks. These values go into remote shell commands, so keep them to safe characters.
+          case "$VPS_PORT" in ''|*[!0-9]*) echo "::error::${SECRET_PREFIX}VPS_PORT must be a number"; exit 1 ;; esac
+          if ! printf '%s' "$DEPLOY_PATH" | grep -Eq '^/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$'; then
+            echo "::error::${SECRET_PREFIX}VPS_APP_DIR must be an absolute path at least two levels deep, for example /opt/sa-super-admin"
+            exit 1
+          fi
+          # The deploy step empties this folder. Refuse a home folder itself (it holds ~/.ssh/authorized_keys) or anything in .ssh.
+          if printf '%s' "$DEPLOY_PATH" | grep -Eq '^/home/[^/]+/?$|/\.ssh(/|$)'; then
+            echo "::error::${SECRET_PREFIX}VPS_APP_DIR must be a folder inside the home folder, for example /home/ubuntu/sa-super-admin-dev, not the home folder itself"
+            exit 1
+          fi
+          # Refuse a folder that is obviously a system folder.
+          case "$DEPLOY_PATH" in
+            /root/.ssh*|/etc/*|/usr/*|/bin/*|/sbin/*|/lib/*|/var/lib/*|/boot/*|/dev/*|/proc/*|/sys/*)
+              echo "::error::${SECRET_PREFIX}VPS_APP_DIR points at a system folder"; exit 1 ;;
+          esac
+          # main and dev may share one VPS. Then they must use different folders, or each deploy would wipe the other.
+          if [ -n "$OTHER_VPS_HOST" ] && [ "$OTHER_VPS_HOST" = "$VPS_HOST" ] && [ "$OTHER_DEPLOY_PATH" = "$DEPLOY_PATH" ]; then
+            echo "::error::main and dev use the same VPS and the same folder ($DEPLOY_PATH). Give DEV_VPS_APP_DIR and VPS_APP_DIR different folders."
+            exit 1
+          fi
+          if ! printf '%s' "$NEXT_PUBLIC_API_URL" | grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._/-]*[A-Za-z0-9._-])?$'; then
+            echo "::error::${SECRET_PREFIX}NEXT_PUBLIC_API_URL must look like https://api.example.com with no trailing slash"
+            exit 1
+          fi
+          case "$NEXT_PUBLIC_API_URL" in
+            https://*) ;;
+            *) echo "::warning::${SECRET_PREFIX}NEXT_PUBLIC_API_URL is not https. Login cookies need https when COOKIE_SECURE=true." ;;
+          esac
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Prepare release archive
+        run: git archive --format=tar.gz --output=release.tar.gz HEAD
+
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -T 15 -p "$VPS_PORT" "$VPS_HOST" >> ~/.ssh/known_hosts
+          if [ ! -s ~/.ssh/known_hosts ]; then
+            echo "::error::Could not read the host key of ${SECRET_PREFIX}VPS_HOST. Check the host, the port and the firewall."
+            exit 1
+          fi
+          cat > ~/.ssh/config <<EOF
+          Host sa-vps
+            HostName ${VPS_HOST}
+            Port ${VPS_PORT}
+            User ${VPS_USER}
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            ConnectTimeout 30
+            ServerAliveInterval 15
+            ServerAliveCountMax 4
+          EOF
+          chmod 600 ~/.ssh/config
+
+      - name: Upload release archive to VPS
+        run: |
+          # Retry: sshd limits, fail2ban or the network can drop a single session.
+          for attempt in 1 2 3; do
+            if scp release.tar.gz "sa-vps:/tmp/${NAME_PREFIX}sa-super-admin-release.tar.gz"; then
+              exit 0
+            fi
+            echo "scp attempt ${attempt} failed; retrying in 15s..."
+            sleep 15
+          done
+          echo "::error::scp failed after 3 attempts"
+          exit 1
+
+      - name: Prepare release on VPS
+        run: |
+          ssh sa-vps "DEPLOY_PATH='${DEPLOY_PATH}' ARCHIVE='/tmp/${NAME_PREFIX}sa-super-admin-release.tar.gz' NAME_PREFIX='${NAME_PREFIX}' BACKEND_PORT='${BACKEND_PORT}' FRONTEND_PORT='${FRONTEND_PORT}' NEXT_PUBLIC_API_URL='${NEXT_PUBLIC_API_URL}' bash -s" <<'REMOTE'
+          set -euo pipefail
+
+          command -v docker >/dev/null || { echo "Docker is not installed on the VPS."; exit 1; }
+          docker compose version >/dev/null 2>&1 || { echo "Docker Compose v2 is missing on the VPS. Install it, then run again."; exit 1; }
+
+          mkdir -p "$DEPLOY_PATH"
+          cd "$DEPLOY_PATH"
+
+          # Empty the folder before extracting. tar never deletes files removed in git, so old files would mix into the build.
+          find . -mindepth 1 -delete
+
+          tar -xzf "$ARCHIVE"
+          rm -f "$ARCHIVE"
+          test -d backend -a -d frontend -a -f docker-compose.yml
+
+          # Root .env: values for docker-compose.yml only. No credentials here.
+          umask 077
+          {
+            printf 'NAME_PREFIX=%s\n' "$NAME_PREFIX"
+            printf 'COMPOSE_PROJECT_NAME=%ssa_super_admin\n' "$NAME_PREFIX"
+            printf 'BACKEND_PORT=%s\n' "$BACKEND_PORT"
+            printf 'FRONTEND_PORT=%s\n' "$FRONTEND_PORT"
+            printf 'NEXT_PUBLIC_API_URL=%s\n' "$NEXT_PUBLIC_API_URL"
+          } > .env
+          chmod 600 .env
+          REMOTE
+
+      - name: Write backend env file on VPS
+        run: |
+          # The secret goes over stdin, so it never appears in a command line or process list.
+          # The API container runs as group 10001 and needs read access. Others get none.
+          # A non-root deploy user (for example ubuntu) cannot set that group itself, so it falls back to passwordless sudo.
+          printf '%s\n' "$BACKEND_ENV_FILE" | tr -d '\r' | ssh sa-vps "umask 077 && cat > '${DEPLOY_PATH}/backend/.env' && chmod 640 '${DEPLOY_PATH}/backend/.env' && { chgrp 10001 '${DEPLOY_PATH}/backend/.env' 2>/dev/null || sudo -n chgrp 10001 '${DEPLOY_PATH}/backend/.env'; }" || {
+            echo "::error::Could not write backend/.env on the VPS. Setting group 10001 needs root or passwordless sudo for the deploy user."
+            exit 1
+          }
+
+      - name: Build images on VPS
+        run: |
+          ssh sa-vps "cd '${DEPLOY_PATH}' && docker compose build --pull"
+
+      - name: Migrate database (only when asked)
+        if: env.RUN_MIGRATIONS == 'true'
+        # Off on every push. This database is shared with the SaaS app and its alembic chain, and the running API uses the
+        # restricted sa_app user, which cannot alter tables (backend/docs/db-grants.sql). So a migration is a deliberate
+        # run: start ci-cd.yml by hand and tick run_migrations, after the SaaS team agrees and a backup exists.
+        # The owner URL goes into a temporary file used by this one container. It is never written to backend/.env.
+        run: |
+          printf 'DATABASE_URL=%s\n' "$MIGRATION_DATABASE_URL" | ssh sa-vps "umask 077 && cat > '${DEPLOY_PATH}/migrate.env' && chmod 640 '${DEPLOY_PATH}/migrate.env' && { chgrp 10001 '${DEPLOY_PATH}/migrate.env' 2>/dev/null || sudo -n chgrp 10001 '${DEPLOY_PATH}/migrate.env'; }"
+          ssh sa-vps "DEPLOY_PATH='${DEPLOY_PATH}' IMAGE='${NAME_PREFIX}sa_backend_image' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd "$DEPLOY_PATH"
+          trap 'rm -f migrate.env' EXIT
+          run_alembic() { docker run --rm -v "$PWD/migrate.env:/app/.env:ro" "$IMAGE" alembic "$@"; }
+          echo "--- revision before ---"
+          run_alembic current
+          echo "--- upgrade head ---"
+          run_alembic upgrade head
+          echo "--- revision after ---"
+          run_alembic current
+          REMOTE
+
+      - name: Start containers
+        run: |
+          ssh sa-vps "cd '${DEPLOY_PATH}' && docker compose up -d --force-recreate --remove-orphans && docker image prune -f && docker compose ps"
+
+      - name: Health check (fails the deploy)
+        run: |
+          # /health only proves the process is up. It does not test the database.
+          # Runs on the VPS against 127.0.0.1, so it works before nginx and certbot exist.
+          ssh sa-vps "NAME_PREFIX='${NAME_PREFIX}' BACKEND_PORT='${BACKEND_PORT}' FRONTEND_PORT='${FRONTEND_PORT}' bash -s" <<'REMOTE'
+          set -uo pipefail
+          check() {
+            for i in $(seq 1 30); do
+              if curl -sf --max-time 5 "$1" >/dev/null; then echo "OK     $1"; return 0; fi
+              sleep 3
+            done
+            echo "FAILED $1"; return 1
+          }
+          fail=0
+          check "http://127.0.0.1:${BACKEND_PORT}/health" || fail=1
+          check "http://127.0.0.1:${FRONTEND_PORT}/login" || fail=1
+          for name in "${NAME_PREFIX}sa_backend" "${NAME_PREFIX}sa_frontend"; do
+            status=$(docker ps --filter "name=^${name}$" --format '{{.Status}}')
+            echo "${name}: ${status:-not running}"
+            case "$status" in Up*) ;; *) fail=1 ;; esac
+          done
+          exit $fail
+          REMOTE
+
+      - name: Show container status and logs on failure
+        if: failure()
+        run: |
+          ssh sa-vps "cd '${DEPLOY_PATH}' && docker compose ps -a && docker compose logs --tail=100" || true
+
+      - name: Remove SSH key from the runner
+        if: always()
+        run: rm -f ~/.ssh/deploy_key ~/.ssh/config

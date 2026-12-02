@@ -1,0 +1,34 @@
+name: Rollback - Redeploy a previous commit
+
+# Manual only. Redeploys an earlier commit to one environment, with that environment's own secrets.
+# It runs no CI and no migration. A rollback must not touch the shared database: older code cannot undo a migration, and
+# "alembic upgrade head" on older code fails when the database is already ahead of it.
+# The health check in deploy.yml fails this run if the old version does not come up.
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Which environment to roll back"
+        type: choice
+        required: true
+        options:
+          - dev
+          - main
+      ref:
+        description: "Git SHA (or tag) to redeploy, for example the last known good commit"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: Rollback ${{ inputs.environment }}
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: ${{ inputs.environment }}
+      ref: ${{ inputs.ref }}
+      run_migrations: false
+    secrets: inherit
