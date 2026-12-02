@@ -1,29 +1,28 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpDown, Calendar, Eye, EyeClosed, Headset, Search } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
 import { DateRangePicker } from "@/app/components/founder/date-range-picker";
 import { FilterSelect } from "@/app/components/founder/ui";
 import { TopBar } from "@/app/components/layout/top-bar";
-import { TENANT_DB_STATUS_LABEL } from "@/app/components/tenants/tenant-api";
+import { TENANT_DB_STATUS_LABEL, listTenants, type Tenant, type TenantDbStatus } from "@/app/components/tenants/tenant-api";
 import { TenantSwitcher, type SwitcherItem } from "@/app/components/tenants/tenant-switcher";
 import { InProgressCard, PriorityCard, ResolvedCard, TotalCard } from "@/app/components/support/ticket-kpis";
 import { TicketDrawer } from "@/app/components/support/ticket-drawer";
 import { PriorityPill, StatusPill } from "@/app/components/support/ticket-pills";
 import {
-  CURRENT_USER, KPI_TRENDS, TENANT_STATUS, PRIORITIES, PRIORITY_LABEL, STATUSES, STATUS_LABEL, SUPPORT_TICKETS,
-  type SupportTicket, type TicketStatus,
-} from "@/app/mockup-data/support-tickets";
+  PRIORITIES, PRIORITY_LABEL, STATUSES, STATUS_LABEL, addRemark, changeTicket, formatWhen, getTicket, isoDay, listTickets, sendChat,
+  type TicketDetail, type TicketPriority, type TicketRow, type TicketStatus,
+} from "@/app/components/support/ticket-api";
 
 const NO_DATE = "Select Date";
 /** Space the layout keeps under the list box: the card padding, the page padding and the shell edge. Any more than this shows as an extra gap under the card, any less makes the page scroll. */
 const BOTTOM_GAP = 40;
 const MIN_LIST_HEIGHT = 220;
-
-/** A day as yyyy-mm-dd in local time, to compare with the ticket dates. */
-const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** New tickets arrive from the tenant app while this page is open, so the list is read again this often. */
+const REFRESH_MS = 60_000;
 
 const TH = "px-3 py-3.5 text-[13.5px] font-bold text-ink";
 
@@ -43,11 +42,26 @@ function ColGroup() {
   );
 }
 
-/** Operations > Support Tickets. Sample data only (app/mockup-data/support-tickets.ts): nothing is saved to a server. */
+const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+
+/** The status chip of a tenant in the switcher. Only an active tenant is live. */
+const tenantChip = (s: TenantDbStatus): NonNullable<SwitcherItem["status"]> => ({
+  label: TENANT_DB_STATUS_LABEL[s],
+  tone: ({ active: "success", onboarding: "warning", suspended: "danger" } as const)[s],
+  live: s === "active",
+});
+
+/** Operations > Support Tickets. Tenant admins raise tickets in the Hi and Hello app; this page lists them from the database. */
 export default function SupportTicketsPage() {
   const t = useT();
-  const [tickets, setTickets] = useState<SupportTicket[]>(SUPPORT_TICKETS);
+  // null until the first answer arrives.
+  const [tickets, setTickets] = useState<TicketRow[] | null>(null);
+  const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [viewId, setViewId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<TicketDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [tenant, setTenant] = useState("all");
   const [priority, setPriority] = useState("all");
@@ -55,6 +69,7 @@ export default function SupportTicketsPage() {
   // Off until the user picks a date: the button reads "Select Date" and the list is not filtered by day.
   const [range, setRange] = useState<string>(NO_DATE);
   const [days, setDays] = useState<{ start: Date; end: Date } | null>(null);
+  const [sort, setSort] = useState<"latest" | "oldest">("latest");
   // The row box is as tall as the window allows, so at full screen the whole table shows without scrolling the page,
   // and the rows scroll inside it. On a short window it keeps a minimum height and the page scrolls instead.
   const listRef = useRef<HTMLDivElement>(null);
@@ -75,98 +90,123 @@ export default function SupportTicketsPage() {
       window.removeEventListener("resize", fit);
     };
   }, []);
-  const [sort, setSort] = useState<"latest" | "oldest">("latest");
 
-  const tenants = useMemo(() => [...new Set(tickets.map((x) => x.tenant))].sort(), [tickets]);
+  // The tickets and the tenants. The first read shows its error; a later silent reload keeps what is on screen if it fails.
+  const [reloadKey, setReloadKey] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    // The tenants load on their own, so the switcher still lists them when the tickets call fails.
+    const run = (silent: boolean) => {
+      listTenants()
+        .then((rows) => !cancelled && setTenants(rows))
+        .catch(() => undefined);
+      return listTickets()
+        .then((rows) => {
+          if (cancelled) return;
+          setTickets(rows);
+          setLoadError(null);
+        })
+        .catch((e) => !cancelled && !silent && setLoadError(messageOf(e, "The tickets could not be loaded")));
+    };
+    void run(false);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void run(true);
+    }, REFRESH_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [reloadKey]);
+
+  // The tenant switcher lists every tenant in the tenants table, with its real ticket count and status.
   const tenantOptions = useMemo<SwitcherItem[]>(() => {
-    const n = (name: string) => tickets.filter((x) => x.tenant === name).length;
+    const all = tickets ?? [];
     const plural = (k: number) => `${k} ticket${k === 1 ? "" : "s"}`;
-    return [{ id: "all", name: t("support.tickets.allTenants", "All tenants"), detail: `Every tenant · ${plural(tickets.length)}` }, ...tenants.map((x) => {
-      const st = TENANT_STATUS[x] ?? "active";
-      return { id: x, name: x, detail: plural(n(x)), status: { label: TENANT_DB_STATUS_LABEL[st], tone: ({ active: "success", onboarding: "warning", suspended: "danger" } as const)[st], live: st === "active" } };
-    })];
+    const count = new Map<string, number>();
+    for (const x of all) count.set(x.tenant_id, (count.get(x.tenant_id) ?? 0) + 1);
+    const known = new Set(tenants.map((x) => x.id));
+    // A tenant the tenants call did not return (a failed call) is still listed from its tickets, so no ticket is unreachable.
+    const fromTickets = all.filter((x, i) => !known.has(x.tenant_id) && all.findIndex((y) => y.tenant_id === x.tenant_id) === i);
+    const rows: SwitcherItem[] = [
+      ...tenants.map((x) => ({ id: x.id, name: x.name, detail: plural(count.get(x.id) ?? 0), status: tenantChip(x.status) })),
+      ...fromTickets.map((x) => ({ id: x.tenant_id, name: x.tenant_name, detail: plural(count.get(x.tenant_id) ?? 0), status: tenantChip(x.tenant_status) })),
+    ].sort((a, b) => a.name.localeCompare(b.name));
+    return [{ id: "all", name: t("support.tickets.allTenants", "All tenants"), detail: `Every tenant · ${plural(all.length)}` }, ...rows];
   }, [tickets, tenants, t]);
+
+  // The cards follow the tenant picked at the top.
+  const scoped = useMemo(() => (tickets ?? []).filter((x) => tenant === "all" || x.tenant_id === tenant), [tickets, tenant]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const rows = tickets.filter((x) => {
-      if (tenant !== "all" && x.tenant !== tenant) return false;
+    const rows = scoped.filter((x) => {
       if (priority !== "all" && x.priority !== priority) return false;
       if (status !== "all" && x.status !== status) return false;
-      if (days && (x.date < isoDay(days.start) || x.date > isoDay(days.end))) return false;
-      return !q || [x.id, x.subject, x.tenant, x.reportedBy].some((v) => v.toLowerCase().includes(q));
+      if (days) {
+        const day = isoDay(new Date(x.date_created));
+        if (day < isoDay(days.start) || day > isoDay(days.end)) return false;
+      }
+      return !q || [x.ticket_id, x.title, x.tenant_name].some((v) => v.toLowerCase().includes(q));
     });
-    // Newest day first; on the same day the higher ticket number is the newer ticket.
-    const order = (x: (typeof rows)[number]) => `${x.date}-${x.id.slice(3).padStart(6, "0")}`;
-    return [...rows].sort((a, b) => (sort === "latest" ? order(b).localeCompare(order(a)) : order(a).localeCompare(order(b))));
-  }, [tickets, query, tenant, priority, status, days, sort]);
+    const when = (x: TicketRow) => Date.parse(x.date_created) || 0;
+    return [...rows].sort((a, b) => (sort === "latest" ? when(b) - when(a) : when(a) - when(b)));
+  }, [scoped, query, priority, status, days, sort]);
 
-  const viewing = tickets.find((x) => x.id === viewId);
-  const stamp = () => new Date().toLocaleString("en-IN", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-
-  /** A resolved ticket has met its SLA, and a reopened one starts a fresh timer. */
-  const setStatusOf = (id: string, next: TicketStatus) => {
-    const ticket = tickets.find((x) => x.id === id);
-    if (!ticket || ticket.status === next) return;
-    const sla: SupportTicket["sla"] = next === "resolved" ? { state: "met" } : ticket.sla.state === "due" ? ticket.sla : { state: "due", hours: ticket.priority === "high" ? 2 : ticket.priority === "medium" ? 6 : 12 };
-    const now = stamp();
-    setTickets((all) =>
-      all.map((x) =>
-        x.id === id
-          ? { ...x, status: next, sla, updated: "Just now", activity: [...x.activity, { kind: "status", status: next, title: "Status changed", text: `Status changed from "${STATUS_LABEL[x.status]}" to "${STATUS_LABEL[next]}".`, time: now }] }
-          : x,
-      ),
-    );
+  // Opening a ticket reads it fresh: the chat is decrypted and the attachment links are made at this moment (they last 15 minutes).
+  const openId = useRef<string | null>(null);
+  const openTicket = useCallback(async (id: string) => {
+    openId.current = id;
+    setViewId(id);
+    setDetail(null);
+    setDetailError(null);
+    setDetailLoading(true);
+    try {
+      const d = await getTicket(id);
+      if (openId.current === id) setDetail(d);
+    } catch (e) {
+      if (openId.current === id) setDetailError(messageOf(e, "The ticket could not be loaded"));
+    } finally {
+      if (openId.current === id) setDetailLoading(false);
+    }
+  }, []);
+  const closeTicket = () => {
+    openId.current = null;
+    setViewId(null);
+    setDetail(null);
   };
 
-  /** Opens a resolved ticket again, with a fresh SLA timer. */
-  const reopen = (id: string) => {
-    const ticket = tickets.find((x) => x.id === id);
-    if (!ticket || ticket.status !== "resolved") return;
-    const now = stamp();
-    setTickets((all) =>
-      all.map((x) =>
-        x.id === id
-          ? { ...x, status: "open", sla: { state: "due", hours: x.priority === "high" ? 2 : x.priority === "medium" ? 6 : 12 }, updated: "Just now", activity: [...x.activity, { kind: "status", status: "reopened", title: "Ticket re-opened", text: 'Status changed from "Resolved" to "Open".', time: now }] }
-          : x,
-      ),
-    );
+  /** Shows the answer of a save in the panel and in the list line. A failed save throws, and the panel shows the message. */
+  const saved = (d: TicketDetail) => {
+    setDetail(d);
+    setTickets((all) => (all ?? []).map((x) => (x.ticket_id === d.ticket_id ? { ...x, status: d.status, priority: d.priority, attachment_count: d.attachment_count, message_count: d.message_count } : x)));
+  };
+  const onChange = async (change: { status?: TicketStatus; priority?: TicketPriority }) => {
+    if (viewId) saved(await changeTicket(viewId, change));
+  };
+  const onChat = async (text: string) => {
+    if (viewId) saved(await sendChat(viewId, text));
+  };
+  const onRemark = async (text: string) => {
+    if (viewId) saved(await addRemark(viewId, text));
   };
 
-  /** The sample chat only keeps the message on this page. Nothing is sent to the tenant. */
-  const sendChat = (id: string, text: string) => {
-    const time = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }).toUpperCase();
-    setTickets((all) => all.map((x) => (x.id === id ? { ...x, chat: [...x.chat, { from: "support", text, time }] } : x)));
-  };
-
-  const addRemark = (id: string, text: string) => {
-    const now = stamp();
-    setTickets((all) =>
-      all.map((x) =>
-        x.id === id
-          ? { ...x, updated: "Just now", comments: [...x.comments, { author: CURRENT_USER, text, time: now }], activity: [...x.activity, { kind: "remark", title: "Remark added", text: `${CURRENT_USER} added a remark.`, time: now }] }
-          : x,
-      ),
-    );
-  };
-
-
+  const list = tickets ?? [];
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <TopBar
         title={t("support.tickets.title", "Support Tickets")}
         subtitle={t("support.tickets.subtitle", "Manage, track, and resolve support tickets across all tenants.")}
         icon={<Headset size={22} strokeWidth={2} />}
-        center={<TenantSwitcher items={tenantOptions} value={tenant} onChange={setTenant} label={t("support.tickets.pickTenant", "Choose a tenant")} />}
+        center={<TenantSwitcher items={tenantOptions} value={tenant} onChange={setTenant} loading={tickets === null && !loadError} label={t("support.tickets.pickTenant", "Choose a tenant")} />}
       />
       <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">
         <div className="flex flex-col gap-4">
           {/* Headline numbers */}
           <div className="flex flex-wrap gap-4">
-            <TotalCard tickets={tickets} />
-            <PriorityCard tickets={tickets} />
-            <InProgressCard tickets={tickets} />
-            <ResolvedCard tickets={tickets} trend={KPI_TRENDS.resolved} />
+            <TotalCard tickets={scoped} />
+            <PriorityCard tickets={scoped} />
+            <InProgressCard tickets={scoped} />
+            <ResolvedCard tickets={scoped} />
           </div>
 
           <div>
@@ -230,7 +270,7 @@ export default function SupportTicketsPage() {
                         <th scope="col" className={TH}>{t("support.tickets.tenant", "Tenant")}</th>
                         <th scope="col" className={TH}>{t("support.tickets.status", "Status")}</th>
                         <th scope="col" className={TH}>{t("support.tickets.priority", "Priority")}</th>
-                        <th scope="col" className={TH}>{t("support.tickets.col.updated", "Updated")}</th>
+                        <th scope="col" className={TH}>{t("support.tickets.col.created", "Created")}</th>
                         <th scope="col" className={cn(TH, "px-3 text-center")}>{t("support.tickets.col.action", "Action")}</th>
                       </tr>
                     </thead>
@@ -241,22 +281,22 @@ export default function SupportTicketsPage() {
                     <ColGroup />
                     <tbody>
                       {filtered.map((x, i) => (
-                        <tr key={x.id} className="border-b border-[#EDF3EF] text-ink transition-colors last:border-b-0 hover:bg-[#F4FAF7]">
+                        <tr key={x.ticket_id} className="border-b border-[#EDF3EF] text-ink transition-colors last:border-b-0 hover:bg-[#F4FAF7]">
                           <td className="whitespace-nowrap py-3.5 pl-4 pr-3 font-medium text-ink-muted">{i + 1}</td>
                           <td className="whitespace-nowrap px-3 py-3.5">
-                            <span className="rounded-lg bg-[#DFF4E8] px-2.5 py-1 text-[12.5px] font-bold text-[#1B7A47]">#{x.id}</span>
+                            <span className="rounded-lg bg-[#DFF4E8] px-2.5 py-1 text-[12.5px] font-bold text-[#1B7A47]">#{x.ticket_id}</span>
                           </td>
-                          <td className="px-3 py-3.5"><span className="block truncate" title={x.subject}>{x.subject}</span></td>
-                          <td className="px-3 py-3.5"><span className="block truncate" title={x.tenant}>{x.tenant}</span></td>
+                          <td className="px-3 py-3.5"><span className="block truncate" title={x.title}>{x.title}</span></td>
+                          <td className="px-3 py-3.5"><span className="block truncate" title={x.tenant_name}>{x.tenant_name}</span></td>
                           <td className="px-3 py-3.5"><StatusPill status={x.status} /></td>
                           <td className="px-3 py-3.5"><PriorityPill priority={x.priority} /></td>
-                          <td className="whitespace-nowrap px-3 py-3.5 text-ink-muted">{x.updated}</td>
+                          <td className="px-3 py-3.5 text-ink-muted"><span className="block truncate" title={formatWhen(x.date_created)}>{formatWhen(x.date_created)}</span></td>
                           <td className="px-3 py-2.5 text-center">
                             {/* Same button as View on Manage Tenants: the eye stays closed until the pointer or keyboard focus reaches it. */}
                             <button
                               type="button"
-                              onClick={() => setViewId(x.id)}
-                              aria-label={`${t("support.tickets.view", "View")} ${x.id}`}
+                              onClick={() => void openTicket(x.ticket_id)}
+                              aria-label={`${t("support.tickets.view", "View")} ${x.ticket_id}`}
                               className="group inline-flex h-10 items-center gap-2 rounded-xl border border-accent-violet-500/25 bg-white/60 px-4 text-[13.5px] font-semibold text-[#345746] transition-all duration-200 hover:-translate-y-px hover:border-accent-violet-500 focus-visible:-translate-y-px"
                             >
                               <span className="relative h-4 w-4 shrink-0" aria-hidden="true">
@@ -270,16 +310,36 @@ export default function SupportTicketsPage() {
                       ))}
                     </tbody>
                   </table>
-                  {filtered.length === 0 && <p className="px-4 py-12 text-center text-[14px] font-semibold text-ink">{t("support.tickets.empty", "No tickets match these filters.")}</p>}
+                  {tickets === null && !loadError && <p className="px-4 py-12 text-center text-[14px] font-semibold text-ink-muted">{t("support.tickets.loadingList", "Loading tickets...")}</p>}
+                  {loadError && (
+                    <div className="px-4 py-12 text-center">
+                      <p role="alert" className="text-[14px] font-semibold text-[#B42318]">{loadError}</p>
+                      <button type="button" onClick={() => {
+                        setLoadError(null);
+                        setReloadKey((k) => k + 1);
+                      }} className="mt-3 h-10 rounded-xl border border-ink/15 bg-white px-4 text-[13.5px] font-semibold text-ink">{t("support.tickets.retry", "Try again")}</button>
+                    </div>
+                  )}
+                  {tickets !== null && list.length === 0 && <p className="px-4 py-12 text-center text-[14px] font-semibold text-ink">{t("support.tickets.none", "No tickets have been raised yet.")}</p>}
+                  {tickets !== null && list.length > 0 && filtered.length === 0 && <p className="px-4 py-12 text-center text-[14px] font-semibold text-ink">{t("support.tickets.empty", "No tickets match these filters.")}</p>}
                 </div>
               </div>
             </section>
-
           </div>
         </div>
       </div>
 
-      <TicketDrawer ticket={viewing} onClose={() => setViewId(null)} onStatus={(next) => viewing && setStatusOf(viewing.id, next)} onReopen={() => viewing && reopen(viewing.id)} onChat={(text) => viewing && sendChat(viewing.id, text)} onRemark={(text) => viewing && addRemark(viewing.id, text)} />
+      <TicketDrawer
+        id={viewId}
+        detail={detail}
+        loading={detailLoading}
+        error={detailError}
+        onClose={closeTicket}
+        onRetry={() => viewId && void openTicket(viewId)}
+        onChange={onChange}
+        onChat={onChat}
+        onRemark={onRemark}
+      />
     </div>
   );
 }

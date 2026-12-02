@@ -53,6 +53,11 @@ class Settings:
     trust_proxy_headers: bool = _as_bool(os.getenv("TRUST_PROXY_HEADERS"))
     # Base64 of exactly 32 random bytes. Locks the provider API keys stored in sa_llm_providers. Never store it in the database.
     llm_key_encryption_key: str = os.getenv("LLM_KEY_ENCRYPTION_KEY", "")
+    # Support ticket attachments live in a private S3 bucket. The keys are read from the environment only, never stored or logged.
+    aws_access_key_id: str = os.getenv("AWS_ACCESS_KEY_ID", "")
+    aws_secret_access_key: str = os.getenv("AWS_SECRET_ACCESS_KEY", "")
+    aws_s3_bucket: str = os.getenv("AWS_S3_BUCKET", "")
+    aws_region: str = os.getenv("AWS_REGION", "us-east-1")
     mailtrap_host: str = os.getenv("MAILTRAP_HOST", "")
     mailtrap_api_token: str = os.getenv("MAILTRAP_API_TOKEN", "")
     mailtrap_from_email: str = os.getenv("MAILTRAP_FROM_EMAIL", "")

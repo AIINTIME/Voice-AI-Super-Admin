@@ -370,8 +370,8 @@ def test_the_merge_revision_makes_the_audit_check_allow_every_action(make_databa
     from alembic.migration import MigrationContext
     from alembic.operations import Operations
 
-    from app.modules.tenants.models import ALL_ACTIONS
-    from tests.conftest import LATER_MIGRATIONS
+    from app.modules.tenants.models import ALL_ACTIONS, SUPPORT_ACTIONS
+    from tests.conftest import LATER_MIGRATIONS, VERSIONS
 
     def allowed(c):
         definition = c.execute(text("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_sa_audit_log_action' AND conrelid = 'sa_audit_log'::regclass")).scalar()
@@ -383,19 +383,22 @@ def test_the_merge_revision_makes_the_audit_check_allow_every_action(make_databa
 
     # Without the merge, the clash is real.
     fresh = make_database("merge_clash", migrated=False)
-    steps = [load_migration(p) for p in MIGRATIONS + LATER_MIGRATIONS[:-1]]  # everything except the merge
+    merge_path = VERSIONS / "r1d7f3a9c850_merge_kb_and_token_limit_heads.py"
+    support_path = VERSIONS / "s2e8b4d6f071_sa_support_tickets_rebuild.py"
+    # Everything except the merge and the revision after it (support tickets, which adds its own audit actions).
+    steps = [load_migration(p) for p in MIGRATIONS + LATER_MIGRATIONS if p not in (merge_path, support_path)]
     for step in steps:
         with fresh.begin() as connection:
             with Operations.context(MigrationContext.configure(connection)):
                 step.upgrade()
     with fresh.connect() as c:
         assert "llm_balance_updated" not in allowed(c) and "kb_alloc_enabled" in allowed(c)
-    merge = load_migration(LATER_MIGRATIONS[-1])
+    merge = load_migration(merge_path)
     with fresh.begin() as connection:
         with Operations.context(MigrationContext.configure(connection)):
             merge.upgrade()
     with fresh.connect() as c:
-        assert allowed(c) == set(ALL_ACTIONS)
+        assert allowed(c) == set(ALL_ACTIONS) - set(SUPPORT_ACTIONS)
     with fresh.begin() as c:
         c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES (:i, 'a@b.c', 'llm_balance_updated', 1)"), {"i": str(uuid.uuid4())})
 
@@ -404,6 +407,12 @@ def test_the_merge_revision_makes_the_audit_check_allow_every_action(make_databa
         with fresh.begin() as connection:
             with Operations.context(MigrationContext.configure(connection)):
                 run()
+    with fresh.connect() as c:
+        assert allowed(c) == set(ALL_ACTIONS) - set(SUPPORT_ACTIONS)
+    # The support ticket revision then adds its four actions to whatever the check allows.
+    with fresh.begin() as connection:
+        with Operations.context(MigrationContext.configure(connection)):
+            load_migration(support_path).upgrade()
     with fresh.connect() as c:
         assert allowed(c) == set(ALL_ACTIONS)
 
