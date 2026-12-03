@@ -7,6 +7,7 @@ import { tabButtonId, tabPanelId } from "@/app/components/pill-tabs";
 import { useTenantLocked } from "@/app/components/context/use-tenant-locked";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { ALL_MODELS, LLM_MODELS, STT_MODELS, TTS_MODELS } from "@/app/mockup-data/agent-studio";
+import { AgentLimitsCard } from "@/app/components/agent-studio/agent-limits-card";
 import { Tag } from "@/app/components/agent-studio/controls";
 import { ModelProviders } from "@/app/components/agent-studio/model-providers";
 import { ProviderToggles } from "@/app/components/agent-studio/provider-toggles";
@@ -74,6 +75,9 @@ export function PermissionsPanel({
       <div className="flex flex-col gap-4">
         {showTenantNotice && <InactiveTenantNotice />}
         <div role="tabpanel" id={tabPanelId(AGENT_STUDIO_TABS_ID, tab)} aria-labelledby={tabButtonId(AGENT_STUDIO_TABS_ID, tab)} className="flex flex-col gap-4">
+          {/* Agent Config: how many agents and versions (mockup) */}
+          {tab === "agentConfig" && <AgentLimitsCard locked={locked} />}
+
           {/* Models: LLM, STT and TTS, each by provider */}
           {tab === "models" && (
             <>

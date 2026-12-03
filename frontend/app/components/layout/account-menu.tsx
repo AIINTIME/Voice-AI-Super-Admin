@@ -3,13 +3,10 @@
 import { ChevronDown, LogOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { PROFILE_IMAGE_PATH } from "@/app/common/lib/profile-config";
+import { PROFILE_REFRESH_EVENT, type SaProfile } from "@/app/common/lib/profile-events";
 import { request } from "@/app/components/tenants/tenant-api";
 
-/** Sent by the Profile page after a save, a photo upload or a photo delete, so this menu shows the same details. */
-export const PROFILE_UPDATED_EVENT = "sa-profile-updated";
-
-/** Shown until the profile loads, or when it cannot be loaded. */
-const FALLBACK = { name: "Super Admin", roleLabel: "Super Admin" };
 
 function initials(name: string): string {
   return name
@@ -26,24 +23,26 @@ export function AccountMenu() {
   const menuRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
-  // The same details as the Profile page: name and role from the backend (sa_profile), and the saved photo.
-  const [account, setAccount] = useState(FALLBACK);
-  const [photo, setPhoto] = useState<string | null>(null);
+  // Name and role come from the backend (GET /api/profile) every time this loads. This menu stays mounted on the login page, so it fetches
+  // again when the login page or Edit Details sends the refresh event.
+  const [account, setAccount] = useState<{ name: string; roleLabel: string } | null>(null);
+  const [photoMissing, setPhotoMissing] = useState(false);
+  const [photoVersion, setPhotoVersion] = useState(0);
+  const photo = photoMissing ? null : `${PROFILE_IMAGE_PATH}?v=${photoVersion}`;
   useEffect(() => {
     let live = true;
     const load = () => {
-      request<{ full_name: string; role: string }>("/profile")
+      setPhotoMissing(false);
+      setPhotoVersion(Date.now());
+      request<SaProfile>("/profile")
         .then((p) => live && setAccount({ name: p.full_name, roleLabel: p.role }))
         .catch(() => undefined);
-      fetch("/api/profile-photo", { cache: "no-store" })
-        .then((res) => live && setPhoto(res.ok ? `/api/profile-photo?v=${Date.now()}` : null))
-        .catch(() => undefined);
     };
-    load();
-    window.addEventListener(PROFILE_UPDATED_EVENT, load);
+    if (sessionStorage.getItem("hi_hello_access_token")) load();
+    window.addEventListener(PROFILE_REFRESH_EVENT, load);
     return () => {
       live = false;
-      window.removeEventListener(PROFILE_UPDATED_EVENT, load);
+      window.removeEventListener(PROFILE_REFRESH_EVENT, load);
     };
   }, []);
 
@@ -88,16 +87,16 @@ export function AccountMenu() {
         onClick={() => setOpen((current) => !current)}
       >
         {photo ? (
-          // eslint-disable-next-line @next/next/no-img-element -- served by /api/profile-photo, not an optimisable asset
-          <img src={photo} alt="" className="h-10 w-10 rounded-full object-cover shadow-[0_6px_14px_rgba(41,123,85,0.35),0_0_0_3px_rgba(255,255,255,0.8)]" />
+          // eslint-disable-next-line @next/next/no-img-element -- a static file in public/sa-profile
+          <img src={photo} alt="" onError={() => setPhotoMissing(true)} className="h-10 w-10 rounded-full object-cover shadow-[0_6px_14px_rgba(41,123,85,0.35),0_0_0_3px_rgba(255,255,255,0.8)]" />
         ) : (
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-accent text-[15px] font-bold text-white shadow-[0_6px_14px_rgba(41,123,85,0.35),0_0_0_3px_rgba(255,255,255,0.8)]">
-            {initials(account.name)}
+            {account ? initials(account.name) : ""}
           </span>
         )}
         <span className="hidden flex-col text-left leading-tight xl:flex">
-          <strong className="max-w-[160px] truncate text-[13.5px] text-ink">{account.name}</strong>
-          <small className="max-w-[160px] truncate text-[13px] text-ink-muted">{account.roleLabel}</small>
+          <strong className="max-w-[160px] truncate text-[13.5px] text-ink">{account?.name}</strong>
+          <small className="max-w-[160px] truncate text-[13px] text-ink-muted">{account?.roleLabel}</small>
         </span>
         <ChevronDown size={15} className={`hidden text-[#345746] transition-transform xl:block ${open ? "rotate-180" : ""}`} />
       </button>
@@ -105,8 +104,8 @@ export function AccountMenu() {
       {open && (
         <div className="absolute right-0 top-full z-50 mt-2 min-w-[210px] rounded-2xl border border-white bg-white/95 p-2 shadow-[0_16px_40px_rgba(41,123,85,0.2)] backdrop-blur-2xl" role="menu">
           <div className="border-b border-ink/10 px-3 py-2.5">
-            <p className="text-[13px] font-semibold text-ink">{account.name}</p>
-            <p className="text-[12px] text-ink-muted">{account.roleLabel}</p>
+            <p className="text-[13px] font-semibold text-ink">{account?.name}</p>
+            <p className="text-[12px] text-ink-muted">{account?.roleLabel}</p>
           </div>
           <button
             type="button"

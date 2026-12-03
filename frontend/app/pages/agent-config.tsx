@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Cpu, Database, PowerOff, SlidersHorizontal, Wrench, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Cpu, Bot, Database, PowerOff, SlidersHorizontal, Wrench, X } from "lucide-react";
 import { TopBar } from "@/app/components/layout/top-bar";
 import { Modal } from "@/app/components/modal";
 import { BlueButton } from "@/app/components/ui/blue-button";
@@ -377,6 +377,7 @@ export default function AgentConfigPage() {
 
   const [tab, setTab] = useState<AgentStudioTab>("models");
   const tabs: PillTab<AgentStudioTab>[] = [
+    { key: "agentConfig", label: t("superAdmin.agentStudio.tabs.agentConfig", "Agent Config"), icon: Bot },
     { key: "models", label: t("superAdmin.agentStudio.tabs.models", "Models"), icon: Cpu },
     { key: "tools", label: t("superAdmin.agentStudio.tabs.tools", "Tools"), icon: Wrench },
     { key: "knowledgeBase", label: t("superAdmin.agentStudio.tabs.knowledgeBase", "Knowledge Base"), icon: Database },
