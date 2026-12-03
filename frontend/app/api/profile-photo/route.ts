@@ -1,4 +1,4 @@
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { connection } from "next/server";
 
@@ -38,8 +38,24 @@ export async function POST(request: Request) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!matchesType(bytes, file.type)) return Response.json({ error: "The file is not a valid image." }, { status: 415 });
 
-  await mkdir(DIR, { recursive: true });
-  await writeFile(path.join(DIR, "profile.png"), bytes);
+  // Write to a temporary file and rename it, so a failed write never leaves a half-written photo. A failure is answered as JSON with
+  // the reason, so the screen can say what went wrong instead of a general message. The full error goes to the server log.
+  const target = path.join(DIR, "profile.png");
+  const temp = path.join(DIR, `.upload-${process.pid}-${Date.now()}.tmp`);
+  try {
+    await mkdir(DIR, { recursive: true });
+    await writeFile(temp, bytes);
+    await rename(temp, target);
+  } catch (e) {
+    await unlink(temp).catch(() => undefined);
+    const code = (e as NodeJS.ErrnoException).code ?? "UNKNOWN";
+    console.error("profile-photo: could not save the photo", e);
+    const permission = code === "EACCES" || code === "EPERM" || code === "EROFS";
+    return Response.json(
+      { error: permission ? "The server cannot write to the photo folder. Ask the administrator to fix its permissions." : `The server could not save the photo (${code}).` },
+      { status: 500 }
+    );
+  }
   return Response.json({ ok: true });
 }
 

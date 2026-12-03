@@ -250,6 +250,29 @@ function formatDate(iso: string): string {
  * From the backend (table sa_profile): name, email, phone, role, organisation name, organisation ID and Member Since.
  * Active Sessions are real (table sa_auth_sessions, newest seven). Still sample data (app/mockup-data/profile.ts): password and the other Account fields. Edit Details saves full name and phone to the backend (PATCH /api/profile). The photo is the static file public/sa-profile/profile.png (path in app/common/lib/profile-config.ts).
  */
+/**
+ * A big photo is made smaller in the browser before it is sent: at most 800 px on the long side, as WebP. The web server in front of the
+ * app can refuse uploads over 1 MB, and a profile picture never needs more. A small photo, or one the browser cannot re-encode, goes as it is.
+ */
+const SHRINK_ABOVE_BYTES = 700 * 1024;
+async function shrinkPhoto(file: File): Promise<File> {
+  if (file.size <= SHRINK_ABOVE_BYTES) return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 800 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.85));
+    if (!blob || blob.type !== "image/webp" || blob.size >= file.size) return file;
+    return new File([blob], "profile.webp", { type: "image/webp" });
+  } catch {
+    return file;
+  }
+}
+
 export default function ProfilePage() {
   const t = useT();
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -279,9 +302,14 @@ export default function ProfilePage() {
     setPhotoError(null);
     try {
       const body = new FormData();
-      body.append("photo", file);
+      body.append("photo", await shrinkPhoto(file));
       const res = await fetch("/api/profile-photo", { method: "POST", body });
-      if (!res.ok) return setPhotoError(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? t("superAdmin.profile.photoFailed", "The photo could not be saved. Try again."));
+      if (!res.ok) {
+        const message = ((await res.json().catch(() => null)) as { error?: string } | null)?.error;
+        // No JSON answer: a proxy or the web server refused it before the app saw it. 413 is a proxy that limits the upload size.
+        if (!message && res.status === 413) return setPhotoError(t("superAdmin.profile.photoSize", "The photo is larger than 2 MB. Choose a smaller one."));
+        return setPhotoError(message ?? `${t("superAdmin.profile.photoFailed", "The photo could not be saved. Try again.")} (${res.status})`);
+      }
       setPhotoMissing(false);
       setPhotoVersion(Date.now());
       requestProfileRefresh();
