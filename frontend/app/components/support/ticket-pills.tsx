@@ -5,14 +5,20 @@ import { PRIORITY_LABEL, STATUS_LABEL, type TicketPriority, type TicketStatus } 
 export const STATUS_TONE: Record<TicketStatus, string> = {
   open: "bg-[#FBE1E1] text-[#B42318]",
   "in-progress": "bg-[#E1ECFD] text-[#2F6FD6]",
+  "waiting-on-client": "bg-[#FDF1D6] text-[#9A5B00]",
   resolved: "bg-[#DFF4E8] text-[#1B7A47]",
+  closed: "bg-[#ECEEF1] text-[#5B6470]",
 };
 
 export const PRIORITY_TONE: Record<TicketPriority, string> = {
+  urgent: "bg-[#B42318] text-white",
   high: "bg-[#FBE1E1] text-[#B42318]",
   medium: "bg-[#FDF1D6] text-[#9A5B00]",
   low: "bg-[#E1ECFD] text-[#2F6FD6]",
 };
+
+/** The API returns plain text, so a word this screen does not know yet is shown as it is, in a neutral colour. */
+const NEUTRAL_TONE = "bg-[#ECEEF1] text-[#5B6470]";
 
 const PILL = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[12.5px] font-semibold";
 
@@ -22,18 +28,18 @@ function Dot() {
 
 export function StatusPill({ status }: { status: TicketStatus }) {
   return (
-    <span className={cn(PILL, STATUS_TONE[status])}>
+    <span className={cn(PILL, STATUS_TONE[status] ?? NEUTRAL_TONE)}>
       <Dot />
-      {STATUS_LABEL[status]}
+      {STATUS_LABEL[status] ?? status}
     </span>
   );
 }
 
 export function PriorityPill({ priority }: { priority: TicketPriority }) {
   return (
-    <span className={cn(PILL, PRIORITY_TONE[priority])}>
+    <span className={cn(PILL, PRIORITY_TONE[priority] ?? NEUTRAL_TONE)}>
       <Dot />
-      {PRIORITY_LABEL[priority]}
+      {PRIORITY_LABEL[priority] ?? priority}
     </span>
   );
 }
