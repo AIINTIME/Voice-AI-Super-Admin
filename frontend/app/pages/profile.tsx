@@ -285,7 +285,7 @@ export default function ProfilePage() {
   const fileInput = useRef<HTMLInputElement>(null);
   const removePhoto = async () => {
     try {
-      const res = await fetch("/api/profile-photo", { method: "DELETE" });
+      const res = await fetch("/profile-photo", { method: "DELETE" });
       if (!res.ok) throw new Error();
       setPhotoError(null);
       setPhotoMissing(true);
@@ -303,7 +303,7 @@ export default function ProfilePage() {
     try {
       const body = new FormData();
       body.append("photo", await shrinkPhoto(file));
-      const res = await fetch("/api/profile-photo", { method: "POST", body });
+      const res = await fetch("/profile-photo", { method: "POST", body });
       if (!res.ok) {
         const message = ((await res.json().catch(() => null)) as { error?: string } | null)?.error;
         // No JSON answer: a proxy or the web server refused it before the app saw it. 413 is a proxy that limits the upload size.
