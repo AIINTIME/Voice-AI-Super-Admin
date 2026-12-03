@@ -53,6 +53,7 @@ LATER_MIGRATIONS = [
     # take the token limit action out of the audit check again.
     VERSIONS / "r1d7f3a9c850_merge_kb_and_token_limit_heads.py",
     VERSIONS / "s2e8b4d6f071_sa_support_tickets_rebuild.py",
+    VERSIONS / "t5b1d7f9a263_sa_tenant_agent_config.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (

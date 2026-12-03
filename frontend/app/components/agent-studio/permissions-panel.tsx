@@ -7,7 +7,6 @@ import { tabButtonId, tabPanelId } from "@/app/components/pill-tabs";
 import { useTenantLocked } from "@/app/components/context/use-tenant-locked";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { ALL_MODELS, LLM_MODELS, STT_MODELS, TTS_MODELS } from "@/app/mockup-data/agent-studio";
-import { AgentLimitsCard } from "@/app/components/agent-studio/agent-limits-card";
 import { Tag } from "@/app/components/agent-studio/controls";
 import { ModelProviders } from "@/app/components/agent-studio/model-providers";
 import { ProviderToggles } from "@/app/components/agent-studio/provider-toggles";
@@ -26,6 +25,7 @@ export function PermissionsPanel({
   sttCard,
   ttsCard,
   kbCard,
+  agentConfigCard,
   locked: lockedProp,
   showTenantNotice = true,
 }: {
@@ -41,6 +41,8 @@ export function PermissionsPanel({
   ttsCard?: ReactNode;
   /** The Knowledge Base card, which reads and writes sa_kb_details. */
   kbCard?: ReactNode;
+  /** The Agent Config card, which reads and writes sa_tenant_agent_config. */
+  agentConfigCard?: ReactNode;
   /** Overrides the "tenant is switched off" state of the sample admin picker, for pages that pick real tenants. */
   locked?: boolean;
   /** The sample admin notice. Pages with a real tenant picker show their own. */
@@ -75,8 +77,8 @@ export function PermissionsPanel({
       <div className="flex flex-col gap-4">
         {showTenantNotice && <InactiveTenantNotice />}
         <div role="tabpanel" id={tabPanelId(AGENT_STUDIO_TABS_ID, tab)} aria-labelledby={tabButtonId(AGENT_STUDIO_TABS_ID, tab)} className="flex flex-col gap-4">
-          {/* Agent Config: how many agents and versions (mockup) */}
-          {tab === "agentConfig" && <AgentLimitsCard locked={locked} />}
+          {/* Agent Config: how many agents and versions. Live: the card is built by the page from the database. */}
+          {tab === "agentConfig" && agentConfigCard}
 
           {/* Models: LLM, STT and TTS, each by provider */}
           {tab === "models" && (

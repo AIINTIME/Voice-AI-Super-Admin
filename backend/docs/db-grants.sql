@@ -26,13 +26,14 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   sa_llm_providers, sa_llm_models, sa_tenant_llm_allocations, sa_tenant_llm_provider_allocations,
   sa_stt_providers, sa_stt_provider_versions, sa_stt_models, sa_tenant_stt_allocations, sa_tenant_stt_provider_allocations,
   sa_tts_providers, sa_tts_provider_versions, sa_tts_models, sa_tenant_tts_allocations, sa_tenant_tts_provider_allocations,
-  sa_kb_details
+  sa_kb_details, sa_tenant_agent_config
 TO sa_app;
 -- Support tickets: the id HH-0001 comes from this sequence, so the user that inserts a ticket needs it. That is sa_app and the tenant app's user.
 GRANT USAGE, SELECT ON SEQUENCE sa_support_ticket_seq TO sa_app;
 -- The tenant app raises the tickets. Its own database user needs: GRANT SELECT, INSERT, UPDATE ON sa_support_tickets TO <tenant app user>;
 --                                                                  GRANT USAGE, SELECT ON SEQUENCE sa_support_ticket_seq TO <tenant app user>;
 -- The sequence is dropped and made again when the table is rebuilt (migration s2e8b4d6f071), so run these two grants again after that migration.
+-- The tenant app reads sa_tenant_agent_config to apply the agent limits (maximum agents, maximum versions per agent). Its own database user needs: GRANT SELECT ON sa_tenant_agent_config TO <tenant app user>;
 -- The tenant app reads sa_kb_details to apply the Knowledge Base limits to uploads. Its own database user needs: GRANT SELECT ON sa_kb_details TO <tenant app user>;
 
 -- ---------------------------------------------------------------------------------------------------------------------------------

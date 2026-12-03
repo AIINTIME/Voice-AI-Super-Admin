@@ -22,6 +22,8 @@ import { TtsModelsCard } from "@/app/components/agent-studio/tts-models-card";
 import { sttChangedIds, sttSavedMap, type TenantSttModel } from "@/app/components/settings/stt-view";
 import { ttsChangedIds, ttsSavedMap, type TenantTtsModel } from "@/app/components/settings/tts-view";
 import { getTenantKb, kbDefaults, kbDraftOf, kbSame, saveTenantKb, type KbDraft, type TenantKb } from "@/app/components/agent-studio/kb-api";
+import { agentConfigDefaults, agentConfigDraftOf, agentConfigSame, getTenantAgentConfig, saveTenantAgentConfig, type AgentConfigDraft, type TenantAgentConfig } from "@/app/components/agent-studio/agent-config-api";
+import { AgentLimitsCard } from "@/app/components/agent-studio/agent-limits-card";
 import { KbCard } from "@/app/components/agent-studio/kb-card";
 import { PermissionsPanel } from "@/app/components/agent-studio/permissions-panel";
 import { AGENT_STUDIO_TABS_ID, samePermissions } from "@/app/components/agent-studio/permissions";
@@ -45,6 +47,9 @@ const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.mess
  * The Knowledge Base tab is live too: the tenant's row in sa_kb_details (status, maximum file size, maximum number of files). Its
  * draft is separate from the other parts. Reset to defaults only changes the draft (Disabled, 20 MB, 10 files). The database is
  * written only by Save changes, in one request.
+ *
+ * The Agent Config tab is live too: the tenant's row in sa_tenant_agent_config (maximum agents, maximum versions per agent). Its draft is
+ * separate, saved in one request, and Reset to defaults only changes the draft.
  *
  * Still sample data, with no backend yet: the Tools tab. Its edits live in memory per tenant and are lost on reload. One Save and
  * one Reset to defaults cover all parts.
@@ -79,6 +84,10 @@ export default function AgentConfigPage() {
   const [kbServer, setKbServer] = useState<TenantKb | null>(null);
   const [kbDraft, setKbDraft] = useState<KbDraft | null>(null);
   const [kbError, setKbError] = useState<string | null>(null);
+  /** The Agent Config limits of this tenant (sa_tenant_agent_config): what the server holds, the draft (null until loaded), and why it could not load. */
+  const [acServer, setAcServer] = useState<TenantAgentConfig | null>(null);
+  const [acDraft, setAcDraft] = useState<AgentConfigDraft | null>(null);
+  const [acError, setAcError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedOnce, setSavedOnce] = useState(false);
@@ -188,6 +197,22 @@ export default function AgentConfigPage() {
     };
   }, [tenantId, t]);
 
+  useEffect(() => {
+    if (!tenantId) return;
+    let cancelled = false;
+    getTenantAgentConfig(tenantId)
+      .then((c) => {
+        if (cancelled) return;
+        setAcServer(c);
+        setAcDraft(agentConfigDraftOf(c));
+        setAcError(null);
+      })
+      .catch((e) => !cancelled && setAcError(messageOf(e, t("superAdmin.agentStudio.agentConfig.loadFailed", "Could not load the agent limits."))));
+    return () => {
+      cancelled = true;
+    };
+  }, [tenantId, t]);
+
   const saved = useMemo(() => (server ? toMap(server) : {}), [server]);
   const sttSaved = useMemo(() => (sttServer ? sttSavedMap(sttServer) : {}), [sttServer]);
   const ttsSaved = useMemo(() => (ttsServer ? ttsSavedMap(ttsServer) : {}), [ttsServer]);
@@ -206,8 +231,10 @@ export default function AgentConfigPage() {
   const ttsDirty = ttsChanged.length > 0 || ttsProviderChanged.length > 0;
   const kbDirty = !!kbServer && !!kbDraft && !kbSame(kbDraft, kbDraftOf(kbServer));
   const kbAtDefaults = !kbServer || !kbDraft || kbSame(kbDraft, kbDefaults(kbServer));
+  const acDirty = !!acServer && !!acDraft && !agentConfigSame(acDraft, agentConfigDraftOf(acServer));
+  const acAtDefaults = !acServer || !acDraft || agentConfigSame(acDraft, agentConfigDefaults(acServer));
   /** Unsaved switches on a live card. The sample parts keep their own draft. */
-  const liveDirty = llmDirty || sttDirty || ttsDirty || kbDirty;
+  const liveDirty = llmDirty || sttDirty || ttsDirty || kbDirty || acDirty;
   const dirty = liveDirty || draft.dirty;
   const llmAtDefaults = Object.keys(saved).every((id) => !llmDraft[id]) && Object.keys(providerSaved).every((id) => !providerDraft[id]);
   const sttAtDefaults = Object.keys(sttSaved).every((id) => !sttDraft[id]) && Object.keys(sttProviderSaved).every((id) => !sttProviderDraft[id]);
@@ -226,7 +253,13 @@ export default function AgentConfigPage() {
   /** The Knowledge Base card is locked on its own state, so it works even if the model lists could not load. */
   const kbLocked = !kbServer || kbServer.tenant_status === "suspended" || saving;
 
+  /** The Agent Config card is locked on its own state, so it works even if the model lists could not load. */
+  const acLocked = !acServer || acServer.tenant_status === "suspended" || saving;
+
   const switchTenant = (id: string) => {
+    setAcServer(null);
+    setAcDraft(null);
+    setAcError(null);
     setKbServer(null);
     setKbDraft(null);
     setKbError(null);
@@ -269,6 +302,8 @@ export default function AgentConfigPage() {
     setTtsProviderDraft(Object.fromEntries(Object.keys(ttsProviderSaved).map((id) => [id, false])));
     // Knowledge Base: back to Disabled, 20 MB and 10 files, on screen only. Nothing is written until Save changes.
     if (kbServer) setKbDraft(kbDefaults(kbServer));
+    // Agent Config: back to the default limits, on screen only. Nothing is written until Save changes.
+    if (acServer) setAcDraft(agentConfigDefaults(acServer));
     draft.reset();
   };
 
@@ -363,6 +398,18 @@ export default function AgentConfigPage() {
         failed.push(`${t("superAdmin.agentStudio.kb.part", "Knowledge Base")}: ${messageOf(e, t("superAdmin.agentStudio.kb.saveFailed", "Could not save the Knowledge Base settings."))}`);
       }
     }
+    if (acDirty && acDraft) {
+      try {
+        // One request: both limits are applied together or not at all.
+        const result = await saveTenantAgentConfig(tenantId, acDraft);
+        setAcServer(result);
+        setAcDraft(agentConfigDraftOf(result));
+        done.push(`${t("superAdmin.agentStudio.agentConfig.savedFor", "Agent limits saved for")} ${tenantName}.`);
+      } catch (e) {
+        // The draft stays, so nothing the Super Admin chose is lost.
+        failed.push(`${t("superAdmin.agentStudio.agentConfig.part", "Agent limits")}: ${messageOf(e, t("superAdmin.agentStudio.agentConfig.saveFailed", "Could not save the agent limits."))}`);
+      }
+    }
     if (done.length > 0) setSavedOnce(true);
     if (failed.length === 0) {
       draft.save();
@@ -375,7 +422,7 @@ export default function AgentConfigPage() {
     setSaving(false);
   };
 
-  const [tab, setTab] = useState<AgentStudioTab>("models");
+  const [tab, setTab] = useState<AgentStudioTab>("agentConfig");
   const tabs: PillTab<AgentStudioTab>[] = [
     { key: "agentConfig", label: t("superAdmin.agentStudio.tabs.agentConfig", "Agent Config"), icon: Bot },
     { key: "models", label: t("superAdmin.agentStudio.tabs.models", "Models"), icon: Cpu },
@@ -397,7 +444,7 @@ export default function AgentConfigPage() {
         actions={
           <PermissionActions
             dirty={dirty}
-            atDefaults={llmAtDefaults && sttAtDefaults && ttsAtDefaults && kbAtDefaults && draft.atDefaults}
+            atDefaults={llmAtDefaults && sttAtDefaults && ttsAtDefaults && kbAtDefaults && acAtDefaults && draft.atDefaults}
             savedThisSession={(savedOnce || draft.savedThisSession) && !dirty}
             onReset={reset}
             onSave={() => void save()}
@@ -433,6 +480,16 @@ export default function AgentConfigPage() {
             llmCard={<LlmModelsCard models={server ? server.models : null} providers={server ? server.providers : []} enabled={llmDraft} onChange={setLlmDraft} providerEnabled={providerDraft} onProviderChange={setProviderDraft} locked={locked} loading={loading} />}
             sttCard={<SttModelsCard models={sttServer} providers={sttProviders} enabled={sttDraft} onChange={setSttDraft} providerEnabled={sttProviderDraft} onProviderChange={setSttProviderDraft} locked={locked || !sttServer} loading={!sttServer && !sttError} error={sttError} />}
             ttsCard={<TtsModelsCard models={ttsServer} providers={ttsProviders} enabled={ttsDraft} onChange={setTtsDraft} providerEnabled={ttsProviderDraft} onProviderChange={setTtsProviderDraft} locked={locked || !ttsServer} loading={!ttsServer && !ttsError} error={ttsError} />}
+            agentConfigCard={
+              <AgentLimitsCard
+                config={acServer}
+                draft={acDraft ?? { agents: 0, versions: 0 }}
+                onChange={(patch) => setAcDraft((prev) => (prev ? { ...prev, ...patch } : prev))}
+                locked={acLocked}
+                loading={!acServer && !acError}
+                error={acError}
+              />
+            }
             kbCard={
               <KbCard
                 kb={kbServer}

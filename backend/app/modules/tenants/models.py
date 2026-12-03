@@ -137,6 +137,11 @@ KB_ACTIONS = (
     "kb_alloc_limits",
 )
 
+# Agent Config limits per tenant. "_alloc_" in the name files it under the Agent Config category.
+AGENT_CONFIG_ACTIONS = (
+    "agent_alloc_limits",
+)
+
 # Support tickets handled by the Super Admin. None of these names matches a category rule, so they are filed under "other".
 SUPPORT_ACTIONS = (
     "ticket_status_changed",
@@ -145,7 +150,7 @@ SUPPORT_ACTIONS = (
     "ticket_remark_added",
 )
 
-ALL_ACTIONS = TENANT_ACTIONS + LLM_ACTIONS + STT_ACTIONS + TTS_ACTIONS + AUDIT_ACTIONS + KB_ACTIONS + SUPPORT_ACTIONS
+ALL_ACTIONS = TENANT_ACTIONS + LLM_ACTIONS + STT_ACTIONS + TTS_ACTIONS + AUDIT_ACTIONS + KB_ACTIONS + SUPPORT_ACTIONS + AGENT_CONFIG_ACTIONS
 _ACTION_CHECK = "action IN (" + ",".join(f"'{a}'" for a in ALL_ACTIONS) + ")"
 
 OUTCOMES = ("success", "refused", "failure")
