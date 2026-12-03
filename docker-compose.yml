@@ -36,9 +36,16 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-8011}:3001"
+    volumes:
+      # The profile photo. A named volume survives every deploy (the deploy replaces the code, not Docker volumes), so an uploaded photo stays.
+      # On first start it is filled from the image, so the photo committed in public/sa-profile is the starting photo.
+      - sa_profile_photo:/app/public/sa-profile
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/login').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
+
+volumes:
+  sa_profile_photo:

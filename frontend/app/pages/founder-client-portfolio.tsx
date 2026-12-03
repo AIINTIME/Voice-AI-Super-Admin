@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Activity, Bot, Building2, Calendar, CalendarCheck, CalendarClock, CalendarRange, ChartLine, CircleCheck, IndianRupee, Layers, MapPin, Phone, PhoneForwarded, Repeat, Users } from "lucide-react";
+import { Activity, Bot, Building2, Calendar, CalendarCheck, CalendarClock, CalendarRange, ChartLine, CircleCheck, IndianRupee, Layers, MapPin, Phone, PhoneForwarded, Repeat, Trash2, Users } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
 import { currentMonthToDateLabel, DateRangePicker } from "@/app/components/founder/date-range-picker";
@@ -178,6 +178,7 @@ export default function FounderClientPortfolioPage() {
                 {[
                   { icon: Bot, label: "Total Deployed Agents", value: String(totalAgents) },
                   { icon: ChartLine, label: "Active Agents (30 Days)", value: String(c.activeAgents) },
+                  { icon: Trash2, label: "Deleted Agents", value: String(c.deletedAgents) },
                   { icon: Phone, label: "Calls Handled by AI", value: c.calls },
                   { icon: CircleCheck, label: "Call Success Rate", value: `${c.successRate}%` },
                   { icon: PhoneForwarded, label: "Calls Transferred to Human Agent", value: c.humanTransfers },

@@ -7,7 +7,7 @@ export type AdminStatus = "trial" | "active" | "suspended" | "offboarding";
 export type TenantRegion = "india" | "uae" | "bangladesh";
 
 /** The tabs of Super Admin > Agent Studio. */
-export type AgentStudioTab = "models" | "tools" | "knowledgeBase";
+export type AgentStudioTab = "agentConfig" | "models" | "tools" | "knowledgeBase";
 
 export interface AdminAccount {
   id: string;
