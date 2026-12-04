@@ -1,82 +1,53 @@
-# Support tickets: contract for the Hi and Hello (tenant) app
+# Support tickets: contract between the tenant admin app and the Super Admin app
 
-Tenant admins raise tickets in the Hi and Hello app. The Super Admin app lists and handles them. Both write the table
-`sa_support_tickets`, so both must follow the rules below. The reference code is `backend/app/modules/support/store.py`
-(`create_ticket`, `append_message`). Migration: `s2e8b4d6f071`.
+Tenant admins raise tickets in the Hi and Hello admin app. The Super Admin app lists them, answers them and closes them. Both apps use
+the same four tables. There is no copy and no sync. Migrations: `t3a9c1e5b742` (additions to the admin tables) and `u4b0d2f6c853`
+(`sa_support_tickets` becomes the Super Admin overlay). Code: `backend/app/modules/support/`.
 
-## Table
+## Who owns what
 
-| Column | Type | Rule |
+| Table | Written by | Read by |
 |---|---|---|
-| ticket_id | VARCHAR(20), primary key | Made by the database: HH-0001, HH-0002 ... Never set by the app. |
-| tenant_id | UUID | Foreign key to tenants.id |
-| title | VARCHAR(200) | Required |
-| description | TEXT | Required |
-| status | VARCHAR(32) | open (default), in-progress, resolved |
-| priority | VARCHAR(16) | high, medium (default), low |
-| date_created | TIMESTAMPTZ | Default now() |
-| live_chat | JSONB, nullable | Array of messages, see below |
-| attachment_details | JSONB, nullable | See below |
-| remarks | TEXT, nullable | Written by the Super Admin only |
+| support_tickets | admin app (create, edit), Super Admin (status, priority, resolved_at) | both |
+| support_ticket_comments | admin app (sender_type tenant), Super Admin (sender_type support) | both |
+| support_ticket_attachments | admin app | both |
+| support_ticket_events | both | both |
+| sa_support_tickets | Super Admin only | Super Admin only |
 
-Database rights for the tenant app user: SELECT, INSERT, UPDATE on the table, and USAGE, SELECT on `sa_support_ticket_seq`.
+`sa_support_tickets` holds what the tenant must never see: remarks (internal notes), the Super Admin assignee, the first response time.
+The admin app's database user has no right on it. One row per ticket, made when the Super Admin first acts. Key: `support_ticket_id`.
 
-## Raising a ticket
+## Rules for the admin app
 
-1. Check each file (see limits). Reject the ticket if any file fails. Nothing is stored for a rejected ticket.
-2. `INSERT ... RETURNING ticket_id` (the database makes the id).
-3. Upload each file to S3 under that id (layout below).
-4. `UPDATE` the row with `attachment_details`.
-5. Commit. If any step fails, roll back and delete the files already uploaded.
-
-## S3
-
-Bucket from `AWS_S3_BUCKET` (region us-east-1). Private. Server-side encryption on every upload.
-
-```
-<tenant_id>_attachments/images/HH-0023_image_1.png
-<tenant_id>_attachments/files/HH-0023_file_1.pdf
-```
-
-The number counts the files of that kind on the ticket. The original extension is kept. A file is an image when its bytes
-are PNG, JPEG, GIF or WebP.
-
-Limits: 10 MB per file, 5 files per ticket. Allowed: png, jpg, jpeg, gif, webp, pdf, txt, csv, log, docx, xlsx, zip.
-The first bytes must match the extension (text files must be UTF-8 with no NUL byte).
-
-## Encryption
-
-AES-256-GCM, 12-byte random nonce for every value. The master key is `PII_ENCRYPTION_MASTER_KEY` (base64 or URL-safe base64 of
-32 bytes), the same value in both apps. `LLM_KEY_ENCRYPTION_KEY` is not used for tickets.
-
-Each tenant has its own key: `HKDF-SHA256(master key, salt none, info = "hi-hello:pii:<tenant_id>")`, 32 bytes. `<tenant_id>` is the
-lowercase hyphenated UUID text. Use `encrypt_for_tenant` and `decrypt_for_tenant` in `app/core/crypto.py`. Data of one tenant cannot
-be opened with the key of another. The master key is never stored in the database or logged. Losing it makes stored keys and chats
-unreadable, and rotating it needs a re-encryption step.
-
-attachment_details:
-
-```json
-{"folder_name": "<tenant_id>_attachments",
- "files": [{"kind": "image", "file_name": "error.png", "content_type": "image/png", "size": 20480,
-            "key_enc": "<base64 ciphertext of the S3 object key>", "nonce": "<base64>"}]}
-```
-
-Associated data for the key: `<ticket_id>:file:<kind>:<n>`, where n is the 1-based position among files of that kind.
-
-live_chat, one element per message in order:
-
-```json
-{"seq": 1, "sender": "tenant", "at": "2026-12-02T10:15:00+00:00", "text_enc": "<base64>", "nonce": "<base64>"}
-```
-
-sender is `tenant` or `support`. Only the text is encrypted. Associated data: `<ticket_id>:chat:<seq>`. A message copied to
-another ticket or position cannot be read.
-
-Adding a message: `SELECT live_chat ... FOR UPDATE` on the ticket row, take seq = length + 1, encrypt, write the array back, commit.
-The lock stops two writers from taking the same seq. A message is at most 4000 characters.
+1. Write `sender_type = 'tenant'` on every comment and `actor_type = 'tenant'` on every event. Both columns default to `tenant`, so
+   existing code keeps working, but write them on purpose.
+2. Always write `tenant_id` on a child row (comment, attachment, event). It must equal the ticket's `tenant_id`. The database refuses a
+   mismatch (foreign key on `ticket_id, tenant_id`).
+3. Never delete a ticket. Set `deleted_at`. The Super Admin and the lists skip a ticket that has it. Database users get no DELETE right
+   on these tables (see `docs/db-grants.sql`).
+4. Store each file in S3 under `<tenant_id>_attachments/` and save the full key in `storage_key`. The Super Admin links a file only when
+   the key starts with that folder. [TO CONFIRM] this layout with the admin app team.
+5. Show a tenant only comments where `sender_type` is `tenant` or `support` and `is_internal_note` is false. Remarks are not in these
+   tables and cannot leak from them.
+6. Do not add other values to `status` or `priority` without telling the Super Admin team. The Super Admin sets:
+   status `open`, `in-progress`, `waiting-on-client`, `resolved`, `closed`; priority `low`, `medium`, `high`, `urgent`. It shows any other
+   word it finds as it is. [TO CONFIRM] CHECK constraints are not added yet, because the values the admin app writes are not confirmed.
+7. Read `last_message_at` and `updated_at` to know that something new arrived. A message that is not an internal note sets
+   `last_message_at` through a database trigger. `updated_at` is set by a trigger on every update.
 
 ## What the Super Admin app does
 
-Reads the list and detail, decrypts chat, makes 15-minute presigned download links from the decrypted S3 key, changes status
-and priority, adds support chat messages and remarks. Every change is written to the audit log (no chat text, no S3 key).
+- Ticket id on screen: `HH-` plus `support_tickets.number`, at least four digits (number 1005 is HH-1005).
+- Reply: inserts a comment with `sender_type = 'support'`, author = the Super Admin's email, and an event `replied`.
+- Status or priority change: updates `support_tickets`, inserts an event (`status_changed`, `priority_changed`) with `actor_type =
+  'support'`. `resolved_at` is set when the status becomes `resolved` or `closed` and cleared when the ticket is reopened.
+- Remark: appended to `sa_support_tickets.remarks`.
+- Files: a link that works for 15 minutes, made from `storage_key`.
+- Every change is written to the audit log (never the message text or an S3 key).
+- The tenant's own internal notes (`is_internal_note`) are not shown to the Super Admin.
+
+## Not done yet
+
+- Encryption of comment text and file keys. Today they are plain text in the database, as the admin app writes them. [TO CONFIRM] a decision.
+- CHECK constraints on `status`, `priority`, `category`, `created_by_type` and the `storage_key` prefix.
+- Notifications. Each side reads `last_message_at` and `updated_at`.

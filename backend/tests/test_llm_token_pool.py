@@ -385,8 +385,9 @@ def test_the_merge_revision_makes_the_audit_check_allow_every_action(make_databa
     fresh = make_database("merge_clash", migrated=False)
     merge_path = VERSIONS / "r1d7f3a9c850_merge_kb_and_token_limit_heads.py"
     support_path = VERSIONS / "s2e8b4d6f071_sa_support_tickets_rebuild.py"
-    # Everything except the merge and the revision after it (support tickets, which adds its own audit actions).
-    steps = [load_migration(p) for p in MIGRATIONS + LATER_MIGRATIONS if p not in (merge_path, support_path)]
+    # Everything except the merge and the revisions after it (support tickets, which adds its own audit actions, and the two that follow).
+    after_support = LATER_MIGRATIONS[LATER_MIGRATIONS.index(support_path):]
+    steps = [load_migration(p) for p in MIGRATIONS + LATER_MIGRATIONS if p != merge_path and p not in after_support]
     for step in steps:
         with fresh.begin() as connection:
             with Operations.context(MigrationContext.configure(connection)):

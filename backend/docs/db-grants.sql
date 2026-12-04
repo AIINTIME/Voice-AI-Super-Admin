@@ -28,11 +28,15 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   sa_tts_providers, sa_tts_provider_versions, sa_tts_models, sa_tenant_tts_allocations, sa_tenant_tts_provider_allocations,
   sa_kb_details, sa_tenant_agent_config
 TO sa_app;
--- Support tickets: the id HH-0001 comes from this sequence, so the user that inserts a ticket needs it. That is sa_app and the tenant app's user.
-GRANT USAGE, SELECT ON SEQUENCE sa_support_ticket_seq TO sa_app;
--- The tenant app raises the tickets. Its own database user needs: GRANT SELECT, INSERT, UPDATE ON sa_support_tickets TO <tenant app user>;
---                                                                  GRANT USAGE, SELECT ON SEQUENCE sa_support_ticket_seq TO <tenant app user>;
--- The sequence is dropped and made again when the table is rebuilt (migration s2e8b4d6f071), so run these two grants again after that migration.
+-- Support tickets. The tickets are the admin app's tables; the Super Admin reads and answers them. See docs/support-tickets-contract.md.
+-- Nobody deletes a ticket (it has deleted_at), so no user gets DELETE on these four tables.
+GRANT SELECT, INSERT, UPDATE ON support_tickets, support_ticket_comments, support_ticket_attachments, support_ticket_events TO sa_app;
+-- sa_support_tickets is the Super Admin's own overlay (remarks and the like). The tenant app's database user must have NO right on it:
+--   REVOKE ALL ON sa_support_tickets FROM <tenant app user>;
+-- The tenant app's database user needs on the four admin tables (and no DELETE):
+--   GRANT SELECT, INSERT, UPDATE ON support_tickets, support_ticket_comments, support_ticket_attachments, support_ticket_events TO <tenant app user>;
+--   REVOKE DELETE ON support_tickets, support_ticket_comments, support_ticket_attachments, support_ticket_events FROM <tenant app user>;
+-- Run these again for sa_app after migration t3a9c1e5b742 if the grants were made before it (the tables keep their rights; new columns follow).
 -- The tenant app reads sa_tenant_agent_config to apply the agent limits (maximum agents, maximum versions per agent). Its own database user needs: GRANT SELECT ON sa_tenant_agent_config TO <tenant app user>;
 -- The tenant app reads sa_kb_details to apply the Knowledge Base limits to uploads. Its own database user needs: GRANT SELECT ON sa_kb_details TO <tenant app user>;
 

@@ -3,13 +3,15 @@ import type { TenantDbStatus } from "@/app/components/tenants/tenant-api";
 
 /** Support tickets as the Super Admin API returns them. Tenant admins raise the tickets in the Hi and Hello app. */
 
-export type TicketStatus = "open" | "in-progress" | "resolved";
-export type TicketPriority = "high" | "medium" | "low";
+export type TicketStatus = "open" | "in-progress" | "waiting-on-client" | "resolved" | "closed";
+export type TicketPriority = "urgent" | "high" | "medium" | "low";
 
-export const STATUSES: TicketStatus[] = ["open", "in-progress", "resolved"];
-export const PRIORITIES: TicketPriority[] = ["high", "medium", "low"];
-export const STATUS_LABEL: Record<TicketStatus, string> = { open: "Open", "in-progress": "In Progress", resolved: "Resolved" };
-export const PRIORITY_LABEL: Record<TicketPriority, string> = { high: "High", medium: "Medium", low: "Low" };
+export const STATUSES: TicketStatus[] = ["open", "in-progress", "waiting-on-client", "resolved", "closed"];
+export const PRIORITIES: TicketPriority[] = ["urgent", "high", "medium", "low"];
+export const STATUS_LABEL: Record<TicketStatus, string> = {
+  open: "Open", "in-progress": "In Progress", "waiting-on-client": "Waiting on Client", resolved: "Resolved", closed: "Closed",
+};
+export const PRIORITY_LABEL: Record<TicketPriority, string> = { urgent: "Urgent", high: "High", medium: "Medium", low: "Low" };
 
 /** One line of the list. */
 export interface TicketRow {

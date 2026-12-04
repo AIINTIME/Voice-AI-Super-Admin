@@ -8,7 +8,7 @@ type SupportTicket = TicketRow;
  *  They are kept short so the list below shows five tickets at once. */
 
 const CARD = "relative flex h-[96px] min-w-[220px] flex-1 basis-[220px] items-center overflow-hidden rounded-[22px] shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]";
-const PRIORITY_BAR: Record<TicketPriority, string> = { high: "#E5484D", medium: "#E0A100", low: "#4A83E8" };
+const PRIORITY_BAR: Record<TicketPriority, string> = { urgent: "#B42318", high: "#E5484D", medium: "#E0A100", low: "#4A83E8" };
 const percent = (part: number, whole: number) => (whole === 0 ? 0 : Math.round((part / whole) * 100));
 
 /** Total: the number on the left with an accent stripe, and the split by status on the right. */
@@ -16,7 +16,8 @@ export function TotalCard({ tickets }: { tickets: SupportTicket[] }) {
   const split = [
     { label: "Open", n: tickets.filter((x) => x.status === "open").length, color: "#4A83E8" },
     { label: "In Progress", n: tickets.filter((x) => x.status === "in-progress").length, color: "#F27B2B" },
-    { label: "Resolved", n: tickets.filter((x) => x.status === "resolved").length, color: "#1E9E5A" },
+    { label: "Waiting", n: tickets.filter((x) => x.status === "waiting-on-client").length, color: "#E0A100" },
+    { label: "Done", n: tickets.filter((x) => x.status === "resolved" || x.status === "closed").length, color: "#1E9E5A" },
   ];
   return (
     <div className={cn(CARD, "gap-4 border-l-[5px] border-[#1E9E5A] bg-white/90 pl-4 pr-4")}>
@@ -40,7 +41,7 @@ export function TotalCard({ tickets }: { tickets: SupportTicket[] }) {
   );
 }
 
-/** Priority: every ticket counted by priority, as three tiles. */
+/** Priority: every ticket counted by priority, as four tiles. */
 export function PriorityCard({ tickets }: { tickets: SupportTicket[] }) {
   return (
     <div className={cn(CARD, "flex-col items-stretch justify-center gap-1.5 bg-gradient-to-br from-[#E6F0FD] to-white px-4")}>
@@ -48,7 +49,7 @@ export function PriorityCard({ tickets }: { tickets: SupportTicket[] }) {
         <Flag size={16} strokeWidth={2} className="text-[#4A83E8]" aria-hidden="true" />
         <p className="truncate text-[14px] font-medium text-ink">Priority</p>
       </div>
-      <ul className="grid grid-cols-3 gap-2" aria-label="Tickets by priority">
+      <ul className="grid grid-cols-4 gap-2" aria-label="Tickets by priority">
         {PRIORITIES.map((p) => (
           <li key={p} className="flex items-center gap-2 rounded-xl bg-white/80 px-2.5 py-1.5 shadow-[inset_0_0_0_1px_rgba(19,43,32,0.06)]">
             <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: PRIORITY_BAR[p] }} aria-hidden="true" />

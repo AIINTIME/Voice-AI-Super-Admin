@@ -6,8 +6,9 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from app.modules.support.store import MAX_CHAT_CHARS, MAX_REMARK_CHARS
 from app.modules.tenants.schemas import TenantStatus
 
-TicketStatus = Literal["open", "in-progress", "resolved"]
-TicketPriority = Literal["high", "medium", "low"]
+# What the Super Admin may set. A ticket raised by the admin app can hold another word, so the output types below are plain text.
+TicketStatus = Literal["open", "in-progress", "waiting-on-client", "resolved", "closed"]
+TicketPriority = Literal["low", "medium", "high", "urgent"]
 
 
 class TicketRow(BaseModel):
@@ -18,9 +19,14 @@ class TicketRow(BaseModel):
     tenant_name: str
     tenant_status: TenantStatus
     title: str
-    status: TicketStatus
-    priority: TicketPriority
+    status: str
+    priority: str
+    category: str
+    client: str | None
+    reported_by: str
     date_created: datetime
+    updated_at: datetime
+    resolved_at: datetime | None
     attachment_count: int
     message_count: int
 
