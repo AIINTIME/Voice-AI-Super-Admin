@@ -18,11 +18,11 @@ import {
   Monitor,
   MoreVertical,
   Pencil,
+  Trash2,
   RefreshCw,
   Phone,
   ShieldCheck,
   Smartphone,
-  Trash2,
   Undo2,
   User,
   X,
@@ -31,15 +31,16 @@ import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
 import { Tag, ToggleSwitch } from "@/app/components/agent-studio/controls";
 import { TopBar } from "@/app/components/layout/top-bar";
-import { PROFILE_UPDATED_EVENT } from "@/app/components/layout/account-menu";
+import { PROFILE_IMAGE_PATH } from "@/app/common/lib/profile-config";
+import { requestProfileRefresh, type SaProfile } from "@/app/common/lib/profile-events";
 import { request } from "@/app/components/tenants/tenant-api";
 import { BlueButton } from "@/app/components/ui/blue-button";
 import { StatusToast, type ToastMessage } from "@/app/components/ui/status-toast";
 import {
   PASSWORD_MIN_LENGTH,
+  SAMPLE_ACCOUNT,
   PHOTO_MAX_BYTES,
   PHOTO_TYPES,
-  SAMPLE_ACCOUNT,
 } from "@/app/mockup-data/profile";
 
 const CARD = "rounded-[26px] border border-white bg-white/70 p-5 shadow-[0_8px_24px_rgba(41,123,85,0.07)]";
@@ -205,18 +206,6 @@ function ChangePasswordPanel({ onChanged }: { onChanged: () => void }) {
   );
 }
 
-/** The Super Admin's profile as GET /api/profile returns it (table sa_profile). */
-interface SaProfile {
-  full_name: string;
-  email: string;
-  phone_number: string;
-  role: string;
-  org_name: string;
-  org_id: string;
-  /** A date, YYYY-MM-DD. */
-  account_created_on: string;
-}
-
 /** One sign-in as GET /api/auth/sessions returns it (table sa_auth_sessions). Times are Unix seconds. */
 interface ApiSession {
   id: string;
@@ -259,24 +248,92 @@ function formatDate(iso: string): string {
  * security, active sessions and recent activity.
  *
  * From the backend (table sa_profile): name, email, phone, role, organisation name, organisation ID and Member Since.
- * Active Sessions are real (table sa_auth_sessions, newest seven). Still sample data (app/mockup-data/profile.ts): password and the other Account fields. Edit Details saves full name and phone to the backend (PATCH /api/profile). The photo is saved in public/sa-profile through /api/profile-photo.
+ * Active Sessions are real (table sa_auth_sessions, newest seven). Still sample data (app/mockup-data/profile.ts): password and the other Account fields. Edit Details saves full name and phone to the backend (PATCH /api/profile). The photo is the static file public/sa-profile/profile.png (path in app/common/lib/profile-config.ts).
  */
+/**
+ * A big photo is made smaller in the browser before it is sent: at most 800 px on the long side, as WebP. The web server in front of the
+ * app can refuse uploads over 1 MB, and a profile picture never needs more. A small photo, or one the browser cannot re-encode, goes as it is.
+ */
+const SHRINK_ABOVE_BYTES = 700 * 1024;
+async function shrinkPhoto(file: File): Promise<File> {
+  if (file.size <= SHRINK_ABOVE_BYTES) return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 800 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.85));
+    if (!blob || blob.type !== "image/webp" || blob.size >= file.size) return file;
+    return new File([blob], "profile.webp", { type: "image/webp" });
+  } catch {
+    return file;
+  }
+}
+
 export default function ProfilePage() {
   const t = useT();
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const say = (text: string) => setToast({ tone: "success", text });
 
-  // Photo: stored by /api/profile-photo in public/sa-profile. `photo` is the URL to show, with a version so a new upload is not cached.
-  const fileInput = useRef<HTMLInputElement>(null);
-  const [photo, setPhoto] = useState<string | null>(null);
+  // The photo is the file public/sa-profile/profile.png. If it is missing, initials show.
+  const [photoMissing, setPhotoMissing] = useState(false);
+  const [photoVersion, setPhotoVersion] = useState(0);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const removePhoto = async () => {
+    try {
+      const res = await fetch("/profile-photo", { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      setPhotoError(null);
+      setPhotoMissing(true);
+      requestProfileRefresh();
+      say(t("superAdmin.profile.photoRemoved", "Profile photo removed."));
+    } catch {
+      setPhotoError(t("superAdmin.profile.photoFailed", "The photo could not be saved. Try again."));
+    }
+  };
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    if (!PHOTO_TYPES.includes(file.type)) return setPhotoError(t("superAdmin.profile.photoType", "Use a PNG, JPG or WebP image."));
+    if (file.size > PHOTO_MAX_BYTES) return setPhotoError(t("superAdmin.profile.photoSize", "The photo is larger than 2 MB. Choose a smaller one."));
+    setPhotoError(null);
+    try {
+      const body = new FormData();
+      body.append("photo", await shrinkPhoto(file));
+      const res = await fetch("/profile-photo", { method: "POST", body });
+      if (!res.ok) {
+        const message = ((await res.json().catch(() => null)) as { error?: string } | null)?.error;
+        // No JSON answer: a proxy or the web server refused it before the app saw it. 413 is a proxy that limits the upload size.
+        if (!message && res.status === 413) return setPhotoError(t("superAdmin.profile.photoSize", "The photo is larger than 2 MB. Choose a smaller one."));
+        return setPhotoError(message ?? `${t("superAdmin.profile.photoFailed", "The photo could not be saved. Try again.")} (${res.status})`);
+      }
+      setPhotoMissing(false);
+      setPhotoVersion(Date.now());
+      requestProfileRefresh();
+      say(t("superAdmin.profile.photoSet", "Profile photo updated."));
+    } catch {
+      setPhotoError(t("superAdmin.profile.photoFailed", "The photo could not be saved. Try again."));
+    }
+  };
 
-  // Profile details come from the backend (GET /api/profile, table sa_profile). Edit Details saves name and phone with PATCH /api/profile.
+  // Profile details come from the backend, Edit Details saves name and phone with PATCH /api/profile.
   const [profile, setProfile] = useState<SaProfile | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    request<SaProfile>("/profile")
+      .then((p) => live && setProfile(p))
+      .catch((e: unknown) => live && setProfileError(e instanceof Error ? e.message : "The profile could not be loaded."));
+    return () => {
+      live = false;
+    };
+  }, []);
 
   // Personal details: read only until Edit Details.
-  const [saved, setSaved] = useState({ fullName: "", phone: "" });
+  const saved = { fullName: profile?.full_name ?? "", phone: profile?.phone_number ?? "" };
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(saved);
   const nameProblem = draft.fullName.trim().length < 2;
@@ -287,8 +344,8 @@ export default function ProfilePage() {
 
   // Sessions
   const [sessions, setSessions] = useState<ApiSessions | null>(null);
-  const [sessionTab, setSessionTab] = useState<"devices" | "log">("devices");
-  const shown = sessionTab === "devices" ? sessions?.devices : sessions?.sessions;
+  // Only the devices that are signed in now. The activity log is not shown.
+  const shown = sessions?.devices;
   const [sessionsError, setSessionsError] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
 
@@ -297,21 +354,6 @@ export default function ProfilePage() {
     const timer = window.setTimeout(() => setToast(null), 5000);
     return () => window.clearTimeout(timer);
   }, [toast]);
-  useEffect(() => {
-    let live = true;
-    request<SaProfile>("/profile")
-      .then((p) => {
-        if (!live) return;
-        setProfile(p);
-        const details = { fullName: p.full_name, phone: p.phone_number };
-        setSaved(details);
-        setDraft(details);
-      })
-      .catch((e: unknown) => live && setProfileError(e instanceof Error ? e.message : "The profile could not be loaded."));
-    return () => {
-      live = false;
-    };
-  }, []);
   // The newest seven real sign-ins (GET /api/auth/sessions). Refreshed every minute in the background: no loading state, and a failed refresh
   // keeps what is on screen. Only the first load can show an error. The refresh pauses while the tab is hidden and runs when it comes back.
   useEffect(() => {
@@ -352,16 +394,6 @@ export default function ProfilePage() {
       setRefreshing(false);
     }
   };
-  // Show the saved photo, if there is one.
-  useEffect(() => {
-    let live = true;
-    fetch("/api/profile-photo", { cache: "no-store" })
-      .then((res) => live && res.ok && setPhoto(`/api/profile-photo?v=${Date.now()}`))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, []);
   // The session menu closes on any click outside it and on Escape.
   useEffect(() => {
     if (!menuFor) return;
@@ -375,36 +407,6 @@ export default function ProfilePage() {
     };
   }, [menuFor]);
 
-  const pickPhoto = async (file: File | undefined) => {
-    if (!file) return;
-    if (!PHOTO_TYPES.includes(file.type)) return setPhotoError(t("superAdmin.profile.photoType", "Use a PNG, JPG or WebP image."));
-    if (file.size > PHOTO_MAX_BYTES) return setPhotoError(t("superAdmin.profile.photoSize", "The photo is larger than 2 MB. Choose a smaller one."));
-    setPhotoError(null);
-    try {
-      const body = new FormData();
-      body.append("photo", file);
-      const res = await fetch("/api/profile-photo", { method: "POST", body });
-      if (!res.ok) return setPhotoError(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? t("superAdmin.profile.photoFailed", "The photo could not be saved. Try again."));
-      setPhoto(`/api/profile-photo?v=${Date.now()}`);
-      window.dispatchEvent(new Event(PROFILE_UPDATED_EVENT));
-      say(t("superAdmin.profile.photoSet", "Profile photo updated."));
-    } catch {
-      setPhotoError(t("superAdmin.profile.photoFailed", "The photo could not be saved. Try again."));
-    }
-  };
-
-  const removePhoto = async () => {
-    try {
-      const res = await fetch("/api/profile-photo", { method: "DELETE" });
-      if (!res.ok) throw new Error();
-      setPhoto(null);
-      window.dispatchEvent(new Event(PROFILE_UPDATED_EVENT));
-      say(t("superAdmin.profile.photoRemoved", "Profile photo removed."));
-    } catch {
-      setPhotoError(t("superAdmin.profile.photoFailed", "The photo could not be saved. Try again."));
-    }
-  };
-
   const [savingDetails, setSavingDetails] = useState(false);
   const saveDetails = async () => {
     const next = { fullName: draft.fullName.trim(), phone: draft.phone.trim() };
@@ -412,11 +414,8 @@ export default function ProfilePage() {
     try {
       const p = await request<SaProfile>("/profile", { method: "PATCH", body: JSON.stringify({ full_name: next.fullName, phone_number: next.phone }) });
       setProfile(p);
-      const details = { fullName: p.full_name, phone: p.phone_number };
-      setSaved(details);
-      setDraft(details);
       setEditing(false);
-      window.dispatchEvent(new Event(PROFILE_UPDATED_EVENT));
+      requestProfileRefresh();
       say(t("superAdmin.profile.detailsSaved", "Details saved."));
     } catch (e) {
       setToast({ tone: "error", text: e instanceof Error ? e.message : t("superAdmin.profile.detailsFailed", "The details could not be saved.") });
@@ -449,15 +448,15 @@ export default function ProfilePage() {
             <div className="relative flex h-full flex-row items-center px-5 py-8 text-left">
               {/* Photo */}
               <div className="relative shrink-0 pr-8">
-                {photo ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- served by /api/profile-photo, not an optimisable asset
-                  <img src={photo} alt={t("superAdmin.profile.photoAlt", "Your profile photo")} className="h-56 w-56 rounded-full border-[5px] border-white object-cover shadow-[0_14px_30px_rgba(60,50,40,0.18)]" />
+                {!photoMissing ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- a static file in public/sa-profile
+                  <img src={`${PROFILE_IMAGE_PATH}?v=${photoVersion}`} onError={() => setPhotoMissing(true)} alt={t("superAdmin.profile.photoAlt", "Your profile photo")} className="h-56 w-56 rounded-full border-[5px] border-white object-cover shadow-[0_14px_30px_rgba(60,50,40,0.18)]" />
                 ) : (
                   <span aria-hidden="true" className="flex h-56 w-56 items-center justify-center rounded-full border-[5px] border-white bg-gradient-to-br from-[#e4ece0] to-[#c5d4bf] font-[family-name:var(--font-lora)] text-[56px] font-semibold text-[#3b5a42] shadow-[0_14px_30px_rgba(60,50,40,0.18)]">
                     {initials(saved.fullName)}
                   </span>
                 )}
-                {photo && (
+                {!photoMissing && (
                   <button
                     type="button"
                     onClick={removePhoto}
@@ -480,43 +479,41 @@ export default function ProfilePage() {
                 <p className="max-w-full truncate font-[family-name:var(--font-lora)] text-[34px] font-semibold leading-tight text-[#34402f]">{saved.fullName}</p>
                 <p className="max-w-full truncate text-[18px] text-[#8c8a85]">{profile?.email ?? ""}</p>
 
-                <div className="mt-2 flex flex-wrap gap-3">
-                  <div className="group relative">
-                    <button
-                      type="button"
-                      onClick={() => fileInput.current?.click()}
-                      aria-describedby="photo-hint"
-                      className="inline-flex h-12 items-center justify-center gap-2.5 rounded-xl bg-[#2f5e3e] px-6 text-[15px] font-semibold text-white shadow-[0_6px_14px_rgba(47,94,62,0.28)] transition-colors hover:bg-[#274f34]"
-                    >
-                      <Pencil size={17} aria-hidden="true" />
-                      {t("superAdmin.profile.editPhoto", "Edit photo")}
-                    </button>
-                    {/* Shown on hover or keyboard focus of Edit photo only. */}
-                    <p
-                      id="photo-hint"
-                      role="tooltip"
-                      className="pointer-events-none absolute bottom-full left-0 z-10 mb-2 w-max max-w-[240px] rounded-lg bg-ink px-3 py-2 text-left text-[12px] leading-snug text-white opacity-0 shadow-glass-lg transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
-                    >
-                      {t("superAdmin.profile.photoHint", "PNG, JPG or WebP, up to 2 MB. A square photo looks best.")}
-                    </p>
-                  </div>
+                <div className="group relative mt-2">
+                  <button
+                    type="button"
+                    onClick={() => fileInput.current?.click()}
+                    aria-describedby="photo-hint"
+                    className="inline-flex h-12 items-center justify-center gap-2.5 rounded-xl bg-[#2f5e3e] px-6 text-[15px] font-semibold text-white shadow-[0_6px_14px_rgba(47,94,62,0.28)] transition-colors hover:bg-[#274f34]"
+                  >
+                    <Pencil size={17} aria-hidden="true" />
+                    {t("superAdmin.profile.editPhoto", "Edit photo")}
+                  </button>
+                  {/* Shown on hover or keyboard focus of Edit photo only. */}
+                  <p
+                    id="photo-hint"
+                    role="tooltip"
+                    className="pointer-events-none absolute bottom-full left-0 z-10 mb-2 w-max max-w-[240px] rounded-lg bg-ink px-3 py-2 text-left text-[12px] leading-snug text-white opacity-0 shadow-glass-lg transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+                  >
+                    {t("superAdmin.profile.photoHint", "PNG, JPG or WebP, up to 2 MB. A square photo looks best.")}
+                  </p>
                 </div>
                 {photoError && (
                   <p role="alert" className="rounded-xl bg-status-danger-bg px-3 py-2 text-[12.5px] leading-snug text-status-danger-text">
                     {photoError}
                   </p>
                 )}
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept={PHOTO_TYPES.join(",")}
+                  className="hidden"
+                  onChange={(e) => {
+                    pickPhoto(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
               </div>
-              <input
-                ref={fileInput}
-                type="file"
-                accept={PHOTO_TYPES.join(",")}
-                className="hidden"
-                onChange={(e) => {
-                  pickPhoto(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
             </div>
           </div>
           <div className={CARD}>
@@ -537,7 +534,10 @@ export default function ProfilePage() {
                     </BlueButton>
                   </div>
                 ) : (
-                  <BlueButton variant="outline" disabled={!profile} onClick={() => setEditing(true)} className="h-9 shrink-0 px-3.5 text-[13px]">
+                  <BlueButton variant="outline" disabled={!profile} onClick={() => {
+                      setDraft(saved);
+                      setEditing(true);
+                    }} className="h-9 shrink-0 px-3.5 text-[13px]">
                     <Pencil size={14} aria-hidden="true" />
                     {t("superAdmin.profile.editDetails", "Edit Details")}
                   </BlueButton>
@@ -548,7 +548,7 @@ export default function ProfilePage() {
               <Labelled label={t("superAdmin.profile.fullName", "Full Name")}>
                 <label className={BOX}>
                   <User size={16} aria-hidden="true" className="shrink-0 text-ink-muted" />
-                  <input className={INNER} value={draft.fullName} disabled={!editing} maxLength={100} aria-invalid={(editing && nameProblem) || undefined} onChange={(e) => setDraft({ ...draft, fullName: e.target.value })} />
+                  <input className={INNER} value={editing ? draft.fullName : saved.fullName} disabled={!editing} maxLength={100} aria-invalid={(editing && nameProblem) || undefined} onChange={(e) => setDraft({ ...draft, fullName: e.target.value })} />
                 </label>
               </Labelled>
               <Labelled label={t("superAdmin.profile.email", "Email")}>
@@ -560,7 +560,7 @@ export default function ProfilePage() {
               <Labelled label={t("superAdmin.profile.phone", "Phone")}>
                 <label className={BOX}>
                   <Phone size={16} aria-hidden="true" className="shrink-0 text-ink-muted" />
-                  <input className={INNER} value={draft.phone} disabled={!editing} maxLength={30} inputMode="tel" onChange={(e) => setDraft({ ...draft, phone: e.target.value })} />
+                  <input className={INNER} value={editing ? draft.phone : saved.phone} disabled={!editing} maxLength={30} inputMode="tel" onChange={(e) => setDraft({ ...draft, phone: e.target.value })} />
                 </label>
               </Labelled>
               <Labelled label={t("superAdmin.profile.role", "Role")}>
@@ -633,7 +633,7 @@ export default function ProfilePage() {
             <CardHead
               icon={<Monitor size={20} />}
               title={t("superAdmin.profile.sessions", "Active Sessions")}
-              hint={t("superAdmin.profile.sessionsHint", "Where your account is signed in now, and your recent sign-ins.")}
+              hint={t("superAdmin.profile.sessionsHint", "Devices where your account is signed in now.")}
               action={
                 <div className="flex shrink-0 items-center gap-2">
                   <button
@@ -646,7 +646,6 @@ export default function ProfilePage() {
                   >
                     <RefreshCw size={15} aria-hidden="true" className={cn(refreshing && "animate-spin")} />
                   </button>
-                {sessionTab === "devices" && (
                 <BlueButton
                   variant="outline"
                   disabled={!sessions?.devices.some((x) => x.can_sign_out) && !sessions?.hidden_active}
@@ -663,36 +662,9 @@ export default function ProfilePage() {
                 >
                   {t("superAdmin.profile.signOutAll", "Sign out all")}
                 </BlueButton>
-                )}
                 </div>
               }
             />
-            <div role="tablist" aria-label={t("superAdmin.profile.sessions", "Active Sessions")} className="mb-3.5 grid grid-cols-2 gap-1 rounded-xl bg-[#e3f4ea] p-1">
-              {(
-                [
-                  ["devices", t("superAdmin.profile.tabDevices", "Active Devices"), sessions?.devices.length],
-                  ["log", t("superAdmin.profile.tabLog", "Activity Log"), undefined],
-                ] as const
-              ).map(([id, label, count]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={sessionTab === id}
-                  onClick={() => {
-                    setSessionTab(id);
-                    setMenuFor(null);
-                  }}
-                  className={cn(
-                    "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold transition-colors",
-                    sessionTab === id ? "bg-white text-[#1f7a4f] shadow-[0_2px_8px_rgba(41,123,85,0.15)]" : "text-ink-muted hover:text-ink"
-                  )}
-                >
-                  {label}
-                  {count !== undefined && <span className="rounded-full bg-[#dff5e9] px-1.5 text-[11px] text-[#1f7a4f]">{count}</span>}
-                </button>
-              ))}
-            </div>
             {/* The list scrolls inside an area that takes the space left in the card. Its rows never change the card height, so switching tabs
                 keeps the card the same size. */}
             <div className="relative min-h-[340px] flex-1">
@@ -705,7 +677,7 @@ export default function ProfilePage() {
               {!sessions && !sessionsError && <li className="px-1 text-[13px] text-ink-muted">…</li>}
               {shown?.length === 0 && (
                 <li className="px-1 text-[13px] text-ink-muted">
-                  {sessionTab === "devices" ? t("superAdmin.profile.noDevices", "No devices are signed in.") : t("superAdmin.profile.noSessions", "No sign-ins recorded yet.")}
+                  {t("superAdmin.profile.noDevices", "No devices are signed in.")}
                 </li>
               )}
               {shown?.map((session) => {
@@ -742,7 +714,7 @@ export default function ProfilePage() {
                         )
                       )}
                     </div>
-                    {session.can_sign_out && sessionTab === "devices" && (
+                    {session.can_sign_out && (
                       <>
                         <button
                           type="button"

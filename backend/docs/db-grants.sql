@@ -26,7 +26,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   sa_llm_providers, sa_llm_models, sa_tenant_llm_allocations, sa_tenant_llm_provider_allocations,
   sa_stt_providers, sa_stt_provider_versions, sa_stt_models, sa_tenant_stt_allocations, sa_tenant_stt_provider_allocations,
   sa_tts_providers, sa_tts_provider_versions, sa_tts_models, sa_tenant_tts_allocations, sa_tenant_tts_provider_allocations,
-  sa_kb_details
+  sa_kb_details, sa_tenant_agent_config
 TO sa_app;
 -- Support tickets. The tickets are the admin app's tables; the Super Admin reads and answers them. See docs/support-tickets-contract.md.
 -- Nobody deletes a ticket (it has deleted_at), so no user gets DELETE on these four tables.
@@ -37,6 +37,9 @@ GRANT SELECT, INSERT, UPDATE ON support_tickets, support_ticket_comments, suppor
 --   GRANT SELECT, INSERT, UPDATE ON support_tickets, support_ticket_comments, support_ticket_attachments, support_ticket_events TO <tenant app user>;
 --   REVOKE DELETE ON support_tickets, support_ticket_comments, support_ticket_attachments, support_ticket_events FROM <tenant app user>;
 -- Run these again for sa_app after migration t3a9c1e5b742 if the grants were made before it (the tables keep their rights; new columns follow).
+-- sa_support_tickets keeps its ticket id default (HH-0001) from this sequence, so sa_app needs it. Migration u4b0d2f6c853 makes the sequence again, so run this grant again after it.
+GRANT USAGE, SELECT ON SEQUENCE sa_support_ticket_seq TO sa_app;
+-- The tenant app reads sa_tenant_agent_config to apply the agent limits (maximum agents, maximum versions per agent). Its own database user needs: GRANT SELECT ON sa_tenant_agent_config TO <tenant app user>;
 -- The tenant app reads sa_kb_details to apply the Knowledge Base limits to uploads. Its own database user needs: GRANT SELECT ON sa_kb_details TO <tenant app user>;
 
 -- ---------------------------------------------------------------------------------------------------------------------------------
@@ -44,7 +47,7 @@ GRANT SELECT, INSERT, UPDATE ON support_tickets, support_ticket_comments, suppor
 --    Triggers on the table refuse UPDATE, DELETE and TRUNCATE for everyone as well (migration p8b3d5f7a621).
 -- ---------------------------------------------------------------------------------------------------------------------------------
 GRANT SELECT, INSERT ON sa_audit_log TO sa_app;
-GRANT SELECT ON sa_profile TO sa_app;                               -- the Super Admin's own profile, read only
+GRANT SELECT, UPDATE ON sa_profile TO sa_app;                       -- the Super Admin's profile: read, and Edit Details updates it
 
 -- ---------------------------------------------------------------------------------------------------------------------------------
 -- 4. SaaS tables the application reads or changes. The least it needs, found by scanning the code.

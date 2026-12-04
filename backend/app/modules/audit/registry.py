@@ -94,6 +94,8 @@ _OWN = {
     "kb_alloc_enabled": "switched the Knowledge Base on for {tenant}",
     "kb_alloc_disabled": "switched the Knowledge Base off for {tenant}",
     "kb_alloc_limits": "changed the Knowledge Base limits for {tenant}",
+    # Agent Config limits
+    "agent_alloc_limits": "changed the agent limits for {tenant}",
     # Support tickets
     "ticket_status_changed": "changed the status of support ticket",
     "ticket_priority_changed": "changed the priority of support ticket",
@@ -123,7 +125,7 @@ def _build() -> dict[str, str]:
 LABELS = _build()
 
 # Actions where the row's old and new value read as "from X to Y".
-_FROM_TO = ("_palloc_limit", "_palloc_unit", "_balance_updated", "kb_alloc_limits", "ticket_status_changed", "ticket_priority_changed")
+_FROM_TO = ("_palloc_limit", "_palloc_unit", "_balance_updated", "kb_alloc_limits", "agent_alloc_limits", "ticket_status_changed", "ticket_priority_changed")
 
 
 def label_of(action: str) -> str:

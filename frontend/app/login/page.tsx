@@ -1,5 +1,6 @@
 "use client";
 
+import { requestProfileRefresh } from "@/app/common/lib/profile-events";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
@@ -29,6 +30,8 @@ export default function LoginPage() {
       sessionStorage.setItem("hi_hello_access_token", body.access_token);
       sessionStorage.setItem("hi_hello_last_activity", String(Date.now()));
       sessionStorage.setItem("hi_hello_last_refresh", String(Date.now()));
+      // The top-right menu is already mounted (hidden) and failed its first fetch, which had no token. Make it fetch the profile again.
+      requestProfileRefresh();
       router.replace("/super-admin");
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Unable to sign in.");

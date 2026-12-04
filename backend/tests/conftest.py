@@ -56,6 +56,9 @@ LATER_MIGRATIONS = [
     # The Super Admin works on the admin ticket tables, and sa_support_tickets becomes its overlay.
     VERSIONS / "t3a9c1e5b742_support_on_admin_tables.py",
     VERSIONS / "u4b0d2f6c853_sa_support_tickets_overlay.py",
+    VERSIONS / "t5b1d7f9a263_sa_tenant_agent_config.py",
+    # Joins the agent config revision and the support tickets overlay revision.
+    VERSIONS / "v6c2e8a0d374_merge_agent_config_and_support_tickets.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (

@@ -179,7 +179,7 @@ export function LimitControl({
         />
         <div
           className={cn(
-            "glass-pill flex h-10 w-[148px] shrink-0 items-center rounded-xl pl-3 pr-1.5 transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]",
+            "glass-pill flex h-10 w-[148px] shrink-0 items-center rounded-xl border border-accent-violet-500/35 pl-3 pr-1.5 transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]",
             disabled && "pointer-events-none"
           )}
         >
