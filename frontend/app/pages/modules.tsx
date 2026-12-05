@@ -10,8 +10,9 @@ import { SettingsCard, SwitchRow } from "@/app/components/agent-studio/settings-
 import { TopBar } from "@/app/components/layout/top-bar";
 import { MODULE_GROUP_ICONS, MODULE_ICONS } from "@/app/components/modules/module-icons";
 import { LevelPicker } from "@/app/components/modules/level-picker";
+import { SubPageGroup } from "@/app/components/modules/subpage-group";
 import { PermissionActions } from "@/app/components/permission-actions";
-import { effectiveLevel, getModules, pageKeyOf, saveModules, type AccessLevel, type TenantItem, type TenantModules } from "@/app/components/tenants/modules-api";
+import { effectiveLevel, getModules, groupBySubPage, pageKeyOf, saveModules, type AccessLevel, type TenantItem, type TenantModules } from "@/app/components/tenants/modules-api";
 import { listTenants, type Tenant } from "@/app/components/tenants/tenant-api";
 import { TenantSwitcher, tenantItems } from "@/app/components/tenants/tenant-switcher";
 import { MODULE_GROUPS } from "@/app/mockup-data/modules";
@@ -266,50 +267,48 @@ export default function ModulesPage() {
   const picker = <TenantSwitcher items={tenantItems(tenants, t("superAdmin.tenants.profile.notSet", "Not set"))} value={tenantId} onChange={pickTenant} loading={tenantsLoading} label={t("superAdmin.modules.chooseTenant", "Choose a tenant")} />;
 
   /**
-   * The sub-pages, tabs and buttons of a module, in groups, each with its own Edit or View. Under a parent that is View the choice is
-   * locked at View: a child can never be higher than its parent.
+   * The sub-pages of a module, one row each that opens and closes, with the sub-page's tabs and buttons inside. Under a parent that is
+   * View the choice is locked at View: a child can never be higher than its parent. A tab or button whose sub-page is not in the list
+   * (not expected) is shown in a plain list so it can still be set.
    */
   const renderItemGroups = (items: TenantItem[]) => {
-    const groups: { id: string; title: string; items: TenantItem[] }[] = [];
-    for (const item of items) {
-      const id = item.kind === "sub_page" ? "sub_page" : `${item.kind}:${item.parent}`;
-      let group = groups.find((g) => g.id === id);
-      if (!group) {
-        const parentName = labelOf(item.parent);
-        const title =
-          item.kind === "sub_page"
-            ? t("superAdmin.modules.groupSubPages", "Sub-pages")
-            : item.kind === "tab"
-              ? `${t("superAdmin.modules.groupTabs", "Tabs in")} ${parentName}`
-              : `${t("superAdmin.modules.groupActions", "Buttons in")} ${parentName}`;
-        group = { id, title, items: [] };
-        groups.push(group);
-      }
-      group.items.push(item);
-    }
-    return groups.map((group) => (
-      <li key={group.id} className="rounded-xl border border-white bg-white/50 px-3.5 py-3">
-        <p className="mb-1 text-[12px] font-bold uppercase tracking-wide text-ink-muted">{group.title}</p>
-        <ul className="divide-y divide-ink/10">
-          {group.items.map((item) => {
-            const lockedByParent = effectiveOf(item.parent) === "view";
-            return (
-              <li key={item.key} className="flex items-center gap-3 py-2">
-                <span className="min-w-0 flex-1 text-[13.5px] font-medium text-ink">{item.name}</span>
-                <LevelPicker
-                  value={lockedByParent ? "view" : (levelDraft[item.key] ?? "edit")}
-                  onChange={(next) => setLevel(item.key, next)}
-                  label={`${item.name} ${t("superAdmin.modules.levelSuffix", "level")}`}
-                  disabled={locked}
-                  locked={lockedByParent}
-                  lockedHint={`${labelOf(item.parent)} ${t("superAdmin.modules.lockedByParent", "is View, so this cannot be higher.")}`}
-                />
-              </li>
-            );
-          })}
-        </ul>
-      </li>
-    ));
+    const { groups, orphans } = groupBySubPage(items);
+    const levelOf = (key: string): AccessLevel => levelDraft[key] ?? "edit";
+    return [
+      ...groups.map(({ subPage, tabs, actions }) => (
+        <SubPageGroup
+          key={subPage.key}
+          subPage={subPage}
+          tabs={tabs}
+          actions={actions}
+          levelOf={levelOf}
+          effectiveOf={effectiveOf}
+          onChange={setLevel}
+          disabled={locked}
+        />
+      )),
+      ...(orphans.length > 0
+        ? [
+            <li key="orphans" className="rounded-xl border border-white bg-white/50 px-3.5 py-3">
+              <ul className="divide-y divide-ink/10">
+                {orphans.map((item) => (
+                  <li key={item.key} className="flex items-center gap-3 py-2">
+                    <span className="min-w-0 flex-1 text-[13.5px] font-medium text-ink">{item.name}</span>
+                    <LevelPicker
+                      value={effectiveOf(item.parent) === "view" ? "view" : levelOf(item.key)}
+                      onChange={(next) => setLevel(item.key, next)}
+                      label={`${item.name} ${t("superAdmin.modules.levelSuffix", "level")}`}
+                      disabled={locked}
+                      locked={effectiveOf(item.parent) === "view"}
+                      lockedHint={`${labelOf(item.parent)} ${t("superAdmin.modules.lockedByParent", "is View, so this cannot be higher.")}`}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </li>,
+          ]
+        : []),
+    ];
   };
 
   const isOn = (moduleId: string) => draft[pageKeyOf(moduleId)] ?? false;

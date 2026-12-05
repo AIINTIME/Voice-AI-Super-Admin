@@ -1,16 +1,25 @@
-"""The items the Super Admin can set to Edit or View for a tenant, below the module level.
+"""The items the Super Admin can set to Edit or View for a tenant, below the module level. Read from the database.
 
-The chain is: module (a row of `pages`, level in sa_tenant_page_access) > sub-page > tab or action. A child can never be higher
-than its parent: the level that applies is the lowest on the chain. Edit is the default everywhere, so only View is stored
-(sa_tenant_access_caps: a row means View, no row means no cap).
+The chain is three levels of rows, each with an id and a foreign key to its parent:
 
-This list is plain data. The tenant app keeps the same list (backend/app/models/catalogue.py there) and a test in each repo holds
-the same literal key list, so a change on one side fails a test on the other when the copy is forgotten.
+    pages (a module)  >  sub_pages  >  sa_access_items (a tab or an action)
+
+The module level is saved in sa_tenant_page_access. A sub-page, tab or action at View is a row in sa_tenant_access_caps that points at
+the sub-page's id or the item's id. A child can never be higher than its parent: the level that applies is the lowest on the chain.
+Edit is the default everywhere, so only View is stored (a row means View, no row means no cap).
+
+Adding a tab or a button is adding a row to sa_access_items (a migration with one insert). It then appears on the Enable Modules
+screen by itself. The tenant app must also say what the new item guards (backend/app/models/agent_tabs.py there), or a View cap on
+it changes nothing.
 
 Control stops at the tab. There is no item for a single setting inside a tab: a tab at View locks everything in it.
 """
 
 from dataclasses import dataclass
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 LEVEL_VIEW = "view"
 LEVEL_EDIT = "edit"
@@ -22,6 +31,10 @@ KIND_SUB_PAGE = "sub_page"
 KIND_TAB = "tab"
 KIND_ACTION = "action"
 
+# The modules the Super Admin gets sub-page, tab and action controls for. Agent Studio only, for now. A module is added here when
+# its sub-pages and items are ready to be controlled.
+CAP_PAGES = ("agent_studio",)
+
 
 @dataclass(frozen=True)
 class CapItem:
@@ -29,41 +42,49 @@ class CapItem:
     name: str
     kind: str  # sub_page | tab | action
     parent: str  # the page key (for a sub-page) or the sub-page key (for a tab or action)
+    id: UUID | None = None  # the row id: in sub_pages for a sub-page, in sa_access_items for a tab or action
 
 
-AGENT_STUDIO = "agent_studio"
-AGENTS = "agent_studio.agents"
+class Catalogue:
+    """The sub-pages and the active tabs and actions, as the database holds them right now."""
 
-CAP_ITEMS: tuple[CapItem, ...] = (
-    CapItem("agent_studio.agents", "Agents", KIND_SUB_PAGE, AGENT_STUDIO),
-    CapItem("agent_studio.tools", "Tools", KIND_SUB_PAGE, AGENT_STUDIO),
-    CapItem("agent_studio.knowledge_base", "Knowledge Base", KIND_SUB_PAGE, AGENT_STUDIO),
-    CapItem("agent_studio.regression_tests", "Regression Tests", KIND_SUB_PAGE, AGENT_STUDIO),
-    CapItem("agent_studio.agents.tab.basic_settings", "Basic Settings", KIND_TAB, AGENTS),
-    CapItem("agent_studio.agents.tab.voice_models", "Voice & Models", KIND_TAB, AGENTS),
-    CapItem("agent_studio.agents.tab.tools", "Tools", KIND_TAB, AGENTS),
-    CapItem("agent_studio.agents.tab.transfers", "Transfers", KIND_TAB, AGENTS),
-    CapItem("agent_studio.agents.tab.advanced_settings", "Advanced Settings", KIND_TAB, AGENTS),
-    CapItem("agent_studio.agents.tab.background_audio", "Background Audio", KIND_TAB, AGENTS),
-    CapItem("agent_studio.agents.tab.post_call_analysis", "Post-Call Analysis", KIND_TAB, AGENTS),
-    CapItem("agent_studio.agents.tab.advanced_analytics", "Advanced Analytics", KIND_TAB, AGENTS),
-    CapItem("agent_studio.agents.action.test_agent", "Test Agent", KIND_ACTION, AGENTS),
-    CapItem("agent_studio.agents.action.publish", "Publish and Unpublish", KIND_ACTION, AGENTS),
-    CapItem("agent_studio.agents.action.revert_version", "Revert to a version", KIND_ACTION, AGENTS),
-)
+    def __init__(self, items: list[CapItem]):
+        self.items = tuple(items)
+        self.by_key: dict[str, CapItem] = {i.key: i for i in items}
 
-ITEM_BY_KEY: dict[str, CapItem] = {item.key: item for item in CAP_ITEMS}
+    def __contains__(self, key: str) -> bool:
+        return key in self.by_key
+
+    def items_of_page(self, page_key: str) -> list[CapItem]:
+        """Every item under a module, in display order (sub-pages first, then the tabs and actions)."""
+        keys = {page_key}
+        out: list[CapItem] = []
+        for item in self.items:
+            if item.parent in keys:
+                out.append(item)
+                keys.add(item.key)
+        return out
 
 
-def items_of_page(page_key: str) -> list[CapItem]:
-    """Every item under a module, in display order (sub-pages first, then the tabs and actions)."""
-    keys = {page_key}
-    out: list[CapItem] = []
-    for item in CAP_ITEMS:
-        if item.parent in keys:
-            out.append(item)
-            keys.add(item.key)
-    return out
+def load_catalogue(db: Session) -> Catalogue:
+    sub_pages = db.execute(
+        text(
+            "SELECT s.id, s.key, s.name, p.key AS page_key FROM sub_pages s JOIN pages p ON p.id = s.page_id "
+            "WHERE p.key = ANY(:pages) AND s.admin_only = false ORDER BY p.sort_order, s.sort_order, s.key"
+        ),
+        {"pages": list(CAP_PAGES)},
+    ).mappings().all()
+    items = db.execute(
+        text(
+            "SELECT i.id, i.key, i.name, i.kind, s.key AS parent FROM sa_access_items i JOIN sub_pages s ON s.id = i.sub_page_id "
+            "JOIN pages p ON p.id = s.page_id WHERE i.is_active AND p.key = ANY(:pages) "
+            "ORDER BY p.sort_order, s.sort_order, s.key, i.sort_order, i.key"
+        ),
+        {"pages": list(CAP_PAGES)},
+    ).mappings().all()
+    out = [CapItem(r["key"], r["name"], KIND_SUB_PAGE, r["page_key"], r["id"]) for r in sub_pages]
+    out += [CapItem(r["key"], r["name"], r["kind"], r["parent"], r["id"]) for r in items]
+    return Catalogue(out)
 
 
 def page_of(item_key: str) -> str:

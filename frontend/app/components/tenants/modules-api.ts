@@ -56,3 +56,26 @@ export function effectiveLevel(key: string, own: Record<string, AccessLevel>, pa
   }
   return level;
 }
+
+/** One sub-page with the tabs and buttons that belong to it, for the collapsible rows on Enable Modules. */
+export interface SubPageGroupData {
+  subPage: TenantItem;
+  tabs: TenantItem[];
+  actions: TenantItem[];
+}
+
+/**
+ * Groups the items of a module by sub-page, in the order the server sent them. A tab or button whose sub-page is not in the list
+ * (not expected) comes back in `orphans`, so it can still be set. Nothing is hard-coded: a new row on the server shows up here.
+ */
+export function groupBySubPage(items: TenantItem[]): { groups: SubPageGroupData[]; orphans: TenantItem[] } {
+  const groups: SubPageGroupData[] = items
+    .filter((item) => item.kind === "sub_page")
+    .map((subPage) => ({
+      subPage,
+      tabs: items.filter((item) => item.kind === "tab" && item.parent === subPage.key),
+      actions: items.filter((item) => item.kind === "action" && item.parent === subPage.key),
+    }));
+  const known = new Set(groups.map((group) => group.subPage.key));
+  return { groups, orphans: items.filter((item) => item.kind !== "sub_page" && !known.has(item.parent)) };
+}

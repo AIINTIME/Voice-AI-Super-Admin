@@ -21,11 +21,12 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import write_audit
 from app.modules.tenant_modules.catalogue import (
-    ITEM_BY_KEY,
     KIND_MODULE,
+    KIND_SUB_PAGE,
     LEVEL_EDIT,
     LEVEL_VIEW,
-    items_of_page,
+    Catalogue,
+    load_catalogue,
     lowest,
     page_of,
 )
@@ -48,27 +49,37 @@ def _enabled_page_ids(db: Session, tenant_id: UUID) -> set[UUID]:
 
 
 def _caps(db: Session, tenant_id: UUID) -> set[str]:
-    """The keys the Super Admin lowered to View for this tenant."""
-    rows = db.execute(text("SELECT cap_key FROM sa_tenant_access_caps WHERE tenant_id = :t AND level = 'view'"), {"t": tenant_id}).all()
+    """The keys the Super Admin lowered to View for this tenant: sub-pages by sub_pages.key, tabs and actions by sa_access_items.key.
+    A retired item (is_active = false) is ignored."""
+    rows = db.execute(
+        text(
+            "SELECT s.key FROM sa_tenant_access_caps c JOIN sub_pages s ON s.id = c.sub_page_id "
+            "WHERE c.tenant_id = :t AND c.level = 'view' "
+            "UNION "
+            "SELECT i.key FROM sa_tenant_access_caps c JOIN sa_access_items i ON i.id = c.item_id "
+            "WHERE c.tenant_id = :t AND c.level = 'view' AND i.is_active"
+        ),
+        {"t": tenant_id},
+    ).all()
     return {r[0] for r in rows}
 
 
-def _effective(key: str, module_level: str, caps: set[str]) -> str:
+def _effective(cat: Catalogue, key: str, module_level: str, caps: set[str]) -> str:
     """What applies to `key` (a module or an item): the lowest level from the module down to it."""
-    if key not in ITEM_BY_KEY:
+    if key not in cat:
         return module_level
-    parent = ITEM_BY_KEY[key].parent
-    return lowest(_effective(parent, module_level, caps), LEVEL_VIEW if key in caps else LEVEL_EDIT)
+    parent = cat.by_key[key].parent
+    return lowest(_effective(cat, parent, module_level, caps), LEVEL_VIEW if key in caps else LEVEL_EDIT)
 
 
-def _items_out(page_key: str, module_level: str, caps: set[str]) -> list[ItemOut]:
+def _items_out(cat: Catalogue, page_key: str, module_level: str, caps: set[str]) -> list[ItemOut]:
     return [
         ItemOut(
             key=i.key, name=i.name, kind=i.kind, parent=i.parent,
             level=LEVEL_VIEW if i.key in caps else LEVEL_EDIT,
-            effective=_effective(i.key, module_level, caps),
+            effective=_effective(cat, i.key, module_level, caps),
         )
-        for i in items_of_page(page_key)
+        for i in cat.items_of_page(page_key)
     ]
 
 
@@ -81,11 +92,12 @@ def get_modules(db: Session, tenant_id: UUID) -> ModulesOut:
     ).first() is not None
     levels = _page_levels(db, tenant_id)
     caps = _caps(db, tenant_id)
+    cat = load_catalogue(db)
     pages = []
     for p in _catalogue(db):
         enabled = p["id"] in levels
         level = levels.get(p["id"], LEVEL_EDIT)
-        pages.append(PageOut(key=p["key"], name=p["name"], enabled=enabled, level=level, items=_items_out(p["key"], level, caps)))
+        pages.append(PageOut(key=p["key"], name=p["name"], enabled=enabled, level=level, items=_items_out(cat, p["key"], level, caps)))
     return ModulesOut(tenant_id=str(tenant_id), tenant_status=tenant["status"], has_admin=has_admin, pages=pages)
 
 
@@ -128,11 +140,12 @@ def save_modules(db: Session, tenant_id: UUID, wanted: dict[str, bool], actor: s
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This tenant has no admin user yet")
 
         catalogue = _catalogue(db)
+        cat = load_catalogue(db)
         by_key = {p["key"]: p for p in catalogue}
         unknown = sorted(set(wanted) - set(by_key))
         if unknown:
             raise _unprocessable(f"Unknown page: {', '.join(unknown)}")
-        unknown_levels = sorted(k for k in levels if k not in by_key and k not in ITEM_BY_KEY)
+        unknown_levels = sorted(k for k in levels if k not in by_key and k not in cat)
         if unknown_levels:
             raise _unprocessable(f"Unknown item: {', '.join(unknown_levels)}")
 
@@ -154,15 +167,15 @@ def save_modules(db: Session, tenant_id: UUID, wanted: dict[str, bool], actor: s
         for key in levels:
             if key in by_key and key not in module_after:
                 raise _unprocessable(f"Switch {by_key[key]['name']} on before setting its level")
-        caps_after = (caps_before - {k for k, lv in levels.items() if k in ITEM_BY_KEY and lv == LEVEL_EDIT}) | {
-            k for k, lv in levels.items() if k in ITEM_BY_KEY and lv == LEVEL_VIEW
+        caps_after = (caps_before - {k for k, lv in levels.items() if k in cat and lv == LEVEL_EDIT}) | {
+            k for k, lv in levels.items() if k in cat and lv == LEVEL_VIEW
         }
         for key, lv in levels.items():
-            if key not in ITEM_BY_KEY or lv != LEVEL_EDIT or key not in caps_before:
+            if key not in cat or lv != LEVEL_EDIT or key not in caps_before:
                 continue  # only an actual change to Edit is checked
-            item = ITEM_BY_KEY[key]
+            item = cat.by_key[key]
             module = page_of(key)
-            if module in module_after and _effective(item.parent, module_after[module], caps_after) == LEVEL_VIEW:
+            if module in module_after and _effective(cat, item.parent, module_after[module], caps_after) == LEVEL_VIEW:
                 raise _unprocessable(f"{item.name} cannot be Edit while the level above it is View")
 
         level_changes: list[dict] = []  # one per module or item whose level really changed
@@ -221,22 +234,24 @@ def save_modules(db: Session, tenant_id: UUID, wanted: dict[str, bool], actor: s
 
         # Sub-pages, tabs and actions.
         for key, lv in levels.items():
-            if key not in ITEM_BY_KEY:
+            if key not in cat:
                 continue
-            item = ITEM_BY_KEY[key]
+            item = cat.by_key[key]
             old_level = LEVEL_VIEW if key in caps_before else LEVEL_EDIT
             if lv == old_level:
                 continue
+            # A sub-page cap points at sub_pages.id, a tab or action cap at sa_access_items.id.
+            target = "sub_page_id" if item.kind == KIND_SUB_PAGE else "item_id"
             if lv == LEVEL_VIEW:
                 db.execute(
                     text(
-                        "INSERT INTO sa_tenant_access_caps (tenant_id, cap_key, level, granted_by) VALUES (:t, :k, 'view', :by) "
-                        "ON CONFLICT (tenant_id, cap_key) DO UPDATE SET level = 'view', updated_at = now()"
+                        f"INSERT INTO sa_tenant_access_caps (tenant_id, {target}, level, granted_by) VALUES (:t, :id, 'view', :by) "
+                        f"ON CONFLICT (tenant_id, {target}) DO UPDATE SET level = 'view', updated_at = now()"
                     ),
-                    {"t": tenant_id, "k": key, "by": actor},
+                    {"t": tenant_id, "id": item.id, "by": actor},
                 )
             else:
-                db.execute(text("DELETE FROM sa_tenant_access_caps WHERE tenant_id = :t AND cap_key = :k"), {"t": tenant_id, "k": key})
+                db.execute(text(f"DELETE FROM sa_tenant_access_caps WHERE tenant_id = :t AND {target} = :id"), {"t": tenant_id, "id": item.id})
             level_changes.append({"kind": item.kind, "key": key, "name": item.name, "parent": item.parent, "old": old_level, "new": lv})
 
         if changes or level_changes:

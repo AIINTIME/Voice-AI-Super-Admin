@@ -75,12 +75,72 @@ test("the item fields the screen reads are the ones the backend sends", () => {
 });
 
 test("the screen locks a child under a View parent and asks before lowering", () => {
-  const page = read("app/pages", "modules.tsx");
-  assert.ok(page.includes("locked={lockedByParent}"), "a child under a View parent must be locked");
-  assert.ok(page.includes('effectiveOf(item.parent) === "view"'));
+  const group = read("app/components/modules/subpage-group.tsx");
+  assert.ok(group.includes("locked={lockedByParent}"), "a button or tab under a View sub-page must be locked");
+  assert.ok(group.includes('effectiveOf(item.parent) === "view"'));
+  assert.ok(group.includes("locked={subPageLocked}"), "a sub-page under a View module must be locked");
   const picker = read("app/components/modules/level-picker.tsx");
   assert.match(picker, /const off = disabled \|\| locked;/);
   assert.match(picker, /disabled=\{off\}/);
+  const page = read("app/pages", "modules.tsx");
+  assert.ok(page.includes("lowered.length === 0") || page.includes("lowered.length > 0"), "lowering must still ask first");
+});
+
+const ITEM = (key, kind, parent, name = key) => ({ key, name, kind, parent, level: "edit", effective: "edit" });
+const STUDIO = [
+  ITEM("agent_studio.agents", "sub_page", "agent_studio"),
+  ITEM("agent_studio.tools", "sub_page", "agent_studio"),
+  ITEM("agent_studio.knowledge_base", "sub_page", "agent_studio"),
+  ITEM("agent_studio.regression_tests", "sub_page", "agent_studio"),
+  ITEM("agent_studio.agents.tab.voice_models", "tab", "agent_studio.agents"),
+  ITEM("agent_studio.agents.action.publish", "action", "agent_studio.agents"),
+  ITEM("agent_studio.agents.action.new_agent", "action", "agent_studio.agents"),
+  ITEM("agent_studio.tools.action.delete_tool", "action", "agent_studio.tools"),
+  ITEM("agent_studio.tools.action.new_tool", "action", "agent_studio.tools"),
+  ITEM("agent_studio.knowledge_base.action.upload_documents", "action", "agent_studio.knowledge_base"),
+  ITEM("agent_studio.regression_tests.action.run_suite", "action", "agent_studio.regression_tests"),
+];
+
+test("the items are grouped under their own sub-page, in the order the server sent them", () => {
+  const { groups, orphans } = api.groupBySubPage(STUDIO);
+  assert.deepStrictEqual(groups.map((g) => g.subPage.key), ["agent_studio.agents", "agent_studio.tools", "agent_studio.knowledge_base", "agent_studio.regression_tests"]);
+  assert.deepStrictEqual(orphans, []);
+  const [agents, tools, kb, regression] = groups;
+  assert.deepStrictEqual(agents.tabs.map((i) => i.key), ["agent_studio.agents.tab.voice_models"]);
+  assert.deepStrictEqual(agents.actions.map((i) => i.key), ["agent_studio.agents.action.publish", "agent_studio.agents.action.new_agent"]);
+  assert.deepStrictEqual(tools.tabs, []); // a group with no tabs has no Tabs list
+  assert.deepStrictEqual(tools.actions.map((i) => i.key), ["agent_studio.tools.action.delete_tool", "agent_studio.tools.action.new_tool"]);
+  assert.deepStrictEqual(kb.actions.map((i) => i.key), ["agent_studio.knowledge_base.action.upload_documents"]);
+  assert.deepStrictEqual(regression.actions.map((i) => i.key), ["agent_studio.regression_tests.action.run_suite"]);
+  // every item lands in exactly one place
+  const placed = groups.flatMap((g) => [g.subPage, ...g.tabs, ...g.actions]);
+  assert.strictEqual(placed.length, STUDIO.length);
+});
+
+test("a button whose sub-page is not in the list is not lost", () => {
+  const stray = ITEM("agent_studio.other.action.go", "action", "agent_studio.other");
+  const { groups, orphans } = api.groupBySubPage([...STUDIO, stray]);
+  assert.strictEqual(groups.length, 4);
+  assert.deepStrictEqual(orphans, [stray]);
+  assert.deepStrictEqual(api.groupBySubPage([]), { groups: [], orphans: [] });
+});
+
+test("a View sub-page applies View to its own buttons and to no other sub-page's", () => {
+  const parentOf = Object.fromEntries(STUDIO.map((i) => [i.key, i.parent]));
+  const own = { "agent_studio.tools": "view" };
+  assert.strictEqual(api.effectiveLevel("agent_studio.tools.action.delete_tool", own, parentOf), "view");
+  assert.strictEqual(api.effectiveLevel("agent_studio.tools.action.new_tool", own, parentOf), "view");
+  assert.strictEqual(api.effectiveLevel("agent_studio.knowledge_base.action.upload_documents", own, parentOf), "edit");
+  assert.strictEqual(api.effectiveLevel("agent_studio.agents.action.publish", own, parentOf), "edit");
+});
+
+test("the collapsible row shows the count, starts closed, and lists Tabs and Buttons only when it has them", () => {
+  const group = read("app/components/modules/subpage-group.tsx");
+  assert.match(group, /useState\(false\)/, "a sub-page row must start closed");
+  assert.match(group, /aria-expanded=\{open\}/);
+  assert.ok(group.includes('"at View"'), "the closed row must show how many are at View");
+  assert.ok(group.includes("items.length > 0 &&"), "an empty group must not be drawn");
+  assert.ok(group.includes("expandable"), "a sub-page with nothing under it has nothing to open");
 });
 
 test("every item key the backend catalogue holds is a literal the screen never hard-codes", () => {
