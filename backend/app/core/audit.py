@@ -44,7 +44,7 @@ def category_for(action: str) -> str:
     """The group an action belongs to. The same rules, in the same order, as sa_audit_category() in the database (a test keeps them equal)."""
     if action in _TENANT:
         return "tenant"
-    if action in ("page_enabled", "page_disabled") or action.endswith("_access_denied"):
+    if action in ("page_enabled", "page_disabled", "access_level_changed") or action.endswith("_access_denied"):
         return "access"
     if action.endswith("_palloc_limit") or action.endswith("_palloc_unit") or action.endswith("_balance_updated"):
         return "tokens"

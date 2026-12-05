@@ -30,6 +30,7 @@ _FIXED = {
     "status_changed": "changed the status of {tenant}",
     "page_enabled": "switched a module on for {tenant}",
     "page_disabled": "switched a module off for {tenant}",
+    "access_level_changed": "changed an access level for {tenant}",
     "change_refused": "tried a change that was refused",
     "audit_exported": "exported the audit log",
 }
@@ -168,6 +169,6 @@ def build_summary(row: dict, tenant_name: str | None, target: str | None = None)
         sentence += f", from {old} to {new}"
     elif new and action.endswith(("_provider_updated", "_model_updated", "_version_updated")):
         sentence += f" (changed: {new})"
-    elif new and action in ("page_enabled", "page_disabled"):
+    elif new and action in ("page_enabled", "page_disabled", "access_level_changed"):
         sentence += f": {new}"
     return sentence

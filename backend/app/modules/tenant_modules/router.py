@@ -23,5 +23,5 @@ def save_modules(
     actor: str = Depends(require_super_admin),
     db: Session = Depends(get_db),
 ) -> ModulesOut:
-    """Save the pages staged on the Enable Modules screen, in one transaction."""
-    return service.save_modules(db, tenant_id, payload.enabled, actor)
+    """Save the pages and levels staged on the Enable Modules screen, in one transaction."""
+    return service.save_modules(db, tenant_id, payload.enabled, actor, payload.levels)

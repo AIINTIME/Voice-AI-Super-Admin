@@ -57,6 +57,7 @@ LATER_MIGRATIONS = [
     VERSIONS / "t3a9c1e5b742_support_on_admin_tables.py",
     VERSIONS / "u4b0d2f6c853_sa_support_tickets_overlay.py",
     VERSIONS / "t5b1d7f9a263_sa_tenant_agent_config.py",
+    VERSIONS / "x8e4a0c2d596_sa_tenant_access_caps.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (
