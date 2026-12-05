@@ -11,9 +11,9 @@ import { TENANT_DB_STATUS_LABEL, listTenants, type Tenant, type TenantDbStatus }
 import { TenantSwitcher, type SwitcherItem } from "@/app/components/tenants/tenant-switcher";
 import { InProgressCard, PriorityCard, ResolvedCard, TotalCard } from "@/app/components/support/ticket-kpis";
 import { TicketDrawer } from "@/app/components/support/ticket-drawer";
-import { PriorityPill, StatusPill } from "@/app/components/support/ticket-pills";
+import { CategoryPill, PriorityPill, StatusPill } from "@/app/components/support/ticket-pills";
 import {
-  PRIORITIES, PRIORITY_LABEL, STATUSES, STATUS_LABEL, addRemark, changeTicket, formatWhen, getTicket, isoDay, listTickets, sendChat,
+  CATEGORIES, CATEGORY_LABEL, PRIORITIES, PRIORITY_LABEL, STATUSES, STATUS_LABEL, categoryKey, categoryLabel, changeTicket, formatWhen, getTicket, isoDay, listTickets, sendChat,
   type TicketDetail, type TicketPriority, type TicketRow, type TicketStatus,
 } from "@/app/components/support/ticket-api";
 
@@ -65,6 +65,7 @@ export default function SupportTicketsPage() {
   const [query, setQuery] = useState("");
   const [tenant, setTenant] = useState("all");
   const [priority, setPriority] = useState("all");
+  const [category, setCategory] = useState("all");
   const [status, setStatus] = useState("all");
   // Off until the user picks a date: the button reads "Select Date" and the list is not filtered by day.
   const [range, setRange] = useState<string>(NO_DATE);
@@ -141,16 +142,17 @@ export default function SupportTicketsPage() {
     const q = query.trim().toLowerCase();
     const rows = scoped.filter((x) => {
       if (priority !== "all" && x.priority !== priority) return false;
+      if (category !== "all" && categoryKey(x.category) !== category) return false;
       if (status !== "all" && x.status !== status) return false;
       if (days) {
         const day = isoDay(new Date(x.date_created));
         if (day < isoDay(days.start) || day > isoDay(days.end)) return false;
       }
-      return !q || [x.ticket_id, x.title, x.tenant_name].some((v) => v.toLowerCase().includes(q));
+      return !q || [x.ticket_id, x.title, x.tenant_name, categoryLabel(x.category)].some((v) => v.toLowerCase().includes(q));
     });
     const when = (x: TicketRow) => Date.parse(x.date_created) || 0;
     return [...rows].sort((a, b) => (sort === "latest" ? when(b) - when(a) : when(a) - when(b)));
-  }, [scoped, query, priority, status, days, sort]);
+  }, [scoped, query, priority, category, status, days, sort]);
 
   // Opening a ticket reads it fresh: the chat is decrypted and the attachment links are made at this moment (they last 15 minutes).
   const openId = useRef<string | null>(null);
@@ -185,9 +187,6 @@ export default function SupportTicketsPage() {
   };
   const onChat = async (text: string) => {
     if (viewId) saved(await sendChat(viewId, text));
-  };
-  const onRemark = async (text: string) => {
-    if (viewId) saved(await addRemark(viewId, text));
   };
 
   const list = tickets ?? [];
@@ -241,6 +240,14 @@ export default function SupportTicketsPage() {
                   toneClass="border-[#BFD9CA] bg-white text-ink"
                 />
                 <FilterSelect
+                  label={t("support.tickets.category", "Category")}
+                  value={category}
+                  onChange={setCategory}
+                  options={[{ value: "all", label: "Category: All" }, ...CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))]}
+                  fixedWidth="w-[190px]"
+                  toneClass="border-[#BFD9CA] bg-white text-ink"
+                />
+                <FilterSelect
                   label={t("support.tickets.sort", "Sort by date")}
                   value={sort}
                   onChange={(v) => {
@@ -267,7 +274,7 @@ export default function SupportTicketsPage() {
                         <th scope="col" className={cn(TH, "pl-4")}>{t("support.tickets.col.serial", "S.No")}</th>
                         <th scope="col" className={TH}>{t("support.tickets.col.id", "Ticket ID")}</th>
                         <th scope="col" className={TH}>{t("support.tickets.col.subject", "Subject")}</th>
-                        <th scope="col" className={TH}>{t("support.tickets.tenant", "Tenant")}</th>
+                        <th scope="col" className={TH}>{t("support.tickets.category", "Category")}</th>
                         <th scope="col" className={TH}>{t("support.tickets.status", "Status")}</th>
                         <th scope="col" className={TH}>{t("support.tickets.priority", "Priority")}</th>
                         <th scope="col" className={TH}>{t("support.tickets.col.created", "Created")}</th>
@@ -287,7 +294,7 @@ export default function SupportTicketsPage() {
                             <span className="rounded-lg bg-[#DFF4E8] px-2.5 py-1 text-[12.5px] font-bold text-[#1B7A47]">#{x.ticket_id}</span>
                           </td>
                           <td className="px-3 py-3.5"><span className="block truncate" title={x.title}>{x.title}</span></td>
-                          <td className="px-3 py-3.5"><span className="block truncate" title={x.tenant_name}>{x.tenant_name}</span></td>
+                          <td className="px-3 py-3.5"><CategoryPill category={x.category} /></td>
                           <td className="px-3 py-3.5"><StatusPill status={x.status} /></td>
                           <td className="px-3 py-3.5"><PriorityPill priority={x.priority} /></td>
                           <td className="px-3 py-3.5 text-ink-muted"><span className="block truncate" title={formatWhen(x.date_created)}>{formatWhen(x.date_created)}</span></td>
@@ -338,7 +345,6 @@ export default function SupportTicketsPage() {
         onRetry={() => viewId && void openTicket(viewId)}
         onChange={onChange}
         onChat={onChat}
-        onRemark={onRemark}
       />
     </div>
   );

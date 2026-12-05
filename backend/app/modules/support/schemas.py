@@ -54,11 +54,23 @@ class RemarkOut(BaseModel):
     text: str
 
 
+class StatusStep(BaseModel):
+    """One step of the status history. The first step is the ticket being raised (previous is None)."""
+
+    status: str
+    previous: str | None
+    # Who made the change: the tenant's name for the first step, an email for a change by the Super Admin.
+    by: str | None
+    by_type: str | None
+    at: datetime
+
+
 class TicketDetail(TicketRow):
     description: str
     files: list[TicketFile]
     chat: list[ChatMessageOut]
     remarks: list[RemarkOut]
+    history: list[StatusStep]
 
 
 class TicketChange(BaseModel):

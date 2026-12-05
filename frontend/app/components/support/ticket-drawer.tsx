@@ -1,19 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Eye, EyeClosed, FileText, Flag, ImageIcon, MessagesSquare, NotebookText, RefreshCw, Send, Download } from "lucide-react";
+import { Eye, EyeClosed, FileText, Flag, History, ImageIcon, MessagesSquare, RefreshCw, Send, Download } from "lucide-react";
 import { cn } from "@/app/common/lib/utils";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { Drawer } from "@/app/components/ui/drawer";
 import { ImageViewer } from "@/app/components/support/image-viewer";
 import { FilterSelect } from "@/app/components/founder/ui";
 import { Initials, PriorityPill, StatusPill } from "@/app/components/support/ticket-pills";
+import { StatusHistory } from "@/app/components/support/status-history";
 import {
   PRIORITIES, PRIORITY_LABEL, STATUSES, STATUS_LABEL, formatClock, formatSize, formatWhen,
   type TicketDetail, type TicketFile, type TicketPriority, type TicketStatus,
 } from "@/app/components/support/ticket-api";
 
-type Tab = "details" | "chat" | "remarks";
+type Tab = "details" | "status" | "chat";
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -25,7 +26,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** One ticket in a side panel, opened from the View button. Three tabs: details (with the attachments and the status and priority
- *  controls), the live chat with the tenant, and the remarks. Everything comes from the server and every change is saved there. */
+ *  controls), the status history, and the live chat with the tenant. Everything comes from the server and every change is saved there. */
 export function TicketDrawer({
   id,
   detail,
@@ -35,7 +36,6 @@ export function TicketDrawer({
   onRetry,
   onChange,
   onChat,
-  onRemark,
 }: {
   /** The ticket being opened, or null when the panel is closed. */
   id: string | null;
@@ -46,7 +46,6 @@ export function TicketDrawer({
   onRetry: () => void;
   onChange: (change: { status?: TicketStatus; priority?: TicketPriority }) => Promise<void>;
   onChat: (text: string) => Promise<void>;
-  onRemark: (text: string) => Promise<void>;
 }) {
   const t = useT();
   return (
@@ -58,8 +57,8 @@ export function TicketDrawer({
           <button type="button" onClick={onRetry} className="mt-3 h-10 rounded-xl border border-ink/15 bg-white px-4 text-[13.5px] font-semibold text-ink">{t("support.tickets.retry", "Try again")}</button>
         </div>
       )}
-      {/* Keyed by ticket, so opening another ticket starts on Ticket Details with empty note boxes. */}
-      {id && detail && detail.ticket_id === id && <TicketBody key={id} ticket={detail} onChange={onChange} onChat={onChat} onRemark={onRemark} />}
+      {/* Keyed by ticket, so opening another ticket starts on Ticket Details with an empty message box. */}
+      {id && detail && detail.ticket_id === id && <TicketBody key={id} ticket={detail} onChange={onChange} onChat={onChat} />}
     </Drawer>
   );
 }
@@ -68,16 +67,13 @@ function TicketBody({
   ticket,
   onChange,
   onChat,
-  onRemark,
 }: {
   ticket: TicketDetail;
   onChange: (change: { status?: TicketStatus; priority?: TicketPriority }) => Promise<void>;
   onChat: (text: string) => Promise<void>;
-  onRemark: (text: string) => Promise<void>;
 }) {
   const t = useT();
   const [tab, setTab] = useState<Tab>("details");
-  const [draft, setDraft] = useState("");
   const [chatDraft, setChatDraft] = useState("");
   const [viewing, setViewing] = useState<{ src: string; name: string } | null>(null);
   // One action runs at a time. The message of a failed save stays on screen until the next try.
@@ -111,19 +107,10 @@ function TicketBody({
     });
   };
 
-  const send = () => {
-    const text = draft.trim();
-    if (!text || busy) return;
-    void run(async () => {
-      await onRemark(text);
-      setDraft("");
-    });
-  };
-
   const tabs: { id: Tab; label: string; icon: typeof FileText; badge?: number }[] = [
     { id: "details", label: t("support.tickets.tab.details", "Ticket Details"), icon: FileText },
+    { id: "status", label: t("support.tickets.tab.status", "Status"), icon: History },
     { id: "chat", label: t("support.tickets.tab.chat", "Live Chat"), icon: MessagesSquare, badge: ticket.chat.length },
-    { id: "remarks", label: t("support.tickets.tab.remarks", "Remarks"), icon: NotebookText, badge: ticket.remarks.length },
   ];
 
   const openFile = (f: TicketFile) => f.url && setViewing({ src: f.url, name: f.file_name ?? "image" });
@@ -256,25 +243,12 @@ function TicketBody({
           </div>
         )}
 
-        {tab === "remarks" && (
-          <div className="flex flex-col gap-3">
-            {ticket.remarks.length === 0 && <p className="text-[13.5px] text-ink-muted">{t("support.tickets.noRemarks", "No remarks yet.")}</p>}
-            {ticket.remarks.map((c, i) => (
-              <div key={`${c.at}-${i}`} className="flex gap-2.5">
-                <Initials name={c.author || "?"} size={30} />
-                <div className="min-w-0 flex-1 rounded-xl border border-ink/10 bg-white/80 px-3 py-2">
-                  <p className="text-[12.5px] font-semibold text-ink">{c.author} <span className="font-normal text-ink-muted">&bull; {c.at}</span></p>
-                  <p className="mt-0.5 whitespace-pre-wrap break-words text-[13.5px] text-ink">{c.text}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        {tab === "status" && <StatusHistory steps={ticket.history} />}
       </div>
 
       {problem && <p role="alert" className="border-t border-[#F3C6C2] bg-[#FDECEA] px-5 py-2 text-[12.5px] font-semibold text-[#B42318]">{problem}</p>}
 
-      {/* The bottom bar follows the tab: status and priority on Ticket Details, the message box on Live Chat, the note box on Remarks. */}
+      {/* The bottom bar follows the tab: status and priority on Ticket Details, the message box on Live Chat. Status has no bar. */}
       {tab === "details" && (
         <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-ink/10 bg-[#f7faff]/95 px-5 py-4">
           <div className="min-w-[180px] flex-1">
@@ -326,23 +300,6 @@ function TicketBody({
           />
           <button type="button" onClick={sendChat} disabled={!chatDraft.trim() || busy} aria-label={t("support.tickets.sendMessage", "Send message")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1E9E5A] text-white transition-opacity disabled:opacity-40">
             <Send size={18} />
-          </button>
-        </div>
-      )}
-
-      {tab === "remarks" && (
-        <div className="sticky bottom-0 flex items-stretch gap-2 border-t border-ink/10 bg-[#f7faff]/95 px-5 py-4">
-          <textarea
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            rows={2}
-            maxLength={2000}
-            aria-label={t("support.tickets.writeRemark", "Write a remark")}
-            placeholder={t("support.tickets.writeRemark", "Write a remark")}
-            className="min-h-[56px] flex-1 resize-none rounded-xl border border-ink/10 bg-white px-3 py-2 text-[13.5px] text-ink outline-none transition-shadow placeholder:text-ink-muted focus-visible:border-[#1E9E5A] focus-visible:shadow-[0_0_0_4px_rgba(30,158,90,0.12)]"
-          />
-          <button type="button" onClick={send} disabled={!draft.trim() || busy} aria-label={t("support.tickets.postRemark", "Post remark")} className="flex w-14 shrink-0 items-center justify-center rounded-xl bg-[#1E9E5A] text-white transition-opacity disabled:opacity-40">
-            <Send size={19} />
           </button>
         </div>
       )}
