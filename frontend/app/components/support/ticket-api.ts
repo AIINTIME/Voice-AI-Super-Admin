@@ -13,6 +13,23 @@ export const STATUS_LABEL: Record<TicketStatus, string> = {
 };
 export const PRIORITY_LABEL: Record<TicketPriority, string> = { urgent: "Urgent", high: "High", medium: "Medium", low: "Low" };
 
+/** The categories the tickets table allows, in the order the filter lists them. The tenant app uses the same five. */
+export const CATEGORIES = ["bug", "billing", "feature-request", "agent-quality", "general"] as const;
+export const CATEGORY_LABEL: Record<(typeof CATEGORIES)[number], string> = {
+  bug: "Bug", billing: "Billing", "feature-request": "Feature Request", "agent-quality": "Agent Quality", general: "General",
+};
+
+/** The category word in the form the list compares it: lower case, with hyphens. */
+export const categoryKey = (c: string | null | undefined): string => (c ?? "").trim().toLowerCase().replace(/[\s_]+/g, "-");
+
+/** "Feature Request" for "feature-request". A word this screen does not know is shown in title case. An empty value shows a dash. */
+export const categoryLabel = (c: string | null | undefined): string => {
+  const key = categoryKey(c);
+  if (key in CATEGORY_LABEL) return CATEGORY_LABEL[key as keyof typeof CATEGORY_LABEL];
+  const s = key.replace(/-/g, " ");
+  return s ? s.replace(/\b\w/g, (m) => m.toUpperCase()) : "-";
+};
+
 /** One line of the list. */
 export interface TicketRow {
   /** For example HH-0023. The page adds the # when it shows it. */
@@ -23,6 +40,8 @@ export interface TicketRow {
   title: string;
   status: TicketStatus;
   priority: TicketPriority;
+  /** The tenant app sets it, for example "bug" or "agent-quality". It can hold any word. */
+  category: string;
   /** ISO time. */
   date_created: string;
   attachment_count: number;
@@ -48,18 +67,21 @@ export interface ChatMessage {
   unreadable: boolean;
 }
 
-export interface Remark {
-  /** Text such as "2026-12-02 10:15 UTC". */
+/** One step of the status history. The first step is the ticket being raised (previous is null). */
+export interface StatusStep {
+  status: string;
+  previous: string | null;
+  by: string | null;
+  by_type: "tenant" | "support" | null;
+  /** ISO time. */
   at: string;
-  author: string;
-  text: string;
 }
 
 export interface TicketDetail extends TicketRow {
   description: string;
   files: TicketFile[];
   chat: ChatMessage[];
-  remarks: Remark[];
+  history: StatusStep[];
 }
 
 const base = (id: string) => `/support/tickets/${encodeURIComponent(id)}`;
@@ -69,7 +91,19 @@ export const getTicket = (id: string) => request<TicketDetail>(base(id));
 export const changeTicket = (id: string, change: { status?: TicketStatus; priority?: TicketPriority }) =>
   request<TicketDetail>(base(id), { method: "PATCH", body: JSON.stringify(change) });
 export const sendChat = (id: string, text: string) => request<TicketDetail>(`${base(id)}/chat`, { method: "POST", body: JSON.stringify({ text }) });
-export const addRemark = (id: string, text: string) => request<TicketDetail>(`${base(id)}/remarks`, { method: "POST", body: JSON.stringify({ text }) });
+
+/** "2h later" for the gap between two steps. Under a minute shows "Just after". */
+export function formatGap(fromIso: string, toIso: string): string {
+  const ms = Date.parse(toIso) - Date.parse(fromIso);
+  if (!Number.isFinite(ms) || ms < 0) return "";
+  const m = Math.floor(ms / 60_000);
+  if (m < 1) return "Just after";
+  if (m < 60) return `${m}m later`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h later`;
+  const d = Math.floor(h / 24);
+  return h % 24 ? `${d}d ${h % 24}h later` : `${d}d later`;
+}
 
 /** "4.2 KB" for a size in bytes. */
 export function formatSize(bytes: number | null): string {
