@@ -6,8 +6,8 @@ export interface SaProfile {
   role: string;
   org_name: string;
   org_id: string;
-  /** A date, YYYY-MM-DD. */
-  account_created_on: string;
+  /** A date, YYYY-MM-DD. Null until the first save creates the row. */
+  account_created_on: string | null;
 }
 
 /** Sent after sign in and after Edit Details is saved. Anything showing the profile listens and fetches it again from the backend. */

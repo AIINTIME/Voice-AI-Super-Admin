@@ -10,7 +10,8 @@ class ProfileOut(BaseModel):
     role: str
     org_name: str
     org_id: str
-    account_created_on: date
+    # Empty until the first save creates the row.
+    account_created_on: date | None = None
 
 
 class ProfileUpdate(BaseModel):
