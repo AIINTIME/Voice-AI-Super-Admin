@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import write_audit
 from app.modules.support import store
-from app.modules.support.schemas import ChatMessageOut, ChatIn, RemarkIn, RemarkOut, TicketChange, TicketDetail, TicketFile, TicketRow
+from app.modules.support.schemas import ChatMessageOut, ChatIn, RemarkIn, RemarkOut, StatusStep, TicketChange, TicketDetail, TicketFile, TicketRow
 
 LIST_LIMIT = 1000
 
@@ -70,8 +70,19 @@ def get_ticket(db: Session, ticket_id: str) -> TicketDetail:
         text("SELECT sender_type, created_at, body FROM support_ticket_comments WHERE ticket_id = :i AND NOT is_internal_note ORDER BY created_at, id"), {"i": tid}
     ).mappings().all()
     remarks = db.execute(text("SELECT remarks FROM sa_support_tickets WHERE support_ticket_id = :i"), {"i": tid}).scalar()
+    changes = db.execute(
+        text(
+            "SELECT actor, actor_type, from_value, to_value, created_at FROM support_ticket_events "
+            "WHERE ticket_id = :i AND kind = 'status_changed' AND to_value IS NOT NULL ORDER BY created_at, id"
+        ),
+        {"i": tid},
+    ).mappings().all()
+    # The ticket being raised is always the first step. It comes from the ticket row, so it does not depend on the tenant app writing an event.
+    history = [StatusStep(status="open", previous=None, by=base["reported_by"] or base["tenant_name"], by_type="tenant", at=base["date_created"])]
+    history += [StatusStep(status=c["to_value"], previous=c["from_value"], by=c["actor"], by_type=c["actor_type"], at=c["created_at"]) for c in changes]
     return TicketDetail(
         **_row(base),
+        history=history,
         description=description,
         files=[TicketFile(**f) for f in store.read_files(ticket_id, tenant, [dict(f) for f in files])],
         chat=[
