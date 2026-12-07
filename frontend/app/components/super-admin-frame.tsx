@@ -67,6 +67,9 @@ function SuperAdminTopBar() {
       ) : pathname === FOUNDER_CLIENT_PORTFOLIO_PATH ? (
         // The trail for this page sits inside the page header; the top bar holds a full-width search.
         <TopSearch />
+      ) : pathname === FOUNDER_REVENUE_PATH ? (
+        // Revenue & Usage has no trail; the top bar holds just the search.
+        <TopSearch />
       ) : FOUNDER_PATHS.includes(pathname) ? (
         <FounderBreadcrumb current={t(`founder.crumb.${pathname}`, FOUNDER_CRUMBS[pathname])} extra={FOUNDER_EXTRA_CRUMB[pathname]} />
       ) : (

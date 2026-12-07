@@ -7,12 +7,14 @@
 // Live data today: tenants (GET /api/tenants) and support tickets (GET /api/support/tickets). Revenue and platform usage
 // have no API yet, so those KPIs start as a zero state. [TO CONFIRM] with product: the source of billing and usage data.
 
-export type KpiCategory = "tenants" | "support" | "business" | "operations";
+export type KpiCategory = string;
 
 /** How a small KPI card is drawn. The preview in the panel uses the same design. */
 export type KpiDesign =
   | "classic" | "bars" | "ring" | "dark" | "gauge" | "calendar" | "solid" | "progress" | "avatars" | "alert" | "chips" | "spotlight"
-  | "composition" | "stack" | "roster";
+  | "composition" | "stack" | "roster"
+  // Revenue & Usage: money and usage shapes
+  | "area" | "split" | "versus" | "podium" | "columns" | "donut";
 
 /** "kpi" = a small card in the KPI row; "widget" = a large chart or table in the area below it. */
 export type DashboardZone = "kpi" | "widget";
@@ -228,65 +230,83 @@ export interface DashboardLayout {
 
 export const DEFAULT_LAYOUT: DashboardLayout = { kpis: DEFAULT_KPI_IDS, widgets: DEFAULT_WIDGET_IDS };
 
+/** What a board (the Dashboard, Revenue & Usage) needs to know about its items. */
+export interface BoardCatalog {
+  items: KpiMeta[];
+  categories: { id: string; key: string; fallback: string }[];
+  meta: Record<string, KpiMeta>;
+}
+
 // ---- persistence (browser-local, per device) -------------------------------------------------
-// An external store, so the page can read it with useSyncExternalStore: the server render sees `undefined`
+// An external store, so a page can read it with useSyncExternalStore: the server render sees `undefined`
 // ("not read yet") and the client then swaps in the saved layout without a hydration mismatch.
+// One store per board, each with its own storage key.
 
-const STORAGE_KEY = "hihello.superadmin.dashboard.layout.v1";
-const listeners = new Set<() => void>();
-let memoryRaw: string | null = null; // fallback when localStorage is blocked (private mode, policy)
+export function createLayoutStore(storageKey: string, meta: Record<string, KpiMeta>, defaults: DashboardLayout) {
+  const listeners = new Set<() => void>();
+  let memoryRaw: string | null = null; // fallback when localStorage is blocked (private mode, policy)
 
-export function subscribeLayout(onChange: () => void): () => void {
-  listeners.add(onChange);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === STORAGE_KEY) onChange();
+  const subscribe = (onChange: () => void): (() => void) => {
+    listeners.add(onChange);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === storageKey) onChange();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      listeners.delete(onChange);
+      window.removeEventListener("storage", onStorage);
+    };
   };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(onChange);
-    window.removeEventListener("storage", onStorage);
+
+  const getSnapshot = (): string | null => {
+    try {
+      const current = window.localStorage.getItem(storageKey);
+      if (current) return current;
+    } catch {
+      // fall through to the in-memory copy
+    }
+    return memoryRaw;
   };
+
+  const getServerSnapshot = (): undefined => undefined;
+
+  const cleanIds = (value: unknown, zone: DashboardZone, fallback: string[]): string[] => {
+    if (!Array.isArray(value)) return fallback;
+    const seen = new Set<string>();
+    return value.filter((id): id is string => typeof id === "string" && meta[id]?.zone === zone && !seen.has(id) && !!seen.add(id));
+  };
+
+  const parse = (raw: string | null | undefined): DashboardLayout => {
+    if (!raw) return defaults;
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return defaults;
+      const obj = parsed as { kpis?: unknown; widgets?: unknown };
+      return { kpis: cleanIds(obj.kpis, "kpi", defaults.kpis), widgets: cleanIds(obj.widgets, "widget", defaults.widgets) };
+    } catch {
+      return defaults;
+    }
+  };
+
+  const save = (layout: DashboardLayout): void => {
+    const raw = JSON.stringify(layout);
+    memoryRaw = raw;
+    try {
+      window.localStorage.setItem(storageKey, raw);
+    } catch {
+      // keep the in-memory copy
+    }
+    listeners.forEach((l) => l());
+  };
+
+  return { subscribe, getSnapshot, getServerSnapshot, parse, save };
 }
 
-export function getLayoutSnapshot(): string | null {
-  try {
-    const current = window.localStorage.getItem(STORAGE_KEY);
-    if (current) return current;
-  } catch {
-    // fall through to the in-memory copy
-  }
-  return memoryRaw;
-}
+const dashboardStore = createLayoutStore("hihello.superadmin.dashboard.layout.v1", KPI_META, DEFAULT_LAYOUT);
+export const subscribeLayout = dashboardStore.subscribe;
+export const getLayoutSnapshot = dashboardStore.getSnapshot;
+export const getLayoutServerSnapshot = dashboardStore.getServerSnapshot;
+export const parseLayout = dashboardStore.parse;
+export const saveLayout = dashboardStore.save;
 
-export function getLayoutServerSnapshot(): undefined {
-  return undefined;
-}
-
-function cleanIds(value: unknown, zone: DashboardZone, fallback: string[]): string[] {
-  if (!Array.isArray(value)) return fallback;
-  const seen = new Set<string>();
-  return value.filter((id): id is string => typeof id === "string" && KPI_META[id]?.zone === zone && !seen.has(id) && !!seen.add(id));
-}
-
-export function parseLayout(raw: string | null | undefined): DashboardLayout {
-  if (!raw) return DEFAULT_LAYOUT;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return DEFAULT_LAYOUT;
-    const obj = parsed as { kpis?: unknown; widgets?: unknown };
-    return { kpis: cleanIds(obj.kpis, "kpi", DEFAULT_KPI_IDS), widgets: cleanIds(obj.widgets, "widget", DEFAULT_WIDGET_IDS) };
-  } catch {
-    return DEFAULT_LAYOUT;
-  }
-}
-
-export function saveLayout(layout: DashboardLayout): void {
-  const raw = JSON.stringify(layout);
-  memoryRaw = raw;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, raw);
-  } catch {
-    // keep the in-memory copy
-  }
-  listeners.forEach((l) => l());
-}
+export const DASHBOARD_CATALOG: BoardCatalog = { items: KPI_CATALOG, categories: KPI_CATEGORIES, meta: KPI_META };

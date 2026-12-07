@@ -9,7 +9,7 @@ import { GeminiSpark } from "@/app/components/dashboard/gemini-spark";
 import { KpiBoard, type KpiVariant } from "@/app/components/dashboard/kpi-board";
 import { KpiCard, type KpiView } from "@/app/components/dashboard/kpi-card";
 import {
-  KPI_META, KPI_PREVIEW_SAMPLES, LIVE_KPI_IDS, getLayoutServerSnapshot, getLayoutSnapshot, parseLayout, saveLayout, subscribeLayout,
+  DASHBOARD_CATALOG, KPI_META, KPI_PREVIEW_SAMPLES, LIVE_KPI_IDS, getLayoutServerSnapshot, getLayoutSnapshot, parseLayout, saveLayout, subscribeLayout,
 } from "@/app/components/dashboard/kpi-catalog";
 import { useRightDockElement } from "@/app/components/dashboard/right-dock";
 import { requestSidebarCollapse } from "@/app/components/dashboard/sidebar-collapse";
@@ -514,6 +514,7 @@ export default function DashboardPage() {
         )}
         {layoutReady && (
           <KpiBoard
+            catalog={DASHBOARD_CATALOG}
             layout={layout}
             onChange={saveLayout}
             editing={editing}

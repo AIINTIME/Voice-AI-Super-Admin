@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, Minus, Plus, Search } from "lucide-react";
-import { KPI_CATALOG, KPI_CATEGORIES, KPI_META, type DashboardLayout, type DashboardZone, type KpiCategory } from "@/app/components/dashboard/kpi-catalog";
+import type { BoardCatalog, DashboardLayout, DashboardZone } from "@/app/components/dashboard/kpi-catalog";
 import { cn } from "@/app/common/lib/utils";
 
 type TFn = (key: string, fallback?: string) => string;
@@ -18,7 +18,6 @@ const GRID_SLACK_PX = 40;
 // neighbours from trading places back and forth under a still pointer.
 const SWAP_INSET: Record<DashboardZone, number> = { kpi: 0.15, widget: 0.25 };
 
-const zoneOf = (id: string): DashboardZone => KPI_META[id]?.zone ?? "kpi";
 const listOf = (layout: DashboardLayout, zone: DashboardZone): string[] => (zone === "kpi" ? layout.kpis : layout.widgets);
 const withList = (layout: DashboardLayout, zone: DashboardZone, list: string[]): DashboardLayout =>
   zone === "kpi" ? { ...layout, kpis: list } : { ...layout, widgets: list };
@@ -55,6 +54,8 @@ interface Session {
 }
 
 interface KpiBoardProps {
+  /** The items this board can show (and the Add KPI panel can offer). */
+  catalog: BoardCatalog;
   layout: DashboardLayout;
   onChange: (layout: DashboardLayout) => void;
   /** Edit mode: the panel is open, items wiggle, can be dragged and removed. */
@@ -96,13 +97,15 @@ function FitPreview({ naturalWidth, children }: { naturalWidth: number; children
   );
 }
 
-export function KpiBoard({ layout, onChange, editing, dock, onClose, labelOf, describeOf, renderCard, t }: KpiBoardProps) {
+export function KpiBoard({ catalog, layout, onChange, editing, dock, onClose, labelOf, describeOf, renderCard, t }: KpiBoardProps) {
   const [view, setView] = useState<DragView | null>(null);
   const [popId, setPopId] = useState<string | null>(null);
   const [intro, setIntro] = useState(true);
   const [shown, setShown] = useState(editing);
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<KpiCategory | "all">("all");
+  const [category, setCategory] = useState<string>("all");
+  const KPI_META = catalog.meta;
+  const zoneOf = (id: string): DashboardZone => KPI_META[id]?.zone ?? "kpi";
 
   const gridRefs = useRef<Record<DashboardZone, HTMLDivElement | null>>({ kpi: null, widget: null });
   const panelRef = useRef<HTMLElement>(null);
@@ -337,11 +340,11 @@ export function KpiBoard({ layout, onChange, editing, dock, onClose, labelOf, de
   const isAdded = (id: string) => listOf(layout, zoneOf(id)).includes(id);
 
   const q = query.trim().toLowerCase();
-  const groups = KPI_CATEGORIES.filter((c) => category === "all" || c.id === category)
+  const groups = catalog.categories.filter((c) => category === "all" || c.id === category)
     .map((c) => ({
       cat: c,
       // small KPI cards first, then the large charts and tables of that theme
-      items: KPI_CATALOG.filter((m) => m.category === c.id && (!q || `${labelOf(m.id)} ${describeOf(m.id)}`.toLowerCase().includes(q))).sort(
+      items: catalog.items.filter((m) => m.category === c.id && (!q || `${labelOf(m.id)} ${describeOf(m.id)}`.toLowerCase().includes(q))).sort(
         (a, b) => Number(a.zone === "widget") - Number(b.zone === "widget")
       ),
     }))
@@ -373,7 +376,7 @@ export function KpiBoard({ layout, onChange, editing, dock, onClose, labelOf, de
                   if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
                 }}
               >
-                {[{ id: "all" as const, label: t("sadash.kpiCat.all", "All") }, ...KPI_CATEGORIES.map((c) => ({ id: c.id, label: t(c.key, c.fallback) }))].map((c) => (
+                {[{ id: "all" as const, label: t("sadash.kpiCat.all", "All") }, ...catalog.categories.map((c) => ({ id: c.id, label: t(c.key, c.fallback) }))].map((c) => (
                   <button key={c.id} type="button" role="tab" aria-selected={category === c.id} className={category === c.id ? "is-on" : ""} onClick={() => setCategory(c.id)}>
                     {c.label}
                   </button>

@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Bot, Trophy } from "lucide-react";
 import { CountUp } from "@/app/components/dashboard/count-up";
 import { DashIcon } from "@/app/components/dashboard/dash-icon";
 import type { KpiDesign } from "@/app/components/dashboard/kpi-catalog";
+import { smoothPath } from "@/app/components/dashboard/smooth-path";
 
 export interface Kpi {
   key: string;
@@ -29,9 +30,11 @@ export type KpiView = Kpi & {
   /** Pills for the Languages Used card. */
   chips?: string[];
   /** Parts of a whole (tenants by status, tickets by priority) for the composition and stack designs. */
-  segments?: { label: string; value: number; color: string }[];
+  segments?: { label: string; value: number; color: string; /** Shown in place of the number (for example "₹1.4 L"). */ display?: string }[];
   /** Names of the tenants behind the number, for the roster design. */
   people?: string[];
+  /** Leave out the line under the value (the change pill and "vs previous period"). */
+  hideFoot?: boolean;
   loading?: boolean;
 };
 
@@ -76,7 +79,7 @@ const PERSON_COLORS = ["#2f9a6a", "#8b5cf6", "#f59e0b", "#0ea5e9", "#ec4899", "#
 const personColor = (name: string): string => PERSON_COLORS[[...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % PERSON_COLORS.length];
 
 /** Total Tenants: one bar split by status, with a count under each part. */
-function Composition({ segments }: { segments: { label: string; value: number; color: string }[] }) {
+function Composition({ segments }: { segments: NonNullable<KpiView["segments"]> }) {
   const total = segments.reduce((sum, s) => sum + s.value, 0);
   return (
     <div className="kpi-comp">
@@ -88,7 +91,7 @@ function Composition({ segments }: { segments: { label: string; value: number; c
           <span key={s.label}>
             <b style={{ background: s.color }} />
             {s.label}
-            <em>{s.value}</em>
+            <em>{s.display ?? s.value}</em>
           </span>
         ))}
       </div>
@@ -97,7 +100,7 @@ function Composition({ segments }: { segments: { label: string; value: number; c
 }
 
 /** Open Tickets: one thin bar per priority, each filled against the busiest one. */
-function PriorityStack({ segments }: { segments: { label: string; value: number; color: string }[] }) {
+function PriorityStack({ segments }: { segments: NonNullable<KpiView["segments"]> }) {
   const max = Math.max(1, ...segments.map((s) => s.value));
   return (
     <div className="kpi-stack">
@@ -107,7 +110,7 @@ function PriorityStack({ segments }: { segments: { label: string; value: number;
           <div className="kpi-stack-track">
             <i style={{ width: s.value > 0 ? `${Math.max(6, (s.value / max) * 100)}%` : 0, background: s.color }} />
           </div>
-          <em>{s.value}</em>
+          <em>{s.display ?? s.value}</em>
         </div>
       ))}
     </div>
@@ -289,6 +292,173 @@ function Heartbeat({ active }: { active: boolean }) {
   );
 }
 
+// ---- Revenue & Usage patterns -------------------------------------------------------------------
+
+type Segs = NonNullable<KpiView["segments"]>;
+const shown = (s: Segs[number]) => s.display ?? String(s.value);
+
+/** Money over time: a smooth area with a dot on the latest day. */
+function AreaTrend({ values, color }: { values: number[]; color: string }) {
+  const lv = levels(values, 24);
+  const W = 120;
+  const H = 40;
+  const pts: [number, number][] = lv.map((l, i) => [(i / (lv.length - 1)) * W, H - 4 - l * (H - 10)]);
+  const line = smoothPath(pts);
+  const last = pts[pts.length - 1];
+  const gid = `ar-${color.replace("#", "")}`;
+  return (
+    <div className="kpi-area" aria-hidden="true">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+        <defs>
+          <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity="0.32" />
+            <stop offset="100%" stopColor={color} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={`${line} L${W},${H} L0,${H} Z`} fill={`url(#${gid})`} />
+        <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <i style={{ top: `${(last[1] / H) * 100}%`, background: color, boxShadow: `0 0 0 4px ${color}33` }} />
+    </div>
+  );
+}
+
+/** A whole split into parts, with the amount of each part named underneath (revenue = margin + cost). */
+function SplitBar({ segments }: { segments: Segs }) {
+  const total = segments.reduce((sum, s) => sum + s.value, 0);
+  return (
+    <div className="kpi-split">
+      <div className="kpi-split-bar">
+        {total > 0 ? (
+          segments.map((s) => <i key={s.label} style={{ flex: Math.max(s.value, total * 0.04), background: s.color }} title={`${s.label} ${shown(s)}`} />)
+        ) : (
+          <i className="is-empty" />
+        )}
+      </div>
+      <div className="kpi-split-legend">
+        {segments.map((s) => (
+          <span key={s.label}>
+            <b style={{ background: s.color }} />
+            <span>{s.label}</span>
+            <em>{shown(s)}</em>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Two amounts side by side on the same scale (revenue against cost for one call). */
+function Versus({ segments }: { segments: Segs }) {
+  const max = Math.max(1e-9, ...segments.map((s) => s.value));
+  return (
+    <div className="kpi-versus">
+      {segments.map((s) => (
+        <div key={s.label}>
+          <div className="kpi-versus-head">
+            <span>{s.label}</span>
+            <em>{shown(s)}</em>
+          </div>
+          <div className="kpi-versus-track">
+            <i style={{ width: s.value > 0 ? `${Math.max(4, (s.value / max) * 100)}%` : 0, background: `linear-gradient(90deg, ${s.color}aa, ${s.color})` }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Top three as a podium: the tallest block is first place, with initials on top and revenue below. */
+function Podium({ segments }: { segments: Segs }) {
+  const top = segments.slice(0, 3);
+  if (top.length === 0) {
+    // No tenants yet: three empty places on the podium.
+    return (
+      <div className="kpi-podium is-empty" aria-hidden="true">
+        {[1, 0, 2].map((i) => (
+          <div key={i}>
+            <span className="kpi-podium-av" />
+            <i style={{ height: `${[78, 100, 62][i] * 0.52}%` }}>
+              <b>{i + 1}</b>
+            </i>
+            <em>—</em>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  const max = Math.max(1e-9, ...top.map((s) => s.value));
+  const order = top.length === 3 ? [1, 0, 2] : top.map((_, i) => i); // 2nd, 1st, 3rd
+  return (
+    <div className="kpi-podium">
+      {order.map((i) => {
+        const s = top[i];
+        return (
+          <div key={s.label} title={s.label}>
+            <span className="kpi-podium-av" style={{ background: `linear-gradient(145deg, ${s.color}, ${s.color}bb)` }}>{initialsOf(s.label)}</span>
+            <i style={{ height: `${28 + (s.value / max) * 72}%`, background: `linear-gradient(180deg, ${s.color}, ${s.color}55)` }}>
+              <b>{i + 1}</b>
+            </i>
+            <em>{shown(s)}</em>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** One column per group (plan tier), tall for the big ones, with the amount on top. */
+function Columns({ segments }: { segments: Segs }) {
+  const max = Math.max(1e-9, ...segments.map((s) => s.value));
+  return (
+    <div className="kpi-columns">
+      {segments.map((s) => (
+        <div key={s.label}>
+          <em>{shown(s)}</em>
+          <i style={{ height: s.value > 0 ? `${14 + (s.value / max) * 86}%` : "6%", background: s.value > 0 ? `linear-gradient(180deg, ${s.color}, ${s.color}66)` : "rgba(41,123,85,0.14)" }} />
+          <span>{s.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A ring cut into parts, with the number in its middle and a legend beside it. */
+function MixDonut({ segments, children }: { segments: Segs; children: ReactNode }) {
+  const total = segments.reduce((sum, s) => sum + s.value, 0) || 1;
+  const r = 34;
+  const circ = 2 * Math.PI * r;
+  const arcs = segments.map((s, i) => {
+    const start = segments.slice(0, i).reduce((sum, x) => sum + (x.value / total) * circ, 0);
+    return { s, len: Math.max(0, (s.value / total) * circ - 2), start };
+  });
+  return (
+    <div className="kpi-donut">
+      <div className="kpi-donut-ring">
+        <svg viewBox="0 0 88 88" aria-hidden="true">
+          <circle cx="44" cy="44" r={r} fill="none" stroke="rgba(41,123,85,0.1)" strokeWidth="11" />
+          {arcs.map(({ s, len, start }) => (
+            <circle
+              key={s.label} cx="44" cy="44" r={r} fill="none" stroke={s.color} strokeWidth="11"
+              strokeDasharray={`${len} ${circ - len}`} strokeDashoffset={-start} transform="rotate(-90 44 44)"
+            />
+          ))}
+        </svg>
+        <div className="kpi-donut-center">{children}</div>
+      </div>
+      <ul className="kpi-donut-legend">
+        {segments.map((s) => (
+          <li key={s.label}>
+            <b style={{ background: s.color }} />
+            <span>{s.label}</span>
+            <em>{shown(s)}</em>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 // ---- the card -----------------------------------------------------------------------------------
 
 export function KpiCard({
@@ -339,7 +509,7 @@ export function KpiCard({
       {valueNode}
     </div>
   );
-  const footRow = <div className="kpi-delta">{foot}</div>;
+  const footRow = kpi.hideFoot ? null : <div className="kpi-delta">{foot}</div>;
   const pct = percentOf(kpi.value);
   const count = countOf(kpi.value);
   const style = { "--kc": kpi.color } as CSSProperties;
@@ -360,6 +530,77 @@ export function KpiCard({
 
   let body: ReactNode;
   switch (design) {
+    case "area":
+      body = (
+        <>
+          {labelRow}
+          {valueRow}
+          {footRow}
+          <div className="kpi-visual is-flush">
+            <AreaTrend values={kpi.trend} color={kpi.color} />
+          </div>
+        </>
+      );
+      break;
+    case "split":
+      body = (
+        <>
+          {labelRow}
+          {valueRow}
+          {footRow}
+          <div className="kpi-pad kpi-pad-end">
+            <SplitBar segments={kpi.segments ?? []} />
+          </div>
+        </>
+      );
+      break;
+    case "versus":
+      body = (
+        <>
+          {labelRow}
+          {valueRow}
+          {footRow}
+          <div className="kpi-pad kpi-pad-end">
+            <Versus segments={kpi.segments ?? []} />
+          </div>
+        </>
+      );
+      break;
+    case "podium":
+      body = (
+        <>
+          {labelRow}
+          {valueRow}
+          {footRow}
+          <div className="kpi-visual">
+            <Podium segments={kpi.segments ?? []} />
+          </div>
+        </>
+      );
+      break;
+    case "columns":
+      body = (
+        <>
+          {labelRow}
+          {valueRow}
+          {footRow}
+          <div className="kpi-visual">
+            <Columns segments={kpi.segments ?? []} />
+          </div>
+        </>
+      );
+      break;
+    case "donut":
+      body = (
+        <>
+          {labelRow}
+          <div className="kpi-pad kpi-pad-grow">
+            <MixDonut segments={kpi.segments ?? []}>{valueNode}</MixDonut>
+          </div>
+          {footRow}
+        </>
+      );
+      break;
     case "composition":
       body = (
         <>

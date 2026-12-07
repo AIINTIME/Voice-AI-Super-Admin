@@ -616,10 +616,10 @@ body.kpi-dragging, body.kpi-dragging * { user-select: none !important; -webkit-u
 .dashboard-page .kpi-comp-legend b { width: 8px; height: 8px; border-radius: 50%; }
 .dashboard-page .kpi-comp-legend em { font-style: normal; font-weight: 700; color: var(--text); }
 .dashboard-page .kpi-stack { display: flex; flex-direction: column; gap: 6px; padding-bottom: 14px; }
-.dashboard-page .kpi-stack > div { display: grid; grid-template-columns: 46px 1fr 22px; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+.dashboard-page .kpi-stack > div { display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
 .dashboard-page .kpi-stack-track { height: 7px; border-radius: 999px; background: rgba(41, 123, 85, 0.1); overflow: hidden; }
 .dashboard-page .kpi-stack-track i { display: block; height: 100%; border-radius: 999px; }
-.dashboard-page .kpi-stack em { font-style: normal; font-weight: 700; text-align: right; color: var(--text); }
+.dashboard-page .kpi-stack em { font-style: normal; font-weight: 700; text-align: right; color: var(--text); min-width: 22px; white-space: nowrap; }
 .dashboard-page .kpi-stack-note { font-size: 11px; color: var(--muted); text-align: right; line-height: 1.25; max-width: 96px; }
 .dashboard-page .kpi--roster .kpi-delta { padding-bottom: 14px; }
 
@@ -666,3 +666,64 @@ body.kpi-dragging, body.kpi-dragging * { user-select: none !important; -webkit-u
 .dashboard-page .tenant-bar { display: flex; gap: 2px; height: 8px; border-radius: 999px; overflow: hidden; min-width: 20px; }
 .dashboard-page .tenant-bar i { display: block; min-width: 6px; border-radius: 999px; }
 .dashboard-page .lang-list li:has(.topic-name) { grid-template-columns: minmax(124px, 150px) 1fr 40px; }
+
+/* ---- Revenue & Usage KPI designs: area, split, versus, podium, columns, donut ---- */
+.dashboard-page .kpi-pad-end { margin-top: auto; padding-bottom: 14px; padding-top: 10px; }
+.dashboard-page .kpi-pad-grow { flex: 1; display: flex; align-items: center; padding-top: 8px; }
+
+/* area: smooth money line with a dot on the latest day */
+.dashboard-page .kpi-area { position: relative; height: 50px; }
+.dashboard-page .kpi-area svg { display: block; width: 100%; height: 100%; }
+.dashboard-page .kpi-area i { position: absolute; right: 10px; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; border: 2px solid #fff; box-sizing: content-box; transform: translate(50%, 0); }
+
+/* split: one bar cut into parts, each part named with its amount */
+.dashboard-page .kpi-split { width: 100%; }
+.dashboard-page .kpi-split-bar { display: flex; gap: 3px; height: 14px; border-radius: 999px; overflow: hidden; }
+.dashboard-page .kpi-split-bar i { display: block; border-radius: 999px; }
+.dashboard-page .kpi-split-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 9px; }
+.dashboard-page .kpi-split-legend > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: 11px; color: var(--muted); }
+.dashboard-page .kpi-split-legend > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 64px; }
+.dashboard-page .kpi-split-legend b { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.dashboard-page .kpi-split-legend em { font-style: normal; font-weight: 700; color: var(--text); white-space: nowrap; }
+
+/* versus: two amounts on the same scale */
+.dashboard-page .kpi-versus { display: flex; flex-direction: column; gap: 9px; width: 100%; }
+.dashboard-page .kpi-versus-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.dashboard-page .kpi-versus-head em { font-style: normal; font-weight: 700; font-size: 12.5px; color: var(--text); }
+.dashboard-page .kpi-versus-track { height: 9px; border-radius: 999px; background: rgba(41, 123, 85, 0.1); overflow: hidden; }
+.dashboard-page .kpi-versus-track i { display: block; height: 100%; border-radius: 999px; }
+
+/* podium: 2nd, 1st, 3rd */
+.dashboard-page .kpi-podium { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 8px; height: 92px; }
+.dashboard-page .kpi-podium > div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; gap: 3px; }
+.dashboard-page .kpi-podium-av { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; font-size: 9.5px; font-weight: 700; line-height: 1; flex: none; }
+.dashboard-page .kpi-podium i { display: flex; align-items: flex-start; justify-content: center; width: 100%; max-height: 52px; border-radius: 8px 8px 3px 3px; line-height: 1; }
+.dashboard-page .kpi-podium i b { margin-top: 4px; font-size: 11px; font-weight: 800; color: #fff; font-style: normal; }
+.dashboard-page .kpi-podium em { font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--text); white-space: nowrap; line-height: 1.2; }
+
+/* columns: one column per plan tier */
+.dashboard-page .kpi-columns { display: grid; grid-template-columns: repeat(4, 1fr); align-items: end; gap: 8px; height: 86px; }
+.dashboard-page .kpi-columns > div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; gap: 3px; }
+.dashboard-page .kpi-columns i { display: block; width: 100%; max-width: 34px; border-radius: 7px 7px 3px 3px; }
+.dashboard-page .kpi-columns em { font-style: normal; font-size: 10px; font-weight: 700; color: var(--text); white-space: nowrap; line-height: 1.1; }
+.dashboard-page .kpi-columns span { font-size: 10px; color: var(--muted); line-height: 1.1; white-space: nowrap; }
+
+/* donut: ring with the number inside, legend beside it */
+.dashboard-page .kpi-donut { display: flex; align-items: center; gap: 12px; width: 100%; }
+.dashboard-page .kpi-donut-ring { position: relative; flex: 0 1 92px; min-width: 64px; aspect-ratio: 1; }
+.dashboard-page .kpi-donut-ring svg { width: 100%; height: 100%; display: block; }
+.dashboard-page .kpi-donut-center { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(12px, 1.1vw, 16px); font-weight: 800; letter-spacing: -0.02em; color: var(--text); font-variant-numeric: tabular-nums; }
+.dashboard-page .kpi-donut-legend { flex: 1; min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: var(--muted); }
+.dashboard-page .kpi-donut-legend li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dashboard-page .kpi-donut-legend li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-page .kpi-donut-legend b { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.dashboard-page .kpi-donut-legend em { font-style: normal; font-weight: 700; color: var(--text); white-space: nowrap; }
+.dashboard-page .kpi--donut .kpi-delta { padding-bottom: 14px; padding-top: 4px; }
+
+/* zero state for the Revenue & Usage designs */
+.dashboard-page .kpi-split-bar i.is-empty { flex: 1; background: rgba(41, 123, 85, 0.12); }
+.dashboard-page .kpi-podium.is-empty .kpi-podium-av { background: rgba(41, 123, 85, 0.14); }
+.dashboard-page .kpi-podium.is-empty i { background: rgba(41, 123, 85, 0.12); }
+.dashboard-page .kpi-podium.is-empty i b { color: rgba(41, 123, 85, 0.45); }
+.dashboard-page .kpi-podium.is-empty em { color: var(--muted); }
+.dashboard-page .widget-empty { margin: 14px 0 0; text-align: center; font-size: 12.5px; color: var(--muted); }
