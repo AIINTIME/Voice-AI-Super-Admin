@@ -271,6 +271,20 @@ def test_detail_has_the_chat_the_links_and_the_remarks_and_hides_the_tenants_int
     assert (body["attachment_count"], body["message_count"]) == (2, 2)
 
 
+def test_detail_has_the_status_history_from_the_ticket_and_its_status_events(engine, app_client):
+    ticket = _ticket(engine, _tenant(engine))
+    first = app_client.get(f"/api/support/tickets/{ticket}").json()["history"]
+    assert [(h["status"], h["previous"]) for h in first] == [("open", None)]
+    for new in ("in-progress", "resolved", "open"):
+        assert app_client.patch(f"/api/support/tickets/{ticket}", json={"status": new}).status_code == 200
+    # A priority change is not a status step.
+    assert app_client.patch(f"/api/support/tickets/{ticket}", json={"priority": "urgent"}).status_code == 200
+    steps = app_client.get(f"/api/support/tickets/{ticket}").json()["history"]
+    assert [(h["status"], h["previous"]) for h in steps] == [("open", None), ("in-progress", "open"), ("resolved", "in-progress"), ("open", "resolved")]
+    assert all(h["by_type"] == "support" and h["by"] == ACTOR for h in steps[1:])
+    assert [h["at"] for h in steps] == sorted(h["at"] for h in steps)
+
+
 def test_an_unknown_or_badly_formed_ticket_id(app_client):
     assert app_client.get("/api/support/tickets/HH-9999").status_code == 404
     assert app_client.get("/api/support/tickets/abc").status_code == 422
