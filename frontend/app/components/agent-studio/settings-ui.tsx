@@ -51,6 +51,7 @@ export function SwitchRow({
   subRows,
   subColumns,
   className,
+  control,
 }: {
   icon: LucideIcon;
   name: string;
@@ -71,6 +72,8 @@ export function SwitchRow({
   subColumns?: boolean;
   /** Extra classes for the row, for example to make a tile span both columns of a grid. */
   className?: string;
+  /** Optional control drawn before the switch, for example the Edit or View picker of a module. */
+  control?: ReactNode;
 }) {
   const t = useT();
   return (
@@ -100,6 +103,7 @@ export function SwitchRow({
           <p className={cn("font-semibold text-ink", nested ? "text-[13.5px]" : "text-[14px]")}>{name}</p>
           {description && <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted">{description}</p>}
         </div>
+        {control}
         <span className="hidden w-[58px] shrink-0 text-right text-[12px] font-medium text-ink-muted xs:block">
           {checked ? t("superAdmin.agentStudio.state.on", "Enabled") : t("superAdmin.agentStudio.state.off", "Disabled")}
         </span>

@@ -370,7 +370,7 @@ def test_the_merge_revision_makes_the_audit_check_allow_every_action(make_databa
     from alembic.migration import MigrationContext
     from alembic.operations import Operations
 
-    from app.modules.tenants.models import AGENT_CONFIG_ACTIONS, ALL_ACTIONS, SUPPORT_ACTIONS
+    from app.modules.tenants.models import ACCESS_ACTIONS, AGENT_CONFIG_ACTIONS, ALL_ACTIONS, SUPPORT_ACTIONS
     from tests.conftest import LATER_MIGRATIONS, VERSIONS
 
     def allowed(c):
@@ -386,7 +386,7 @@ def test_the_merge_revision_makes_the_audit_check_allow_every_action(make_databa
     merge_path = VERSIONS / "r1d7f3a9c850_merge_kb_and_token_limit_heads.py"
     support_path = VERSIONS / "s2e8b4d6f071_sa_support_tickets_rebuild.py"
     # Everything except the merge and the revisions after it (support tickets and the ones that follow, which add their own audit actions:
-    # the support actions and agent_alloc_limits from the agent config revision).
+    # the support actions, agent_alloc_limits from the agent config revision, and access_level_changed from the access caps revision).
     after_support = LATER_MIGRATIONS[LATER_MIGRATIONS.index(support_path):]
     steps = [load_migration(p) for p in MIGRATIONS + LATER_MIGRATIONS if p != merge_path and p not in after_support]
     for step in steps:
@@ -400,7 +400,7 @@ def test_the_merge_revision_makes_the_audit_check_allow_every_action(make_databa
         with Operations.context(MigrationContext.configure(connection)):
             merge.upgrade()
     with fresh.connect() as c:
-        assert allowed(c) == set(ALL_ACTIONS) - set(SUPPORT_ACTIONS) - set(AGENT_CONFIG_ACTIONS)
+        assert allowed(c) == set(ALL_ACTIONS) - set(SUPPORT_ACTIONS) - set(AGENT_CONFIG_ACTIONS) - set(ACCESS_ACTIONS)
     with fresh.begin() as c:
         c.execute(text("INSERT INTO sa_audit_log (id, actor_email, action, created_at) VALUES (:i, 'a@b.c', 'llm_balance_updated', 1)"), {"i": str(uuid.uuid4())})
 
@@ -410,13 +410,13 @@ def test_the_merge_revision_makes_the_audit_check_allow_every_action(make_databa
             with Operations.context(MigrationContext.configure(connection)):
                 run()
     with fresh.connect() as c:
-        assert allowed(c) == set(ALL_ACTIONS) - set(SUPPORT_ACTIONS) - set(AGENT_CONFIG_ACTIONS)
+        assert allowed(c) == set(ALL_ACTIONS) - set(SUPPORT_ACTIONS) - set(AGENT_CONFIG_ACTIONS) - set(ACCESS_ACTIONS)
     # The support ticket revision then adds its four actions to whatever the check allows. The agent config revision, left out above, adds its own.
     with fresh.begin() as connection:
         with Operations.context(MigrationContext.configure(connection)):
             load_migration(support_path).upgrade()
     with fresh.connect() as c:
-        assert allowed(c) == set(ALL_ACTIONS) - set(AGENT_CONFIG_ACTIONS)
+        assert allowed(c) == set(ALL_ACTIONS) - set(AGENT_CONFIG_ACTIONS) - set(ACCESS_ACTIONS)
 
 
 def test_the_repo_has_one_alembic_head_after_the_merge():

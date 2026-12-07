@@ -25,7 +25,7 @@ MANIFEST: dict[str, tuple[str, ...] | tuple[str, str]] = {
     "POST /api/auth/logout": (NO_AUDIT, SIGN_IN),
     # tenants and modules
     "PATCH /api/tenants/{tenant_id}": ("status_changed", "password_generated", "password_regenerated", "password_emailed", "password_email_failed"),
-    "PUT /api/tenants/{tenant_id}/modules": ("page_enabled", "page_disabled"),
+    "PUT /api/tenants/{tenant_id}/modules": ("page_enabled", "page_disabled", "access_level_changed"),
     "PUT /api/tenants/{tenant_id}/kb-settings": ("kb_alloc_enabled", "kb_alloc_disabled", "kb_alloc_limits"),
     "PUT /api/tenants/{tenant_id}/agent-config": ("agent_alloc_limits",),
     # support tickets (raised by tenant admins in the tenant app)
