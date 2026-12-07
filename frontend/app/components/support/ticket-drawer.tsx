@@ -155,7 +155,13 @@ function TicketBody({
             </div>
             <div>
               <h4 className="mb-2 text-[14px] font-bold text-ink">{t("support.tickets.description", "Description")}</h4>
-              <p className="whitespace-pre-wrap break-words rounded-xl border border-ink/10 bg-[#F4F8F6] p-3.5 text-[13.5px] leading-relaxed text-ink-muted">{ticket.description}</p>
+              <textarea
+                readOnly
+                aria-label={t("support.tickets.description", "Description")}
+                value={ticket.description}
+                rows={7}
+                className="scrollbar-thin block min-h-[180px] w-full resize-y rounded-xl border border-ink/10 bg-[#F4F8F6] p-3.5 text-[13.5px] leading-relaxed text-ink-muted outline-none focus-visible:ring-2 focus-visible:ring-[#1E9E5A]/40"
+              />
             </div>
             <div>
               <h4 className="mb-2 text-[14px] font-bold text-ink">{t("support.tickets.attachment", "Attachment")}</h4>

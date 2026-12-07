@@ -4,9 +4,10 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Blocks, Bot, Building2, ChartNoAxesColumn, ChartPie, ChevronsLeft, ChevronsRight, Coins, Headset, LayoutDashboard, LayoutGrid, ScrollText, ShieldAlert, SlidersHorizontal, User, Wallet } from "lucide-react";
-import { FOUNDER_CLIENT_PORTFOLIO_PATH, FOUNDER_OVERVIEW_PATH, FOUNDER_PRODUCT_STRATEGY_PATH, FOUNDER_REVENUE_PATH, FOUNDER_RISKS_PATH, FOUNDER_UNIT_ECONOMICS_PATH, getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_AUDIT_LOGS_PATH, SUPER_ADMIN_MODULES_PATH, SUPER_ADMIN_PATH, SUPER_ADMIN_PROFILE_PATH, SUPER_ADMIN_SETTINGS_PATH, SUPER_ADMIN_SUPPORT_TICKETS_PATH, SUPER_ADMIN_TOKENS_PATH } from "@/app/common/lib/routes";
+import { Blocks, Bot, Building2, ChartNoAxesColumn, ChevronsLeft, ChevronsRight, Coins, Headset, LayoutDashboard, ScrollText, SlidersHorizontal, User } from "lucide-react";
+import { FOUNDER_REVENUE_PATH, getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_AUDIT_LOGS_PATH, SUPER_ADMIN_MODULES_PATH, SUPER_ADMIN_PATH, SUPER_ADMIN_PROFILE_PATH, SUPER_ADMIN_SETTINGS_PATH, SUPER_ADMIN_SUPPORT_TICKETS_PATH, SUPER_ADMIN_TOKENS_PATH } from "@/app/common/lib/routes";
 import { useT } from "@/app/common/lib/i18n/language-provider";
+import { useSidebarCollapseRequested } from "@/app/components/dashboard/sidebar-collapse";
 import { cn } from "@/app/common/lib/utils";
 
 /** Sidebar of the Super Admin dashboard: same look as the app sidebar (shared glass and nav-item styles), its own short
@@ -14,7 +15,10 @@ import { cn } from "@/app/common/lib/utils";
 export function SuperAdminSidebar() {
   const pathname = getSuperAdminPathname(usePathname(), useSearchParams().get("view"));
   const t = useT();
-  const [collapsed, setCollapsed] = useState(false);
+  const [userCollapsed, setCollapsed] = useState(false);
+  // The Dashboard folds the sidebar while its Add KPI panel is open; the sidebar then goes back to the user's own choice.
+  const foldRequested = useSidebarCollapseRequested();
+  const collapsed = userCollapsed || foldRequested;
   const toggleLabel = collapsed ? t("sidebar.expand", "Expand sidebar") : t("sidebar.collapse", "Collapse");
   const sections = [
     {
@@ -24,12 +28,7 @@ export function SuperAdminSidebar() {
     {
       title: t("sidebar.section.founder", "Founders Section"),
       items: [
-        { label: t("sidebar.nav.founderOverview", "Founder Overview"), href: FOUNDER_OVERVIEW_PATH, icon: LayoutGrid },
         { label: t("sidebar.nav.revenueUsage", "Revenue & Usage"), href: FOUNDER_REVENUE_PATH, icon: ChartNoAxesColumn },
-        { label: t("sidebar.nav.unitEconomics", "Unit Economics"), href: FOUNDER_UNIT_ECONOMICS_PATH, icon: Wallet },
-        { label: t("sidebar.nav.clientPortfolio", "Client Portfolio"), href: FOUNDER_CLIENT_PORTFOLIO_PATH, icon: Building2 },
-        { label: t("sidebar.nav.productStrategy", "Product & Strategy"), href: FOUNDER_PRODUCT_STRATEGY_PATH, icon: ChartPie },
-        { label: t("sidebar.nav.risksWatchlist", "Risks & Watchlist"), href: FOUNDER_RISKS_PATH, icon: ShieldAlert },
       ],
     },
     {
@@ -55,8 +54,7 @@ export function SuperAdminSidebar() {
     },
   ];
   // The Dashboard link is exact; Agent Config keeps itself highlighted on any page below it.
-  // Founder Overview is exact too: its path is the start of every other Founder path.
-  const isActive = (href: string) => (href === SUPER_ADMIN_PATH || href === FOUNDER_OVERVIEW_PATH ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
+  const isActive = (href: string) => (href === SUPER_ADMIN_PATH ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
 
   return (
     <aside
