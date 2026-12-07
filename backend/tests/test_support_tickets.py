@@ -285,6 +285,33 @@ def test_detail_has_the_status_history_from_the_ticket_and_its_status_events(eng
     assert [h["at"] for h in steps] == sorted(h["at"] for h in steps)
 
 
+def test_status_changes_written_by_the_tenant_app_are_in_the_history_too(engine, app_client):
+    """The tenant app writes the kind 'status' (a change of its own, or the reopen after a reply). This app writes 'status_changed'. Both are steps."""
+    ticket = _ticket(engine, _tenant(engine))
+    uid = _uuid(engine, ticket)
+
+    def event(kind, actor, actor_type, old, new, at):
+        with engine.begin() as c:
+            c.execute(
+                text(
+                    "INSERT INTO support_ticket_events (ticket_id, tenant_id, actor, actor_type, kind, from_value, to_value, created_at) "
+                    "SELECT id, tenant_id, :a, :t, :k, :f, :v, CAST(:at AS timestamptz) FROM support_tickets WHERE id = :i"
+                ),
+                {"i": uid, "a": actor, "t": actor_type, "k": kind, "f": old, "v": new, "at": at},
+            )
+
+    event("status_changed", "Support", "support", "open", "resolved", "2026-12-01 10:00:00+00")
+    event("status", "Asha", "tenant", "resolved", "open", "2026-12-01 11:00:00+00")  # the tenant replied, the ticket reopened
+    event("priority", "Asha", "tenant", "medium", "high", "2026-12-01 11:30:00+00")  # not a status step
+    event("created", "Asha", "tenant", None, "medium", "2026-12-01 09:00:00+00")  # not a status step
+    event("status", "Asha", "tenant", "open", None, "2026-12-01 12:00:00+00")  # no new value: skipped
+    steps = app_client.get(f"/api/support/tickets/{ticket}").json()["history"]
+    assert [(h["status"], h["previous"], h["by"], h["by_type"]) for h in steps] == [
+        ("open", None, steps[0]["by"], "tenant"), ("resolved", "open", "Support", "support"), ("open", "resolved", "Asha", "tenant")
+    ]
+    assert [h["at"] for h in steps] == sorted(h["at"] for h in steps)
+
+
 def test_an_unknown_or_badly_formed_ticket_id(app_client):
     assert app_client.get("/api/support/tickets/HH-9999").status_code == 404
     assert app_client.get("/api/support/tickets/abc").status_code == 422
