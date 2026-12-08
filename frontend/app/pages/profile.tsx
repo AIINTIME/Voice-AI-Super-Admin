@@ -591,7 +591,7 @@ export default function ProfilePage() {
             </div>
             <ul className="flex flex-1 flex-col">
               <InfoRow icon={<Calendar size={16} />} label={t("superAdmin.profile.memberSince", "Member Since")}>
-                {profile ? formatDate(profile.account_created_on) : "…"}
+                {profile ? (profile.account_created_on ? formatDate(profile.account_created_on) : "–") : "…"}
               </InfoRow>
               <InfoRow icon={<KeyRound size={16} />} label={t("superAdmin.profile.lastSignIn", "Last Sign In")}>
                 {SAMPLE_ACCOUNT.lastSignIn}

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronRight, House, Search } from "lucide-react";
 import { AccountMenu } from "@/app/components/layout/account-menu";
+import { RightDock } from "@/app/components/dashboard/right-dock";
 import { LanguageMenu } from "@/app/components/layout/language-menu";
 import { NotificationMenu } from "@/app/components/layout/notification-menu";
 import { cn } from "@/app/common/lib/utils";
@@ -53,17 +54,21 @@ function TopSearch({ className }: { className?: string }) {
 }
 
 /** The Super Admin top bar: on the left the admin picker (instead of the admin dashboard's search box), or the page's own
- *  heading where PAGE_HEADINGS has one, then language, notifications and the account menu. The left side is empty on the
- *  Super Admin's own Dashboard, which has no admin in focus. */
+ *  heading where PAGE_HEADINGS has one, then language, notifications and the account menu. The Dashboard has no admin in
+ *  focus, so its left side is the search box. */
 function SuperAdminTopBar() {
   const pathname = getSuperAdminPathname(usePathname(), useSearchParams().get("view"));
   const t = useT();
   return (
     <div className="flex min-h-[62px] shrink-0 items-center justify-between gap-3 pb-2.5 pr-0.5">
       {pathname === SUPER_ADMIN_PATH ? (
-        <span />
+        // The Dashboard has no admin in focus, so the top bar holds just the search.
+        <TopSearch />
       ) : pathname === FOUNDER_CLIENT_PORTFOLIO_PATH ? (
         // The trail for this page sits inside the page header; the top bar holds a full-width search.
+        <TopSearch />
+      ) : pathname === FOUNDER_REVENUE_PATH ? (
+        // Revenue & Usage has no trail; the top bar holds just the search.
         <TopSearch />
       ) : FOUNDER_PATHS.includes(pathname) ? (
         <FounderBreadcrumb current={t(`founder.crumb.${pathname}`, FOUNDER_CRUMBS[pathname])} extra={FOUNDER_EXTRA_CRUMB[pathname]} />
@@ -86,7 +91,11 @@ export function SuperAdminFrame({ children }: { children: ReactNode }) {
   return (
     <main data-modal-area className="relative z-10 flex min-h-screen min-w-0 flex-1 flex-col p-3 pl-3.5">
       <SuperAdminTopBar />
-      <div className="glass-shell relative flex flex-1 flex-col">{children}</div>
+      {/* The right-hand slot (the Dashboard's Add KPI panel) sits beside the shell, under the top bar, so the top bar keeps its full width. Empty, it takes no space. */}
+      <div className="flex min-h-0 flex-1">
+        <div className="glass-shell relative flex min-w-0 flex-1 flex-col">{children}</div>
+        <RightDock />
+      </div>
     </main>
   );
 }

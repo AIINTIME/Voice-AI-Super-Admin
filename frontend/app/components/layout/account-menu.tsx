@@ -35,7 +35,7 @@ export function AccountMenu() {
       setPhotoMissing(false);
       setPhotoVersion(Date.now());
       request<SaProfile>("/profile")
-        .then((p) => live && setAccount({ name: p.full_name, roleLabel: p.role }))
+        .then((p) => live && setAccount({ name: p.full_name || p.email, roleLabel: p.role }))
         .catch(() => undefined);
     };
     if (sessionStorage.getItem("hi_hello_access_token")) load();
