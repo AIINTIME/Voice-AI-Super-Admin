@@ -10,6 +10,7 @@ const PROVIDER_LOGOS: Record<string, string> = {
   // grok.svg is the xAI Grok mark, used for Groq at the Super Admin's request. Replace it with groq.svg when the Groq logo is added.
   Groq: "grok",
   OpenRouter: "openrouter",
+  DeepSeek: "deepseek-logo-icon",
   Sarvam: "sarvam",
   Inworld: "inworld",
   Deepgram: "deepgram",
@@ -39,8 +40,11 @@ function Monogram({ name }: { name: string }) {
   );
 }
 
+/** The name is typed by the Super Admin, so "Deepseek" and "DeepSeek" must both find the logo. */
+const LOGOS_BY_LOWER_NAME = new Map(Object.entries(PROVIDER_LOGOS).map(([key, file]) => [key.toLowerCase(), file]));
+
 export function ProviderIcon({ name }: { name: string }) {
-  const logo = PROVIDER_LOGOS[name];
+  const logo = LOGOS_BY_LOWER_NAME.get(name.trim().toLowerCase());
   if (!logo) return <Monogram name={name} />;
   // The provider's name is printed next to the tile, so the logo itself is decorative (empty alt).
   return <Image src={`/additional-logos/${logo}.svg`} alt="" width={28} height={28} unoptimized className="h-7 w-7 object-contain" />;
