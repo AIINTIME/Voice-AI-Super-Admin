@@ -28,14 +28,14 @@ export function LanguageMenu() {
   }, [open]);
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="sm:relative" ref={ref}>
       <button type="button" className={pillBtn} aria-label="Language" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Globe size={18} />
-        <span className="text-[13.5px] font-medium text-ink">{localeLabels[locale].replace(/\s*\(.*\)$/, "")}</span>
+        <span className="hidden text-[13.5px] font-medium text-ink sm:inline">{localeLabels[locale].replace(/\s*\(.*\)$/, "")}</span>
         <ChevronDown size={14} />
       </button>
       {open && (
-        <ul className="absolute right-0 top-full z-50 mt-1.5 min-w-[180px] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl" role="menu">
+        <ul className="absolute right-0 top-full z-50 mt-1.5 min-w-[min(180px,calc(100vw-6rem))] max-w-[calc(100vw-6rem)] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl" role="menu">
           {languageOptions.map((opt) => (
             <li key={opt.value} role="none">
               <button

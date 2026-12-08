@@ -21,7 +21,7 @@ export function NotificationMenu() {
   }, [open]);
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="sm:relative" ref={ref}>
       <button
         type="button"
         className={iconBtn}
@@ -34,7 +34,7 @@ export function NotificationMenu() {
       </button>
       {open && (
         <div
-          className="absolute right-0 top-full z-50 mt-1.5 w-[320px] rounded-[14px] border border-white bg-white/95 p-1.5 shadow-glass-lg backdrop-blur-2xl"
+          className="absolute right-0 top-full z-50 mt-1.5 w-[320px] max-w-[calc(100vw-6rem)] rounded-[14px] border border-white bg-white/95 p-1.5 shadow-glass-lg backdrop-blur-2xl"
           role="menu"
         >
           <p className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-muted">Notifications</p>

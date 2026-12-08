@@ -21,7 +21,7 @@ export function SettingsCard({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-white bg-white/70 p-5 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
+    <section className="rounded-2xl border border-white bg-white/70 p-3.5 shadow-[0_6px_18px_rgba(41,123,85,0.07)] sm:p-5">
       <div className="flex items-start gap-3.5">
         <span className="glass-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
           <Icon size={19} strokeWidth={2} />
@@ -68,7 +68,7 @@ export function SwitchRow({
   nested?: boolean;
   /** Sub-options of this row, as SwitchRow items with `nested`. They are drawn under it, indented, joined by a line. */
   subRows?: ReactNode;
-  /** Lay the sub-options out in two columns (from the md breakpoint) instead of one divided list. Use with `tile` sub-options. */
+  /** Lay the sub-options out in as many equal columns as fit (19rem to 28.5rem each), so each tile stays wide enough to read instead of one divided list. Use with `tile` sub-options. */
   subColumns?: boolean;
   /** Extra classes for the row, for example to make a tile span both columns of a grid. */
   className?: string;
@@ -79,17 +79,19 @@ export function SwitchRow({
   return (
     <li
       className={cn(
+        // min-w-0: as a grid item the row may shrink to its track instead of growing to fit its content.
+        "min-w-0",
         tile
           ? nested
             ? "rounded-xl border border-white bg-white/70 px-3.5 py-2.5"
-            : "rounded-xl border border-white bg-white/60 px-4 py-3"
+            : "rounded-xl border border-white bg-white/60 px-3 py-3 sm:px-4"
           : nested
             ? "py-2.5"
             : "py-3 first:pt-0 last:pb-0",
         className
       )}
     >
-      <div className="flex items-center gap-3.5">
+      <div className={cn("flex items-center gap-3.5", tile && "flex-wrap gap-y-2")}>
         <span
           className={cn(
             "flex shrink-0 items-center justify-center border border-white bg-white/80 text-accent-violet-600 transition-opacity",
@@ -99,7 +101,7 @@ export function SwitchRow({
         >
           <Icon size={nested ? 15 : 17} strokeWidth={2} />
         </span>
-        <div className={cn("min-w-0 flex-1 transition-opacity", !checked && "opacity-60")}>
+        <div className={cn("min-w-0 flex-1 transition-opacity", tile && "basis-28", !checked && "opacity-60")}>
           <p className={cn("font-semibold text-ink", nested ? "text-[13.5px]" : "text-[14px]")}>{name}</p>
           {description && <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted">{description}</p>}
         </div>
@@ -113,8 +115,10 @@ export function SwitchRow({
         // The line starts under the middle of the parent's icon (the icon is 36px wide), so the sub-options read as its children.
         <ul
           className={cn(
-            "ml-[18px] mt-3 border-l-2 border-accent-violet-500/20 pl-5",
-            subColumns ? "grid gap-3 md:grid-cols-2" : "divide-y divide-ink/10"
+            "ml-2 mt-3 border-l-2 border-accent-violet-500/20 pl-2 sm:ml-[18px] sm:pl-5",
+            // Tracks are 19rem to 28.5rem and fill the room there is: the same width for every card, and never wider than the tile.
+            // items-start: opening one tile does not stretch its neighbour.
+            subColumns ? "grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),28.5rem))] items-start gap-3" : "divide-y divide-ink/10"
           )}
         >
           {subRows}

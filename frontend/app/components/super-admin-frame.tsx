@@ -46,7 +46,7 @@ export function FounderBreadcrumb({ current, extra, home = true }: { current: st
 function TopSearch({ className }: { className?: string }) {
   const t = useT();
   return (
-    <label className={cn("glass-pill flex h-[46px] min-w-0 items-center gap-3 rounded-full px-4 text-ink-muted focus-within:ring-2 focus-within:ring-[#1E9E5A]/40", className ?? "flex-1")}>
+    <label className={cn("glass-pill flex h-[46px] min-w-[min(14rem,100%)] items-center gap-3 rounded-full px-4 text-ink-muted focus-within:ring-2 focus-within:ring-[#1E9E5A]/40", className ?? "flex-1")}>
       <Search size={18} strokeWidth={2} aria-hidden="true" className="shrink-0" />
       <input type="search" aria-label={t("founder.search", "Search")} placeholder={t("founder.search.placeholder", "Search tenants, agents, calls")} className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-muted" />
     </label>
@@ -60,7 +60,7 @@ function SuperAdminTopBar() {
   const pathname = getSuperAdminPathname(usePathname(), useSearchParams().get("view"));
   const t = useT();
   return (
-    <div className="flex min-h-[62px] shrink-0 items-center justify-between gap-3 pb-2.5 pr-0.5">
+    <div className="flex min-h-[62px] shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-2.5 pr-0.5">
       {pathname === SUPER_ADMIN_PATH ? (
         // The Dashboard has no admin in focus, so the top bar holds just the search.
         <TopSearch />
@@ -76,7 +76,8 @@ function SuperAdminTopBar() {
         // The tenant picker sits in the page header (TopBar center); the top bar holds the search.
         <TopSearch />
       )}
-      <div className="flex shrink-0 items-center gap-2.5">
+      <div className="relative ml-auto flex shrink-0 items-center gap-2.5">
+        {/* relative: below sm the three menus open from this block, not from their own small buttons, so they stay inside the window. */}
         <LanguageMenu />
         <NotificationMenu />
         <span className="hidden h-7 w-px bg-accent-violet-500/20 lg:block" aria-hidden="true" />
@@ -89,7 +90,7 @@ function SuperAdminTopBar() {
 /** The area right of the Super Admin sidebar: its top bar, then the rounded glass content shell (same shell as AppFrame). Dialogs centre on it (data-modal-area). */
 export function SuperAdminFrame({ children }: { children: ReactNode }) {
   return (
-    <main data-modal-area className="relative z-10 flex min-h-screen min-w-0 flex-1 flex-col p-3 pl-3.5">
+    <main data-modal-area className="relative z-10 flex min-h-screen min-w-0 flex-1 flex-col p-3 pl-3.5 max-sm:p-2 max-sm:pl-2.5">
       <SuperAdminTopBar />
       {/* The right-hand slot (the Dashboard's Add KPI panel) sits beside the shell, under the top bar, so the top bar keeps its full width. Empty, it takes no space. */}
       <div className="flex min-h-0 flex-1">

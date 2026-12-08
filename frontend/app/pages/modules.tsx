@@ -63,6 +63,8 @@ export default function ModulesPage() {
   /** The popup after a Save. Success closes itself after a few seconds. A failure stays until it is closed. */
   const [toast, setToast] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   /** The in-app question shown before something that loses access or unsaved work. Null when none is open. */
+  /** The one sub-page that is open (Agents, Tools, ...), by key. Only one at a time keeps the page height steady. Null when all are closed. */
+  const [openSubPage, setOpenSubPage] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ title: string; body: string; items?: string[]; confirmLabel: string; onConfirm: () => void } | null>(null);
 
   useEffect(() => {
@@ -150,6 +152,7 @@ export default function ModulesPage() {
     setLevelDraft({});
     setError(null);
     setToast(null);
+    setOpenSubPage(null);
     setLoading(true);
     setTenantId(id);
   };
@@ -285,6 +288,8 @@ export default function ModulesPage() {
           effectiveOf={effectiveOf}
           onChange={setLevel}
           disabled={locked}
+          open={openSubPage === subPage.key}
+          onToggle={() => setOpenSubPage((current) => (current === subPage.key ? null : subPage.key))}
         />
       )),
       ...(orphans.length > 0
@@ -323,8 +328,8 @@ export default function ModulesPage() {
         center={picker}
         actions={<PermissionActions dirty={dirty} atDefaults={atDefaults} savedThisSession={savedOnce && !dirty} onReset={reset} onSave={requestSave} disabled={locked} />}
       />
-      <section aria-label={t("superAdmin.modules.label", "Module access")} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">
-        <div className="flex flex-col gap-4">
+      <section aria-label={t("superAdmin.modules.label", "Module access")} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4">
+        <div className="flex flex-col gap-3 sm:gap-4">
           {error && (
             <p role="alert" className="rounded-2xl border border-status-danger/30 bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">
               {error}
@@ -356,7 +361,10 @@ export default function ModulesPage() {
                     </Tag>
                   }
                 >
-                  <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {/* auto-fill tracks of 18.5rem at least: as many columns as fit the room that is really there (not the window width, which the
+                      sidebar and margins eat), and a tile never gets narrower than its controls need. The track minimum is capped at 100% so one
+                      column always fits a phone. */}
+                  <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18.5rem),1fr))] gap-3 sm:gap-4">
                     {group.modules.map((module) => {
                       const pageKey = pageKeyOf(module.id);
                       const items = server.pages.find((p) => p.key === pageKey)?.items ?? [];
@@ -373,7 +381,7 @@ export default function ModulesPage() {
                           onChange={(next) => change(module.id, next)}
                           disabled={locked || !known(module.id)}
                           lockedHint={lockedHint}
-                          className={showItems ? "md:col-span-2 xl:col-span-3" : undefined}
+                          className={showItems ? "col-span-full" : undefined}
                           control={
                             isOn(module.id) && known(module.id) ? (
                               <LevelPicker

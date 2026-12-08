@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -10,15 +10,31 @@ import { useT } from "@/app/common/lib/i18n/language-provider";
 import { useSidebarCollapseRequested } from "@/app/components/dashboard/sidebar-collapse";
 import { cn } from "@/app/common/lib/utils";
 
+/** True below the lg breakpoint (1024px), where the sidebar starts as its icon rail so the page keeps the room. */
+const COMPACT_QUERY = "(max-width: 1023.98px)";
+function useCompactScreen(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(COMPACT_QUERY);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(COMPACT_QUERY).matches,
+    () => false
+  );
+}
+
 /** Sidebar of the Super Admin dashboard: same look as the app sidebar (shared glass and nav-item styles), its own short
  *  menu. Add entries here as the Super Admin pages are built. */
 export function SuperAdminSidebar() {
   const pathname = getSuperAdminPathname(usePathname(), useSearchParams().get("view"));
   const t = useT();
-  const [userCollapsed, setCollapsed] = useState(false);
+  // null until the user presses the toggle: until then the sidebar follows the screen (rail below lg, full from lg up).
+  const [userCollapsed, setCollapsed] = useState<boolean | null>(null);
+  const compact = useCompactScreen();
   // The Dashboard folds the sidebar while its Add KPI panel is open; the sidebar then goes back to the user's own choice.
   const foldRequested = useSidebarCollapseRequested();
-  const collapsed = userCollapsed || foldRequested;
+  const collapsed = (userCollapsed ?? compact) || foldRequested;
   const toggleLabel = collapsed ? t("sidebar.expand", "Expand sidebar") : t("sidebar.collapse", "Collapse");
   const sections = [
     {
@@ -60,7 +76,8 @@ export function SuperAdminSidebar() {
     <aside
       className={cn(
         "glass-sidebar sticky top-3 z-20 my-3 ml-3 flex self-start h-[calc(100vh-24px)] shrink-0 flex-col px-3 pb-3 pt-4 transition-[width] duration-300 ease-soft",
-        collapsed ? "w-[76px]" : "w-[252px]"
+        // On a phone the rail is narrower still, so the page keeps most of the width.
+        collapsed ? "w-[76px] max-sm:ml-2 max-sm:w-[56px] max-sm:px-2" : "w-[252px]"
       )}
     >
       <div className={cn("flex min-h-[56px] shrink-0 items-center justify-between gap-1.5 px-1 pb-4", collapsed && "justify-center pb-3")}>
@@ -71,8 +88,8 @@ export function SuperAdminSidebar() {
         )}
         <button
           type="button"
-          onClick={() => setCollapsed((c) => !c)}
-          className={cn("sidebar-toggle", collapsed && "!h-10 !w-10")}
+          onClick={() => setCollapsed(!collapsed)}
+          className={cn("sidebar-toggle", collapsed && "!h-10 !w-10 max-sm:!h-9 max-sm:!w-9")}
           aria-label={toggleLabel}
           aria-expanded={!collapsed}
           title={toggleLabel}

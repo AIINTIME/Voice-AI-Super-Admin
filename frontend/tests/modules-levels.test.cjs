@@ -136,10 +136,14 @@ test("a View sub-page applies View to its own buttons and to no other sub-page's
 
 test("the collapsible row shows the count, starts closed, and lists Tabs and Buttons only when it has them", () => {
   const group = read("app/components/modules/subpage-group.tsx");
-  assert.match(group, /useState\(false\)/, "a sub-page row must start closed");
+  const page = read("app/pages", "modules.tsx");
+  // The page owns which row is open: none at the start, and opening one closes the other, so the page never grows by more than one panel.
+  assert.match(page, /useState<string \| null>\(null\)/, "no sub-page row may be open at the start");
+  assert.match(page, /current === subPage\.key \? null : subPage\.key/, "opening a row must replace the one that is open");
   assert.match(group, /aria-expanded=\{open\}/);
   assert.ok(group.includes('"at View"'), "the closed row must show how many are at View");
-  assert.ok(group.includes("items.length > 0 &&"), "an empty group must not be drawn");
+  const panel = read("app/components/modules/option-panel.tsx");
+  assert.ok(panel.includes("group.items.length > 0"), "an empty group must not be drawn");
   assert.ok(group.includes("expandable"), "a sub-page with nothing under it has nothing to open");
 });
 

@@ -78,7 +78,7 @@ export function AccountMenu() {
   }
 
   return (
-    <div ref={menuRef} className="relative">
+    <div ref={menuRef} className="sm:relative">
       <button
         type="button"
         className="flex items-center gap-3 rounded-2xl px-1.5 py-1 transition-colors hover:bg-white/45 focus-visible:bg-white/55"
@@ -102,7 +102,7 @@ export function AccountMenu() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 min-w-[210px] rounded-2xl border border-white bg-white/95 p-2 shadow-[0_16px_40px_rgba(41,123,85,0.2)] backdrop-blur-2xl" role="menu">
+        <div className="absolute right-0 top-full z-50 mt-2 min-w-[min(210px,calc(100vw-6rem))] max-w-[calc(100vw-6rem)] rounded-2xl border border-white bg-white/95 p-2 shadow-[0_16px_40px_rgba(41,123,85,0.2)] backdrop-blur-2xl" role="menu">
           <div className="border-b border-ink/10 px-3 py-2.5">
             <p className="text-[13px] font-semibold text-ink">{account?.name}</p>
             <p className="text-[12px] text-ink-muted">{account?.roleLabel}</p>
