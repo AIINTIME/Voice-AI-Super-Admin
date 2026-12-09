@@ -6,6 +6,7 @@ test touches the real bucket.
 """
 
 import json
+from datetime import datetime, timezone
 
 import pytest
 from sqlalchemy import text
@@ -287,7 +288,8 @@ def test_detail_has_the_status_history_from_the_ticket_and_its_status_events(eng
 
 def test_status_changes_written_by_the_tenant_app_are_in_the_history_too(engine, app_client):
     """The tenant app writes the kind 'status' (a change of its own, or the reopen after a reply). This app writes 'status_changed'. Both are steps."""
-    ticket = _ticket(engine, _tenant(engine))
+    # Raised before the hand-made events below (all dated 2026-12-01). Left to now(), the "ticket raised" step would sort last.
+    ticket = _ticket(engine, _tenant(engine), created_at=datetime(2026, 12, 1, 8, 0, tzinfo=timezone.utc))
     uid = _uuid(engine, ticket)
 
     def event(kind, actor, actor_type, old, new, at):
