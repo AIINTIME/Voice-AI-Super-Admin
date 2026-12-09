@@ -17,7 +17,7 @@ import type { AccessLevel, TenantItem } from "@/app/components/tenants/modules-a
  *
  * Whether the row is open is decided by the page (`open`, `onToggle`), so only one sub-page is open at a time and the page can never
  * grow by more than one panel. The panel (see OptionPanel) has a height limit taken from the viewport, scrolls inside, and has a search
- * field above the rows when there are many. Every card has the same width (28.5rem at most, the full column on a phone), open or closed.
+ * field above the rows when there are many. Every card has the same width (its share of the row, the full column on a phone), open or closed.
  *
  * A child can never be higher than its parent: under a View sub-page (or a View module) its tabs and buttons are locked at View.
  */
@@ -83,7 +83,7 @@ export function SubPageGroup({
 
   return (
     // min-w-0: the card keeps the width of its grid column, whatever is inside it.
-    <li ref={card} className="w-full min-w-0 max-w-[28.5rem] scroll-mb-4 rounded-xl border border-white bg-white/50 px-2.5 py-2.5 sm:px-3.5">
+    <li ref={card} className="w-full min-w-0 scroll-mb-4 rounded-xl border border-white bg-white px-2.5 py-2.5 sm:px-3.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {expandable ? (
           <button

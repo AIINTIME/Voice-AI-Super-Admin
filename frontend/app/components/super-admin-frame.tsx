@@ -60,7 +60,10 @@ function SuperAdminTopBar() {
   const pathname = getSuperAdminPathname(usePathname(), useSearchParams().get("view"));
   const t = useT();
   return (
-    <div className="flex min-h-[62px] shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-2.5 pr-0.5">
+    // sticky: the bar stays at the top of the window while the page scrolls under it. The negative top margin and the matching padding
+    // give back the space of the frame's own padding, so the bar sits where it did and nothing shows above it once it sticks.
+    // The soft background, fading out at its lower edge, keeps the cards that pass under it from showing through the search box.
+    <div className="sticky top-0 z-40 -mx-3 -mt-3 flex min-h-[62px] shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-[linear-gradient(to_bottom,rgba(228,242,234,0.97)_calc(100%_-_12px),rgba(228,242,234,0)_100%)] px-3 pb-2.5 pt-3 backdrop-blur-md max-sm:-mx-2 max-sm:-mt-2 max-sm:px-2 max-sm:pt-2">
       {pathname === SUPER_ADMIN_PATH ? (
         // The Dashboard has no admin in focus, so the top bar holds just the search.
         <TopSearch />

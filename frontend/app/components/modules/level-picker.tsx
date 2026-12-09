@@ -39,7 +39,7 @@ export function LevelPicker({
       role="radiogroup"
       aria-label={label}
       title={locked ? lockedHint : undefined}
-      className={cn("inline-flex shrink-0 rounded-full border border-white bg-white/80 p-0.5 text-[12px] font-semibold", off && "opacity-60")}
+      className={cn("inline-flex shrink-0 rounded-full border border-ink/10 bg-base p-0.5 text-[12px] font-semibold", off && "opacity-60")}
     >
       {choices.map((choice) => {
         const selected = value === choice.id;
