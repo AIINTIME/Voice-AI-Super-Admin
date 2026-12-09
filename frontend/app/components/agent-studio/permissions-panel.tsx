@@ -72,9 +72,9 @@ export function PermissionsPanel({
   return (
     <section
       aria-label={t("superAdmin.agentStudio.permissions.title", "Agent Studio permissions")}
-      className="scrollbar-thin viewport-fit-scroll min-h-0 flex-1 overflow-y-auto pb-4 pl-4 pr-2 pt-1"
+      className="scrollbar-thin viewport-fit-scroll min-h-0 flex-1 overflow-y-auto pb-4 pt-1 max-sm:px-2.5 sm:pl-4 sm:pr-2"
     >
-      <div className="flex flex-col gap-4">
+      <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-4">
         {showTenantNotice && <InactiveTenantNotice />}
         <div role="tabpanel" id={tabPanelId(AGENT_STUDIO_TABS_ID, tab)} aria-labelledby={tabButtonId(AGENT_STUDIO_TABS_ID, tab)} className="flex flex-col gap-4">
           {/* Agent Config: how many agents and versions. Live: the card is built by the page from the database. */}
@@ -106,7 +106,7 @@ export function PermissionsPanel({
 
               {/* STT and TTS. The sample cards sit side by side (two tall single-column cards, stacked on a narrow screen). The real STT
                   card has a provider list and a model list, so with it the two cards stack at full width. */}
-              <div className={sttCard || ttsCard ? "flex flex-col gap-4" : "grid gap-4 lg:grid-cols-2"}>
+              <div className={sttCard || ttsCard ? "grid items-start gap-4 min-[1900px]:grid-cols-2 [&>*]:min-w-0" : "grid gap-4 lg:grid-cols-2"}>
                 {sttCard ?? (
                 <SettingsCard
                   icon={Mic}

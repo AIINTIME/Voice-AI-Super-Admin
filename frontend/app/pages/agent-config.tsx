@@ -435,12 +435,13 @@ export default function AgentConfigPage() {
   const picker = <TenantSwitcher items={tenantItems(tenants, t("superAdmin.tenants.profile.notSet", "Not set"))} value={tenantId} onChange={pickTenant} loading={tenantsLoading} label={t("superAdmin.modules.chooseTenant", "Choose a tenant")} />;
 
   return (
-    <div className="viewport-fit flex min-h-0 flex-1 flex-col">
+    <div className="viewport-fit-roomy flex min-h-0 flex-1 flex-col">
       <TopBar
         title={t("superAdmin.agentStudio.title", "Studio Controls")}
         subtitle={t("superAdmin.agentStudio.subtitle", "Control what each admin can use in Agent Studio.")}
         icon={<SlidersHorizontal size={22} strokeWidth={2} />}
         center={picker}
+        rightClassName="w-full sm:w-auto sm:max-w-full sm:shrink-0"
         actions={
           <PermissionActions
             dirty={dirty}
@@ -453,12 +454,12 @@ export default function AgentConfigPage() {
         }
       />
       {error && (
-        <p role="alert" className="mx-4 mt-4 rounded-2xl border border-status-danger/30 bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">
+        <p role="alert" className="mx-2.5 mt-3 rounded-2xl border border-status-danger/30 sm:mx-4 sm:mt-4 bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">
           {error}
         </p>
       )}
       {suspended && (
-        <div role="status" className="mx-4 mt-4 flex items-start gap-2.5 rounded-2xl border border-status-warning/30 bg-status-warning-bg/70 px-4 py-3 text-[13px] leading-snug text-ink">
+        <div role="status" className="mx-2.5 mt-3 flex items-start gap-2.5 rounded-2xl border border-status-warning/30 sm:mx-4 sm:mt-4 bg-status-warning-bg/70 px-4 py-3 text-[13px] leading-snug text-ink">
           <PowerOff size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-status-warning-text" />
           <span>{t("superAdmin.agentStudio.llm.suspendedNotice", "This tenant is switched off. Its options are locked. Switch it on in Manage Tenants to change them.")}</span>
         </div>
@@ -466,8 +467,8 @@ export default function AgentConfigPage() {
       {tenantId && (
         <>
           {/* pb-4: the cards scroll under this bar, so the gap below the tabs stays when they are scrolled. */}
-          <div className="shrink-0 px-4 pb-4 pt-4">
-            <PillTabs tabs={tabs} value={tab} onChange={setTab} label={t("superAdmin.agentStudio.tabs.label", "Agent Studio sections")} idPrefix={AGENT_STUDIO_TABS_ID} />
+          <div className="shrink-0 px-2.5 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4">
+            <PillTabs compact className="mx-auto max-w-[1760px] max-sm:grid max-sm:grid-cols-2" tabs={tabs} value={tab} onChange={setTab} label={t("superAdmin.agentStudio.tabs.label", "Agent Studio sections")} idPrefix={AGENT_STUDIO_TABS_ID} />
           </div>
           {/* key: a new tenant starts the limit boxes from that tenant's values, not from half-typed text. */}
           <PermissionsPanel

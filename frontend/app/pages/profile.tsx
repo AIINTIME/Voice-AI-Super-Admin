@@ -43,7 +43,7 @@ import {
   PHOTO_TYPES,
 } from "@/app/mockup-data/profile";
 
-const CARD = "rounded-[26px] border border-white bg-white/70 p-5 shadow-[0_8px_24px_rgba(41,123,85,0.07)]";
+const CARD = "rounded-[26px] border border-white bg-white/70 p-4 shadow-[0_8px_24px_rgba(41,123,85,0.07)] sm:p-5";
 /** A boxed field with an icon on the left. Read only until Edit Details is pressed. */
 const BOX = "glass-pill flex h-11 w-full items-center gap-2.5 rounded-xl px-3 text-[13.5px] text-ink focus-within:border-accent-violet-500";
 const INNER = "min-w-0 flex-1 bg-transparent outline-none disabled:opacity-100";
@@ -60,8 +60,8 @@ const initials = (name: string) =>
 /** Card header: a mint banner across the top of the card, like the photo card. It bleeds out to the card edge past the card padding. */
 function CardHead({ icon, title, hint, action }: { icon: React.ReactNode; title: string; hint?: string; action?: React.ReactNode }) {
   return (
-    <div className="-mx-5 -mt-5 mb-5 flex items-center justify-between gap-3 rounded-t-[25px] border-b border-[#1f9a62]/15 bg-gradient-to-br from-[#d6f0e2] via-[#e6f6ed] to-[#f1faf5] px-5 py-4">
-      <div className="flex min-w-0 items-center gap-3">
+    <div className="-mx-4 -mt-4 mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-3 rounded-t-[25px] border-b border-[#1f9a62]/15 bg-gradient-to-br from-[#d6f0e2] via-[#e6f6ed] to-[#f1faf5] px-4 py-3.5 sm:-mx-5 sm:-mt-5 sm:mb-5 sm:px-5 sm:py-4">
+      <div className="flex min-w-0 flex-[1_1_14rem] items-center gap-3">
         <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-[#35b97b] to-[#1f8c5c] text-white shadow-[0_6px_16px_rgba(41,123,85,0.25)]">
           {icon}
         </span>
@@ -84,7 +84,7 @@ function InfoRow({ icon, label, children }: { icon: React.ReactNode; label: stri
       </span>
       <div className="min-w-0">
         <p className="text-[12.5px] text-ink-muted">{label}</p>
-        <div className="mt-0.5 min-w-0 truncate text-[14px] font-medium text-ink">{children}</div>
+        <div className="mt-0.5 min-w-0 break-words text-[14px] font-medium text-ink">{children}</div>
       </div>
     </li>
   );
@@ -107,15 +107,15 @@ function PasswordField({ label, value, onChange, autoComplete }: { label: string
   // only (browsers do not fill a read only box) and unlocks when the person clicks or tabs into it.
   const [unlocked, setUnlocked] = useState(false);
   return (
-    <label className="flex min-w-0 items-center gap-4">
+    <label className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
       <span className="w-[120px] shrink-0 text-[13.5px] font-medium text-ink">{label}</span>
-      <span className="relative block min-w-0 flex-1">
+      <span className="relative block min-w-0 flex-[1_1_12rem]">
         <input type={shown ? "text" : "password"} className={`${INPUT} pr-11`} style={{ height: "46px", ...(shown ? {} : { fontFamily: "Arial, Helvetica, sans-serif", fontSize: "36px", letterSpacing: "0.06em", lineHeight: 1 }) }} value={value} onChange={(e) => onChange(e.target.value)} autoComplete={autoComplete} readOnly={!unlocked} onFocus={() => setUnlocked(true)} data-lpignore="true" data-1p-ignore="true" spellCheck={false} maxLength={128} />
         <button
           type="button"
           onClick={() => setShown((v) => !v)}
           aria-label={shown ? t("superAdmin.profile.hidePassword", "Hide password") : t("superAdmin.profile.showPassword", "Show password")}
-          className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-ink-muted transition-colors hover:text-ink"
+          className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10 items-center justify-center rounded-lg text-ink-muted transition-colors hover:text-ink"
         >
           {shown ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
         </button>
@@ -152,31 +152,31 @@ function ChangePasswordPanel({ onChanged }: { onChanged: () => void }) {
   const barTone = strength === "strong" ? "bg-[#1f9a62]" : strength === "fair" ? "bg-[#e0a82e]" : "bg-[#d9534f]";
 
   return (
-    <div className="rounded-2xl border border-white bg-white/60 p-4">
+    <div className="rounded-2xl border border-white bg-white/60 p-3 sm:p-4">
       <div className="flex flex-col gap-3">
         <PasswordField label={t("superAdmin.profile.currentPassword", "Current Password")} value={current} onChange={setCurrent} autoComplete="new-password" />
         <PasswordField label={t("superAdmin.profile.newPassword", "New Password")} value={next} onChange={setNext} autoComplete="new-password" />
         <PasswordField label={t("superAdmin.profile.confirmPassword", "Confirm Password")} value={confirm} onChange={setConfirm} autoComplete="new-password" />
         {mismatch && (
-          <span role="alert" className="pl-[136px] text-[12px] text-status-danger-text">
+          <span role="alert" className="text-[12px] min-[560px]:pl-[136px] text-status-danger-text">
             {t("superAdmin.profile.mismatch", "The two passwords do not match.")}
           </span>
         )}
       </div>
 
-      <div className="mt-4 rounded-2xl bg-[#eef8f2] p-4">
-        <div className="flex items-center gap-4">
+      <div className="mt-4 rounded-2xl bg-[#eef8f2] p-3 sm:p-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="shrink-0 text-[13.5px] font-semibold text-ink">
             {t("superAdmin.profile.strength", "Password Strength")}
             {strengthText && <span className="ml-1.5 font-medium text-ink-muted">({strengthText})</span>}
           </p>
-          <span aria-hidden="true" className="flex flex-1 gap-1.5">
+          <span aria-hidden="true" className="flex min-w-[6rem] flex-1 gap-1.5">
             {rules.map((rule, index) => (
               <span key={rule.text} className={cn("h-1.5 flex-1 rounded-full transition-colors", index < passed ? barTone : "bg-[#d3dbd7]")} />
             ))}
           </span>
         </div>
-        <ul className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-2.5">
+        <ul className="mt-3.5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-x-4 gap-y-2.5">
           {rules.map((rule) => (
             <li key={rule.text} className={cn("flex items-start gap-2.5 text-[13px] leading-snug", rule.ok ? "text-ink" : "text-ink-muted")}>
               {rule.ok ? <CircleCheck size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-[#1f9a62]" /> : <X size={15} aria-hidden="true" className="mt-0.5 shrink-0" />}
@@ -193,12 +193,12 @@ function ChangePasswordPanel({ onChanged }: { onChanged: () => void }) {
             onChanged();
             clear();
           }}
-          className="h-10 px-6 text-[14px]"
+          className="h-10 px-6 text-[14px] [@media(pointer:coarse)]:h-11 max-[420px]:flex-1"
         >
           <Check size={15} aria-hidden="true" />
           {t("superAdmin.profile.savePassword", "Save Password")}
         </BlueButton>
-        <BlueButton variant="outline" onClick={clear} className="h-10 px-6 text-[14px]">
+        <BlueButton variant="outline" onClick={clear} className="h-10 px-6 text-[14px] [@media(pointer:coarse)]:h-11 max-[420px]:flex-1">
           {t("common.cancel", "Cancel")}
         </BlueButton>
       </div>
@@ -431,28 +431,30 @@ export default function ProfilePage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <TopBar
+        sticky="roomy"
         title={t("superAdmin.profile.title", "Profile")}
         subtitle={t("superAdmin.profile.subtitle", "Manage your profile, security, account preferences and organisation details.")}
         icon={<User size={22} strokeWidth={2} />}
       />
-      <section aria-label={t("superAdmin.profile.title", "Profile")} className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 sm:p-5">
+      <section aria-label={t("superAdmin.profile.title", "Profile")} className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-2.5 sm:gap-5 sm:p-5">
+        <div className="pf-root mx-auto flex w-full max-w-[1760px] shrink-0 flex-col gap-4 sm:gap-5">
         {profileError && (
           <p role="alert" className="rounded-xl bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">
             {profileError}
           </p>
         )}
         {/* Photo and personal details: the two cards are the same height. */}
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.25fr)]">
-          <div className="relative w-full overflow-hidden rounded-[26px] border border-white bg-white/70 shadow-[0_8px_24px_rgba(41,123,85,0.07)]">
+        <div className="pf-row1">
+          <div className="pf-photo relative w-full min-w-0 overflow-hidden rounded-[26px] border border-white bg-white/70 shadow-[0_8px_24px_rgba(41,123,85,0.07)]">
 
-            <div className="relative flex h-full flex-row items-center px-5 py-8 text-left">
+            <div className="pf-photo-in relative h-full">
               {/* Photo */}
-              <div className="relative shrink-0 pr-8">
+              <div className="relative shrink-0">
                 {!photoMissing ? (
                   // eslint-disable-next-line @next/next/no-img-element -- a static file in public/sa-profile
-                  <img src={`${PROFILE_IMAGE_PATH}?v=${photoVersion}`} onError={() => setPhotoMissing(true)} alt={t("superAdmin.profile.photoAlt", "Your profile photo")} className="h-56 w-56 rounded-full border-[5px] border-white object-cover shadow-[0_14px_30px_rgba(60,50,40,0.18)]" />
+                  <img src={`${PROFILE_IMAGE_PATH}?v=${photoVersion}`} onError={() => setPhotoMissing(true)} alt={t("superAdmin.profile.photoAlt", "Your profile photo")} className="h-[var(--pf-size)] w-[var(--pf-size)] rounded-full border-[5px] border-white object-cover shadow-[0_14px_30px_rgba(60,50,40,0.18)]" />
                 ) : (
-                  <span aria-hidden="true" className="flex h-56 w-56 items-center justify-center rounded-full border-[5px] border-white bg-gradient-to-br from-[#e4ece0] to-[#c5d4bf] font-[family-name:var(--font-lora)] text-[56px] font-semibold text-[#3b5a42] shadow-[0_14px_30px_rgba(60,50,40,0.18)]">
+                  <span aria-hidden="true" className="flex h-[var(--pf-size)] w-[var(--pf-size)] items-center justify-center rounded-full border-[5px] border-white bg-gradient-to-br from-[#e4ece0] to-[#c5d4bf] font-[family-name:var(--font-lora)] text-[56px] font-semibold text-[#3b5a42] shadow-[0_14px_30px_rgba(60,50,40,0.18)]">
                     {initials(saved.fullName)}
                   </span>
                 )}
@@ -462,22 +464,22 @@ export default function ProfilePage() {
                     onClick={removePhoto}
                     aria-label={t("superAdmin.profile.deletePhoto", "Delete")}
                     title={t("superAdmin.profile.deletePhoto", "Delete")}
-                    className="absolute bottom-3 right-[calc(2rem+10px)] flex h-11 w-11 items-center justify-center rounded-full border-2 border-white bg-white text-[#a3342c] shadow-[0_8px_18px_rgba(60,50,40,0.22)] transition-transform hover:scale-105 hover:bg-[#fdf1f0]"
+                    className="absolute bottom-3 right-2.5 flex h-11 w-11 items-center justify-center rounded-full border-2 border-white bg-white text-[#a3342c] shadow-[0_8px_18px_rgba(60,50,40,0.22)] transition-transform hover:scale-105 hover:bg-[#fdf1f0]"
                   >
                     <Trash2 size={18} aria-hidden="true" />
                   </button>
                 )}
               </div>
 
-              <div aria-hidden="true" className="block h-44 w-px shrink-0 self-center bg-[#d8cfc6]" />
+              <div aria-hidden="true" className="pf-photo-div h-44 w-px shrink-0 self-center bg-[#d8cfc6]" />
 
-              <div className="flex min-w-0 flex-col items-start gap-3 pl-8">
+              <div className="pf-photo-text">
                 <span className="inline-flex items-center gap-2 rounded-full bg-[#dde8d9] px-4 py-2 text-[14.5px] font-medium text-[#2f5e3e]">
                   <Crown size={17} aria-hidden="true" />
                   {profile?.role ?? "…"}
                 </span>
-                <p className="max-w-full truncate font-[family-name:var(--font-lora)] text-[34px] font-semibold leading-tight text-[#34402f]">{saved.fullName}</p>
-                <p className="max-w-full truncate text-[18px] text-[#8c8a85]">{profile?.email ?? ""}</p>
+                <p className="pf-photo-name max-w-full font-[family-name:var(--font-lora)] font-semibold leading-tight text-[#34402f]">{saved.fullName}</p>
+                <p className="max-w-full break-all text-[15px] text-[#8c8a85] sm:text-[18px]">{profile?.email ?? ""}</p>
 
                 <div className="group relative mt-2">
                   <button
@@ -493,7 +495,7 @@ export default function ProfilePage() {
                   <p
                     id="photo-hint"
                     role="tooltip"
-                    className="pointer-events-none absolute bottom-full left-0 z-10 mb-2 w-max max-w-[240px] rounded-lg bg-ink px-3 py-2 text-left text-[12px] leading-snug text-white opacity-0 shadow-glass-lg transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+                    className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 w-max max-w-[240px] -translate-x-1/2 rounded-lg bg-ink px-3 py-2 text-left text-[12px] leading-snug text-white opacity-0 shadow-glass-lg transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
                   >
                     {t("superAdmin.profile.photoHint", "PNG, JPG or WebP, up to 2 MB. A square photo looks best.")}
                   </p>
@@ -516,19 +518,19 @@ export default function ProfilePage() {
               </div>
             </div>
           </div>
-          <div className={CARD}>
+          <div className={cn(CARD, "flex min-w-0 flex-col")}>
             <CardHead
               icon={<User size={20} />}
               title={t("superAdmin.profile.details", "Personal Details")}
               hint={t("superAdmin.profile.detailsHint", "Your profile information and contact details.")}
               action={
                 editing ? (
-                  <div className="flex shrink-0 gap-2">
-                    <BlueButton variant="outline" onClick={cancelEdit} className="h-9 px-3.5 text-[13px]">
+                  <div className="flex max-w-full flex-wrap gap-2">
+                    <BlueButton variant="outline" onClick={cancelEdit} className="h-9 px-3.5 text-[13px] [@media(pointer:coarse)]:h-11">
                       <Undo2 size={14} aria-hidden="true" />
                       {t("superAdmin.profile.discard", "Discard")}
                     </BlueButton>
-                    <BlueButton onClick={saveDetails} disabled={!detailsDirty || nameProblem || savingDetails} className="h-9 px-3.5 text-[13px]">
+                    <BlueButton onClick={saveDetails} disabled={!detailsDirty || nameProblem || savingDetails} className="h-9 px-3.5 text-[13px] [@media(pointer:coarse)]:h-11">
                       <Check size={14} aria-hidden="true" />
                       {t("superAdmin.profile.saveDetails", "Save details")}
                     </BlueButton>
@@ -537,14 +539,14 @@ export default function ProfilePage() {
                   <BlueButton variant="outline" disabled={!profile} onClick={() => {
                       setDraft(saved);
                       setEditing(true);
-                    }} className="h-9 shrink-0 px-3.5 text-[13px]">
+                    }} className="h-9 shrink-0 px-3.5 text-[13px] [@media(pointer:coarse)]:h-11">
                     <Pencil size={14} aria-hidden="true" />
                     {t("superAdmin.profile.editDetails", "Edit Details")}
                   </BlueButton>
                 )
               }
             />
-            <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">
+            <div className="grid flex-1 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] content-center gap-x-5 gap-y-4">
               <Labelled label={t("superAdmin.profile.fullName", "Full Name")}>
                 <label className={BOX}>
                   <User size={16} aria-hidden="true" className="shrink-0 text-ink-muted" />
@@ -579,8 +581,8 @@ export default function ProfilePage() {
         </div>
 
         {/* Account and organisation on the left, active sessions and password and security beside it. */}
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,0.5fr)_minmax(0,2fr)]">
-          <div className={cn(CARD, "flex flex-col")}>
+        <div className="pf-row2">
+          <div className={cn(CARD, "flex min-w-0 flex-col")}>
             <CardHead icon={<Layers size={20} />} title={t("superAdmin.profile.accountOrg", "Account & Organisation")} hint={t("superAdmin.profile.accountOrgHint", "Your account and organisation details in one place.")} />
             {/* The two sections share the card height, so the rows spread out and the card has no empty bottom. */}
             <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -628,8 +630,7 @@ export default function ProfilePage() {
             </section>
             </div>
           </div>
-          <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-          <div className={cn(CARD, "flex flex-col")}>
+                    <div className={cn(CARD, "flex min-w-0 flex-col")}>
             <CardHead
               icon={<Monitor size={20} />}
               title={t("superAdmin.profile.sessions", "Active Sessions")}
@@ -642,7 +643,7 @@ export default function ProfilePage() {
                     disabled={refreshing}
                     aria-label={t("superAdmin.profile.refresh", "Refresh")}
                     title={t("superAdmin.profile.refresh", "Refresh")}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#1f9a62]/40 bg-white/70 text-[#1f7a4f] transition-colors hover:bg-white disabled:cursor-wait"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 rounded-xl border border-[#1f9a62]/40 bg-white/70 text-[#1f7a4f] transition-colors hover:bg-white disabled:cursor-wait"
                   >
                     <RefreshCw size={15} aria-hidden="true" className={cn(refreshing && "animate-spin")} />
                   </button>
@@ -658,7 +659,7 @@ export default function ProfilePage() {
                       setToast({ tone: "error", text: e instanceof Error ? e.message : "Could not sign out." });
                     }
                   }}
-                  className="h-9 shrink-0 px-3.5 text-[13px]"
+                  className="h-9 shrink-0 px-3.5 text-[13px] [@media(pointer:coarse)]:h-11"
                 >
                   {t("superAdmin.profile.signOutAll", "Sign out all")}
                 </BlueButton>
@@ -667,7 +668,7 @@ export default function ProfilePage() {
             />
             {/* The list scrolls inside an area that takes the space left in the card. Its rows never change the card height, so switching tabs
                 keeps the card the same size. */}
-            <div className="relative min-h-[340px] flex-1">
+            <div className="relative min-h-[26rem] flex-1 sm:min-h-[340px]">
             <ul role="tabpanel" className="scrollbar-thin absolute inset-0 flex flex-col gap-2.5 overflow-y-auto pr-1">
               {sessionsError && (
                 <li role="alert" className="rounded-2xl bg-status-danger-bg px-3.5 py-3 text-[13px] text-status-danger-text">
@@ -684,12 +685,12 @@ export default function ProfilePage() {
                 const Icon = session.is_mobile ? Smartphone : Laptop;
                 const ended = session.status === "signed_out" || session.status === "expired";
                 return (
-                  <li key={session.id} className={cn("relative flex items-center gap-3 rounded-2xl border border-white bg-white/60 px-3.5 py-3", ended && "opacity-75")}>
-                    <span aria-hidden="true" className="glass-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+                  <li key={session.id} className={cn("relative flex items-center gap-3 rounded-2xl border border-white bg-white/60 px-3 py-3 sm:px-3.5", ended && "opacity-75")}>
+                    <span aria-hidden="true" className="glass-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-xl max-[400px]:hidden">
                       <Icon size={18} />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13.5px] font-semibold text-ink">{session.device}</p>
+                      <p className="line-clamp-2 break-words text-[13.5px] font-semibold text-ink">{session.device}</p>
                       <p className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-ink-muted">
                         {session.status === "current" && <Tag tone="success">{t("superAdmin.profile.activeNow", "Active now")}</Tag>}
                         {session.status === "active" && <Tag tone="success">{t("superAdmin.profile.active", "Active")}</Tag>}
@@ -725,7 +726,7 @@ export default function ProfilePage() {
                             e.stopPropagation();
                             setMenuFor(menuFor === session.id ? null : session.id);
                           }}
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-white hover:text-ink"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-white hover:text-ink [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
                         >
                           <MoreVertical size={16} aria-hidden="true" />
                         </button>
@@ -749,7 +750,7 @@ export default function ProfilePage() {
                                   setToast({ tone: "error", text: e instanceof Error ? e.message : "Could not sign out." });
                                 }
                               }}
-                              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-status-danger-text hover:bg-status-danger-bg"
+                              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-status-danger-text hover:bg-status-danger-bg [@media(pointer:coarse)]:min-h-11"
                             >
                               <X size={14} aria-hidden="true" />
                               {t("superAdmin.profile.signOut", "Sign out")}
@@ -764,7 +765,7 @@ export default function ProfilePage() {
             </ul>
             </div>
           </div>
-          <div className={CARD}>
+          <div className={cn(CARD, "pf-pw min-w-0")}>
             <CardHead
               icon={<Lock size={20} />}
               title={t("superAdmin.profile.security", "Password & Security")}
@@ -776,12 +777,12 @@ export default function ProfilePage() {
                   say(t("superAdmin.profile.passwordChanged", "Password changed (sample). Nothing was sent to a server."));
                 }}
               />
-              <div className="flex items-center gap-3.5 rounded-2xl border border-white bg-white/60 px-4 py-3.5">
-                <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e3f4ea] text-[#1f8c5c]">
+              <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-white bg-white/60 px-3 py-3 sm:gap-3.5 sm:px-4 sm:py-3.5">
+                <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e3f4ea] text-[#1f8c5c] max-[400px]:hidden">
                   <ShieldCheck size={20} />
                 </span>
-                <span aria-hidden="true" className="h-9 w-px shrink-0 bg-ink/10" />
-                <div className="min-w-0 flex-1">
+                <span aria-hidden="true" className="h-9 w-px shrink-0 bg-ink/10 max-[400px]:hidden" />
+                <div className="min-w-0 flex-[1_1_10rem]">
                   <p className="text-[15px] font-semibold leading-tight text-ink">{t("superAdmin.profile.twoFactor", "Two-Step Verification (2FA)")}</p>
                   <p className="mt-0.5 text-[12.5px] text-ink-muted">{t("superAdmin.profile.twoFactorHint", "Add an extra layer of security to your account.")}</p>
                 </div>
@@ -796,7 +797,7 @@ export default function ProfilePage() {
               </div>
             </div>
           </div>
-          </div>
+        </div>
         </div>
       </section>
       <StatusToast toast={toast} onClose={() => setToast(null)} />

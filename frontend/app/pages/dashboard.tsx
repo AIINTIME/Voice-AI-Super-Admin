@@ -479,6 +479,8 @@ export default function DashboardPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <TopBar
+        sticky
+        rightClassName="w-full flex-wrap sm:w-auto sm:max-w-full sm:shrink-0 sm:flex-nowrap"
         title={t("sadash.title", "Dashboard")}
         subtitle={t("sadash.subtitle", "Overview of tenants, support and platform health across Hi and Hello.")}
         icon={<GeminiSpark size={32} />}
@@ -489,14 +491,15 @@ export default function DashboardPage() {
               value={range}
               onChange={(v) => setRange(v as RangeKey)}
               options={RANGES.map((r) => ({ value: r.key, label: t(r.i18n, r.fallback) }))}
-              fixedWidth="w-[170px]"
+              fixedWidth="w-full min-w-0 sm:w-[170px]"
+              rootClassName="min-w-[120px] flex-1 sm:flex-none"
             />
             <button
               type="button"
               onClick={() => setEditing((v) => !v)}
               aria-expanded={editing}
               aria-haspopup="dialog"
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-gradient-to-br from-[#297b55] via-[#2b9561] to-[#2db46e] px-5 text-[14px] font-semibold text-white shadow-[0_8px_18px_rgba(41,123,85,0.35)] transition hover:brightness-110 active:scale-[0.98]"
+              className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full max-sm:flex-1 max-sm:justify-center max-sm:px-3 bg-gradient-to-br from-[#297b55] via-[#2b9561] to-[#2db46e] px-5 text-[14px] font-semibold text-white shadow-[0_8px_18px_rgba(41,123,85,0.35)] transition hover:brightness-110 active:scale-[0.98]"
             >
               {editing ? <Check size={17} strokeWidth={2.6} /> : <Plus size={17} />}
               {editing ? t("sadash.doneKpi", "Done") : t("sadash.addKpi", "Add KPI")}
@@ -513,18 +516,20 @@ export default function DashboardPage() {
           </p>
         )}
         {layoutReady && (
-          <KpiBoard
-            catalog={DASHBOARD_CATALOG}
-            layout={layout}
-            onChange={saveLayout}
-            editing={editing}
-            dock={dock}
-            onClose={() => setEditing(false)}
-            labelOf={kpiLabel}
-            describeOf={kpiDescription}
-            renderCard={renderItem}
-            t={t}
-          />
+          <div className="mx-auto w-full max-w-[2000px]">
+            <KpiBoard
+              catalog={DASHBOARD_CATALOG}
+              layout={layout}
+              onChange={saveLayout}
+              editing={editing}
+              dock={dock}
+              onClose={() => setEditing(false)}
+              labelOf={kpiLabel}
+              describeOf={kpiDescription}
+              renderCard={renderItem}
+              t={t}
+            />
+          </div>
         )}
       </div>
     </div>

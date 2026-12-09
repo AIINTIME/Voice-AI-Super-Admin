@@ -20,7 +20,7 @@ import {
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[150px_minmax(0,1fr)] gap-3 py-2 first:pt-0 last:pb-0">
+    <div className="grid grid-cols-[150px_minmax(0,1fr)] gap-3 py-2 max-[420px]:grid-cols-1 max-[420px]:gap-0.5 first:pt-0 last:pb-0">
       <dt className="text-[12.5px] text-ink-muted">{label}</dt>
       <dd className="min-w-0 break-words text-[13.5px] text-ink">{children}</dd>
     </div>
@@ -81,10 +81,10 @@ export function TenantProfileDrawer({
   return (
     <Drawer open={!!tenant} onClose={onClose} title={t("superAdmin.tenants.profile.title", "Tenant profile")} subtitle={tenant?.name} width="w-full sm:w-[660px]">
       {tenant && (
-        <div className="flex flex-col gap-4 p-5">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-col gap-4 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center gap-3">
             <AdminAvatar name={tenant.name} size="lg" />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-[160px]">
               <h3 className="truncate text-[18px] font-bold tracking-[-0.015em] text-ink">{tenant.name}</h3>
               <p className="text-[12.5px] leading-snug text-ink-muted">{TENANT_DB_STATUS_HINT[status]}</p>
             </div>
@@ -93,7 +93,7 @@ export function TenantProfileDrawer({
               options={TENANT_DB_STATUSES.map((s) => ({ value: s, label: TENANT_DB_STATUS_LABEL[s] }))}
               label={`${tenant.name}: ${t("superAdmin.tenants.col.status", "Status")}`}
               onChange={(next) => setDraftStatus(next as TenantDbStatus)}
-              fixedWidth="w-[168px]"
+              fixedWidth="w-[168px] max-w-full"
               toneClass={STATUS_CLASS[status]}
             />
           </div>
@@ -159,8 +159,8 @@ export function TenantProfileDrawer({
             </p>
           )}
 
-          <div className="flex items-center justify-end gap-3 border-t border-ink/10 pt-4">
-            <span aria-live="polite" className="mr-auto text-[12px] text-ink-muted">
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-ink/10 pt-4">
+            <span aria-live="polite" className="mr-auto min-w-0 basis-full text-[12px] text-ink-muted empty:hidden sm:basis-auto">
               {dirty ? t("superAdmin.tenants.unsaved", "Unsaved changes. Nothing is applied until you save.") : ""}
             </span>
             <BlueButton variant="outline" onClick={discard} disabled={!dirty || saving}>

@@ -31,8 +31,8 @@ export function PermissionActions({
 }) {
   const t = useT();
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2.5">
-      <span aria-live="polite" className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">
+    <div className="flex w-full flex-wrap items-center justify-end gap-2.5 sm:w-auto">
+      <span aria-live="polite" className="flex items-center gap-1.5 text-[12.5px] text-ink-muted max-sm:w-full empty:hidden">
         {dirty ? (
           <>
             <span className="h-2 w-2 rounded-full bg-status-warning" />
@@ -47,7 +47,7 @@ export function PermissionActions({
       </span>
       <BlueButton
         variant="outline"
-        className="h-[52px] rounded-2xl px-5"
+        className="h-[52px] rounded-2xl px-5 max-sm:min-w-fit max-sm:flex-1 max-sm:justify-center max-sm:px-3"
         onClick={onReset}
         disabled={disabled || atDefaults}
         title={resetHint ?? t("superAdmin.permissions.resetHint", "Put every setting back to the platform default")}
@@ -55,7 +55,7 @@ export function PermissionActions({
         <RotateCcw size={15} />
         {resetLabel ?? t("superAdmin.permissions.reset", "Reset to defaults")}
       </BlueButton>
-      <BlueButton onClick={onSave} disabled={disabled || !dirty} className="h-[52px] rounded-2xl px-5">
+      <BlueButton onClick={onSave} disabled={disabled || !dirty} className="h-[52px] rounded-2xl px-5 max-sm:min-w-fit max-sm:flex-1 max-sm:justify-center max-sm:px-3">
         <Save size={15} />
         {t("superAdmin.permissions.save", "Save changes")}
       </BlueButton>

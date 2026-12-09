@@ -10,7 +10,7 @@ import type { Tenant } from "@/app/components/tenants/tenant-api";
 
 const TONE = "border-[#BFD9CA] bg-white text-ink";
 const DATE_INPUT =
-  "h-11 rounded-xl border border-[#BFD9CA] bg-white px-3 text-[13.5px] text-ink outline-none transition-shadow focus:border-[#1E9E5A] focus:shadow-[0_0_0_4px_rgba(30,158,90,0.12)]";
+  "h-11 min-w-0 rounded-xl border border-[#BFD9CA] bg-white px-3 text-[13.5px] max-sm:w-full text-ink outline-none transition-shadow focus:border-[#1E9E5A] focus:shadow-[0_0_0_4px_rgba(30,158,90,0.12)]";
 
 /**
  * The filters above the list. Every pick applies at once; the search box applies when typing pauses (the page does that).
@@ -42,8 +42,8 @@ export function AuditFilterBar({
   const count = activeFilterCount(filters);
 
   return (
-    <div className="flex flex-wrap items-center gap-3 px-5 py-4">
-      <label className="flex h-11 min-w-[220px] flex-1 items-center gap-2.5 rounded-xl border border-[#BFD9CA] bg-white px-3.5 text-ink-muted transition-shadow focus-within:border-[#1E9E5A] focus-within:shadow-[0_0_0_4px_rgba(30,158,90,0.12)]">
+    <div className="flex flex-wrap items-center gap-2.5 px-3 py-3 sm:gap-3 sm:px-5 sm:py-4">
+      <label className="flex h-11 w-full min-w-0 flex-1 items-center sm:w-auto sm:min-w-[220px] gap-2.5 rounded-xl border border-[#BFD9CA] bg-white px-3.5 text-ink-muted transition-shadow focus-within:border-[#1E9E5A] focus-within:shadow-[0_0_0_4px_rgba(30,158,90,0.12)]">
         <Search size={17} aria-hidden="true" className="shrink-0" />
         <input
           type="search"
@@ -60,7 +60,8 @@ export function AuditFilterBar({
         value={filters.tenantId}
         onChange={(tenantId) => onChange({ ...filters, tenantId })}
         options={[{ value: "", label: t("superAdmin.audit.filters.allTenants", "Tenant: All") }, ...tenants.map((x) => ({ value: x.id, label: x.name }))]}
-        fixedWidth="w-[190px]"
+        fixedWidth="w-full max-w-full sm:w-[190px]"
+        rootClassName="w-full max-w-full sm:w-auto"
         toneClass={TONE}
       />
       <FilterSelect
@@ -68,7 +69,8 @@ export function AuditFilterBar({
         value={filters.category}
         onChange={(category) => onChange(withCategory(filters, category, (a) => categoryOf.get(a)))}
         options={[{ value: "", label: t("superAdmin.audit.filters.anyCategory", "Area: All") }, ...(meta?.categories ?? []).map((c) => ({ value: c.key, label: c.label }))]}
-        fixedWidth="w-[210px]"
+        fixedWidth="w-full max-w-full sm:w-[210px]"
+        rootClassName="w-full max-w-full sm:w-auto"
         toneClass={TONE}
       />
       {filters.category && (
@@ -77,7 +79,8 @@ export function AuditFilterBar({
           value={filters.action}
           onChange={(action) => onChange({ ...filters, action })}
           options={actionOptions}
-          fixedWidth="w-[260px]"
+          fixedWidth="w-full max-w-full sm:w-[260px]"
+        rootClassName="w-full max-w-full sm:w-auto"
           toneClass={TONE}
         />
       )}
@@ -86,10 +89,11 @@ export function AuditFilterBar({
         value={filters.outcome}
         onChange={(outcome) => onChange({ ...filters, outcome })}
         options={[{ value: "", label: t("superAdmin.audit.filters.anyOutcome", "Result: All") }, ...(meta?.outcomes ?? []).map((o) => ({ value: o.key, label: o.label }))]}
-        fixedWidth="w-[160px]"
+        fixedWidth="w-full max-w-full sm:w-[160px]"
+        rootClassName="w-full max-w-full sm:w-auto"
         toneClass={TONE}
       />
-      <label className="flex items-center gap-2 text-[13px] font-medium text-ink-muted">
+      <label className="flex items-center gap-2 text-[13px] font-medium text-ink-muted max-sm:grid max-sm:w-full max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-y-2">
         <Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />
         <span className="sr-only">{t("superAdmin.audit.filters.from", "From (UTC date)")}</span>
         <input type="date" value={filters.dateFrom} max={filters.dateTo || undefined} onChange={(e) => onChange({ ...filters, dateFrom: e.target.value })} aria-label={t("superAdmin.audit.filters.from", "From (UTC date)")} className={DATE_INPUT} />

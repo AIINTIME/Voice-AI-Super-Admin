@@ -75,7 +75,7 @@ export function Drawer({
         data-state={open ? "open" : "closed"}
         aria-hidden={!open}
         className={cn(
-          "drawer-panel relative flex h-screen max-h-screen flex-col border-l border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl",
+          "drawer-panel relative flex h-screen h-dvh max-h-screen max-h-dvh flex-col border-l border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl",
           width
         )}
       >

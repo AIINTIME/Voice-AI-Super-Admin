@@ -11,8 +11,8 @@ import { setTtsProviderStatus, type TtsProvider } from "@/app/components/setting
 import { keyBadge, switchOnBlock } from "@/app/components/settings/tts-view";
 import type { ToastMessage } from "@/app/components/ui/status-toast";
 
-/** The columns of the list: provider, models, key, on or off, actions. The header row in the tab uses the same one. */
-export const TTS_LIST_COLUMNS = "lg:grid lg:grid-cols-[minmax(0,1.6fr)_76px_72px_150px_84px_196px] lg:items-center lg:gap-x-4";
+/** The columns of the list: provider, versions, models, key, on or off, actions. The header row in the tab uses the same one. Only the last column is fixed (Provider keeps at least 160px, so the table needs about 1200px of window and stacks below that, as in the tabs that use it): the others share the spare width, so the numbers, key tag and switch stay spread out and not pushed against the actions. */
+export const TTS_LIST_COLUMNS = "min-[1200px]:grid min-[1200px]:grid-cols-[minmax(160px,1.8fr)_minmax(76px,0.6fr)_minmax(72px,0.6fr)_minmax(150px,1fr)_minmax(84px,0.6fr)_196px] min-[1200px]:items-center min-[1200px]:gap-x-4";
 
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -62,10 +62,10 @@ export function TtsProviderRow({
   };
 
   return (
-    <li className="px-4 py-3.5">
+    <li className="px-3 py-3.5 sm:px-4">
       <div className={`flex flex-wrap items-center gap-x-4 gap-y-2.5 ${TTS_LIST_COLUMNS}`}>
         {/* Provider */}
-        <div className="flex min-w-0 items-center gap-3 max-lg:basis-full">
+        <div className="flex min-w-0 items-center gap-3 max-[1199px]:basis-full">
           <ProviderMark name={name} faded={!provider.is_active} />
           <div className="min-w-0">
             <p className="truncate text-[14.5px] font-semibold text-ink">{name}</p>
@@ -74,19 +74,19 @@ export function TtsProviderRow({
         </div>
 
         {/* Versions */}
-        <p className="text-[13px] text-ink">
-          <span className="text-ink-muted lg:hidden">{t("superAdmin.tts.col.versions", "Versions")}: </span>
+        <p className="text-center text-[13px] text-ink">
+          <span className="text-ink-muted min-[1200px]:hidden">{t("superAdmin.tts.col.versions", "Versions")}: </span>
           {provider.version_count}
         </p>
 
         {/* Models */}
-        <p className="text-[13px] text-ink">
-          <span className="text-ink-muted lg:hidden">{t("superAdmin.llms.col.models", "Models")}: </span>
+        <p className="text-center text-[13px] text-ink">
+          <span className="text-ink-muted min-[1200px]:hidden">{t("superAdmin.llms.col.models", "Models")}: </span>
           {provider.model_count}
         </p>
 
         {/* Key */}
-        <div>
+        <div className="text-center">
           <Tag tone={key.tone}>
             <KeyRound size={11} className="mr-1" aria-hidden="true" />
             {t(key.id, key.text)}
@@ -94,7 +94,7 @@ export function TtsProviderRow({
         </div>
 
         {/* On or off */}
-        <div className="flex items-center">
+        <div className="flex items-center justify-center">
           <ToggleSwitch
             checked={provider.is_active}
             onChange={(next) => (next ? void setStatus(true) : setConfirmOff(true))}
@@ -105,12 +105,12 @@ export function TtsProviderRow({
         </div>
 
         {/* Actions */}
-        <div className="flex items-center justify-end gap-2 max-lg:ml-auto">
+        <div className="flex flex-wrap items-center justify-end gap-2 max-[1199px]:ml-auto">
           <button
             type="button"
             onClick={onView}
             aria-label={`${t("superAdmin.tenants.view", "View")} ${name}`}
-            className="group flex h-9 items-center gap-2 rounded-xl border border-accent-violet-500/25 bg-white/60 px-3.5 text-[13px] font-semibold text-[#345746] transition-all duration-200 hover:-translate-y-px hover:border-accent-violet-500 focus-visible:-translate-y-px"
+            className="group flex h-9 items-center gap-2 [@media(pointer:coarse)]:h-11 rounded-xl border border-accent-violet-500/25 bg-white/60 px-3.5 max-sm:px-3 text-[13px] font-semibold text-[#345746] transition-all duration-200 hover:-translate-y-px hover:border-accent-violet-500 focus-visible:-translate-y-px"
           >
             {/* Eye stays closed until the pointer or keyboard focus reaches the button. */}
             <span className="relative h-4 w-4 shrink-0" aria-hidden="true">
@@ -119,7 +119,7 @@ export function TtsProviderRow({
             </span>
             {t("superAdmin.tenants.view", "View")}
           </button>
-          <BlueButton variant="danger" onClick={onDelete} className="h-9 px-3.5 text-[13px]" title={t("superAdmin.llms.deleteHint", "Delete the provider, its key and its models for good")}>
+          <BlueButton variant="danger" onClick={onDelete} className="h-9 px-3.5 text-[13px] max-sm:px-3 [@media(pointer:coarse)]:h-11" title={t("superAdmin.llms.deleteHint", "Delete the provider, its key and its models for good")}>
             <Trash2 size={14} aria-hidden="true" />
             {t("superAdmin.llms.deleteButton", "Delete")}
           </BlueButton>

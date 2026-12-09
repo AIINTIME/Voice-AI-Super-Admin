@@ -61,7 +61,7 @@ export function TokenProviderRow({
   const payAsYouGo = isUnlimited(limit);
   return (
     // Plain white card. shrink-0: the list scrolls, so a card must keep its own height instead of being squeezed to fit.
-    <li className="shrink-0 rounded-[22px] border border-ink/10 bg-white px-5 py-4 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
+    <li className="shrink-0 rounded-[22px] border border-ink/10 bg-white px-3 py-3.5 shadow-[0_6px_18px_rgba(41,123,85,0.07)] sm:px-5 sm:py-4">
       {/* Narrow: stacked. Medium: logo and allocation as two equal halves, the bar below. Wide (1480px and up, the first width
           where the field and both buttons fit one line): three sections split by dividers. The allocation section is as wide as
           its three controls and sits flush right; the other two share the rest. Every card has the same controls, so the
@@ -85,11 +85,15 @@ export function TokenProviderRow({
           </>
         )}
         <div className={cn("min-w-0 lg:col-start-2 lg:row-start-1", showUsage ? "min-[1480px]:col-start-5" : "min-[1480px]:col-start-3")}>
-          <span className="mb-1.5 block text-[12.5px] font-medium text-ink-muted">{t("superAdmin.tokens.allocation", "Monthly allocation")}</span>
+          <span className="mb-1.5 block text-[12.5px] font-medium text-ink-muted">
+            {t("superAdmin.tokens.allocation", "Monthly allocation")}
+            {/* On a very narrow card the unit leaves the number box, which then has room for a long number. */}
+            <span className="min-[380px]:hidden"> ({unit ?? t("superAdmin.tokens.unit", "tokens")})</span>
+          </span>
           {/* Field, pay as you go and edit button share one line, in that order. The field has a fixed width (room for 10,000,000
               and its unit). They only wrap on a card too narrow to hold all three. */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="w-[188px] shrink-0">
+            <div className="w-[188px] max-w-full shrink-0">
               <TokenAllocationControl key={resetKey} provider={provider.name} value={limit} onChange={onChange} editing={editing} disabled={locked} unit={unit} max={max} step={step} />
             </div>
             {showPayAsYouGo && <TokenPayAsYouGoButton provider={provider.name} active={payAsYouGo} disabled={locked} onToggle={onTogglePayAsYouGo} />}

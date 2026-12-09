@@ -90,12 +90,14 @@ export function ModelProviders({
   // Switching this provider fully off must leave at least one model on somewhere else.
   const blockedDisableAll = !allowNone && totalOn - activeOn === 0;
 
+  // As tall as the picked provider's models need, up to a limit (and at least 11rem), so a provider with two models does not leave a tall empty box.
+  // The provider list takes its height from that box and scrolls inside it.
   return (
-    <div className="grid min-w-0 gap-4 md:h-[clamp(12rem,36dvh,20rem)] md:grid-cols-[300px_minmax(0,1fr)]">
+    <div className="grid min-w-0 gap-4 md:min-h-[11rem] md:max-h-[clamp(14rem,36dvh,20rem)] md:grid-cols-[300px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
       {/* Providers */}
       <nav
         aria-label={t("superAdmin.agentStudio.providers.label", "Providers")}
-        className="scrollbar-visible flex max-h-48 min-h-0 flex-col gap-2 overflow-x-hidden overflow-y-scroll overscroll-y-contain rounded-xl py-1 pl-1 pr-2 md:max-h-none"
+        className="scrollbar-visible flex max-h-48 min-h-0 flex-col gap-2 overflow-x-hidden overflow-y-scroll overscroll-y-contain rounded-xl py-1 pl-1 pr-2 md:h-0 md:max-h-none md:min-h-full"
       >
         {providers.map((provider) => {
           const on = countOn(provider.models);
@@ -111,7 +113,7 @@ export function ModelProviders({
                 if (modelListRef.current) modelListRef.current.scrollTop = 0;
               }}
               className={cn(
-                "flex w-full shrink-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all duration-200 ease-soft",
+                "flex w-full shrink-0 items-center gap-3 rounded-xl border px-3 py-2 text-left transition-all duration-200 ease-soft",
                 picked
                   ? "border-accent-violet-500/60 bg-white shadow-[0_8px_20px_rgba(41,123,85,0.14)]"
                   : "border-white/70 bg-white/55 hover:-translate-y-px hover:bg-white/85"
@@ -120,26 +122,34 @@ export function ModelProviders({
               <ProviderMark name={provider.name} faded={on === 0} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14px] font-semibold text-ink">{provider.name}</span>
-                <span className="block text-[12px] text-ink-muted">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-muted">
                   {total} {total === 1 ? t("superAdmin.agentStudio.providers.model", "model") : t("superAdmin.agentStudio.providers.models", "models")}
+                  {/* On a very narrow card the count joins this line, so the name is not cut to a letter. */}
+                  <span className="min-[420px]:hidden">
+                    <Tag size="lg" tone={on === total ? "success" : on === 0 ? "danger" : "warning"}>
+                      {on}/{total}
+                    </Tag>
+                  </span>
                 </span>
               </span>
-              <Tag size="lg" tone={on === total ? "success" : on === 0 ? "danger" : "warning"}>
-                {on}/{total}
-              </Tag>
+              <span className="max-[419px]:hidden">
+                <Tag size="lg" tone={on === total ? "success" : on === 0 ? "danger" : "warning"}>
+                  {on}/{total}
+                </Tag>
+              </span>
             </button>
           );
         })}
       </nav>
 
       {/* The picked provider's models */}
-      <div className="flex h-72 min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-white bg-white/60 p-4 md:h-auto">
+      <div className="flex max-h-72 min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-white bg-white/60 p-2.5 sm:p-3.5 md:max-h-none">
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-[#BFDCCB] bg-[#DDEDE3] px-3 py-3">
           <div className="flex min-w-0 items-center gap-3">
             <ProviderMark name={active.name} faded={activeOn === 0} />
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
               <h4 className="truncate text-[15px] font-bold tracking-[-0.01em] text-ink">{active.name}</h4>
-              <p className="whitespace-nowrap text-[12.5px] text-ink-muted">
+              <p className="text-[12.5px] text-ink-muted sm:whitespace-nowrap">
                 {activeOn} {t("superAdmin.agentStudio.models.of", "of")} {active.models.length} {t("superAdmin.agentStudio.providers.modelsEnabled", "models enabled")}
               </p>
             </div>
@@ -189,7 +199,7 @@ export function ModelProviders({
           ref={modelListRef}
           aria-label={`${active.name} ${t("superAdmin.agentStudio.providers.models", "models")}`}
           tabIndex={0}
-          className="scrollbar-visible mt-3 min-h-0 flex-1 divide-y divide-ink/10 overflow-x-hidden overflow-y-scroll overscroll-y-contain rounded-lg pr-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-violet-500"
+          className="scrollbar-visible mt-2.5 grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] content-start gap-2 overflow-x-hidden overflow-y-scroll overscroll-y-contain rounded-lg pr-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-violet-500"
         >
           {active.models.map((model) => {
             const on = isOn(model.id);
@@ -197,6 +207,8 @@ export function ModelProviders({
             return (
               <SwitchRow
                 key={model.id}
+                tile
+                oneLine
                 icon={rowIcon}
                 name={model.name}
                 checked={on}

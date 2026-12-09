@@ -226,19 +226,19 @@ export function SpeechTokensPage({ kind, tabs, panelId, labelledBy }: { kind: Ki
           />
         }
       />
-      <section aria-label={t("superAdmin.tokens.label", "Token allocation")} className="grow-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-hidden p-4 sm:p-5">
+      <section aria-label={t("superAdmin.tokens.label", "Token allocation")} className="grow-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-2.5 sm:gap-5 sm:p-5">
         {error && (
-          <p role="alert" className="shrink-0 rounded-2xl border border-status-danger/30 bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">
+          <p role="alert" className="mx-auto w-full max-w-[1760px] shrink-0 rounded-2xl border border-status-danger/30 bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">
             {error}
           </p>
         )}
         {suspended && (
-          <div role="status" className="flex shrink-0 items-start gap-2.5 rounded-2xl border border-status-warning/30 bg-status-warning-bg/70 px-4 py-3 text-[13px] leading-snug text-ink">
+          <div role="status" className="mx-auto w-full max-w-[1760px] flex shrink-0 items-start gap-2.5 rounded-2xl border border-status-warning/30 bg-status-warning-bg/70 px-4 py-3 text-[13px] leading-snug text-ink">
             <PowerOff size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-status-warning-text" />
             <span>{t("superAdmin.tokens.llm.suspended", "This tenant is switched off. Its allocation is locked. Switch it on in Manage Tenants to change it.")}</span>
           </div>
         )}
-        <div className="shrink-0">{tabs}</div>
+        <div className="mx-auto w-full max-w-[1760px] shrink-0">{tabs}</div>
         <div role="tabpanel" id={panelId} aria-labelledby={labelledBy} className="contents">
           {!tenantId ? (
             <p className="py-12 text-center text-sm text-ink-muted">
@@ -246,7 +246,7 @@ export function SpeechTokensPage({ kind, tabs, panelId, labelledBy }: { kind: Ki
             </p>
           ) : (
             <>
-              <ul aria-label={t("superAdmin.tokens.summary", "Token summary")} className="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+              <ul aria-label={t("superAdmin.tokens.summary", "Token summary")} className="mx-auto grid w-full max-w-[1760px] shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-5">
                 <TokenSummaryCard label={t("superAdmin.tokens.minutesAllocated", "Minutes allocated")} value={formatNumber(totals.minutes)} exact={formatNumber(totals.minutes)} caption={t("superAdmin.tokens.speech.totalCaption", "Given to this tenant")} icon={Clock} tone="green" />
                 <TokenSummaryCard label={t("superAdmin.tokens.creditsAllocated", "Credits allocated")} value={formatNumber(totals.credits)} exact={formatNumber(totals.credits)} caption={t("superAdmin.tokens.speech.totalCaption", "Given to this tenant")} icon={Ticket} tone="purple" />
                 <TokenSummaryCard label={t("superAdmin.tokens.used", "Used this month")} value={usedCard.value} caption={usedCard.caption} icon={ChartNoAxesColumn} tone="blue" />
@@ -254,22 +254,21 @@ export function SpeechTokensPage({ kind, tabs, panelId, labelledBy }: { kind: Ki
                 <TokenSummaryCard label={t("superAdmin.tokens.allocatedProviders", "Allocated providers")} value={`${formatNumber(given)} / ${formatNumber(shown.length)}`} caption={t("superAdmin.tokens.providersCaption", "Providers with a token allocation")} icon={Network} tone="orange" />
               </ul>
 
-              <section aria-label={t(`superAdmin.tokens.${kind}.providers`, copy.title)} className="grow-clip flex min-h-0 flex-1 flex-col overflow-hidden rounded-[26px] border border-white bg-white/60 shadow-[0_8px_24px_rgba(41,123,85,0.07)]">
-                <div className="shrink-0 px-5 pt-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 pb-5">
-                    <div className="flex items-center gap-4">
-                      <span aria-hidden="true" className="glass-tile flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
+              <section aria-label={t(`superAdmin.tokens.${kind}.providers`, copy.title)} className="mx-auto w-full max-w-[1760px] grow-clip flex min-h-0 flex-1 flex-col overflow-hidden rounded-[26px] border border-white bg-white/60 shadow-[0_8px_24px_rgba(41,123,85,0.07)]">
+                <div className="shrink-0 px-3 pt-3 sm:px-5 sm:pt-5">
+                  <div className="border-b border-ink/10 pb-3 sm:pb-5">
+                    {/* A grid: on a phone the hint takes the full width under the icon and title, so it is not squeezed beside the icon. */}
+                    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 sm:gap-x-4 sm:gap-y-1">
+                      <span aria-hidden="true" className="glass-tile col-start-1 row-start-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl sm:row-span-2 sm:h-12 sm:w-12">
                         <HeaderIcon size={22} />
                       </span>
-                      <div>
-                        <div className="flex items-center gap-2.5">
-                          <h2 className="text-[17px] font-bold tracking-[-0.02em] text-ink">{t(`superAdmin.tokens.${kind}.providers`, copy.title)}</h2>
-                          <Tag tone="brand">{formatNumber(shown.length)}</Tag>
-                        </div>
-                        <p className="mt-1 text-[12.5px] text-ink-muted">
+                      <div className="col-start-2 row-start-1 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                        <h2 className="text-[17px] font-bold tracking-[-0.02em] text-ink">{t(`superAdmin.tokens.${kind}.providers`, copy.title)}</h2>
+                        <Tag tone="brand">{formatNumber(shown.length)}</Tag>
+                      </div>
+                      <p className="col-span-2 col-start-1 row-start-2 min-w-0 text-[12.5px] text-ink-muted sm:col-span-1 sm:col-start-2">
                           {t("superAdmin.tokens.speech.hint", "Enable edit for a provider, then enter an amount. All tenants together cannot be given more than the provider's balance in Settings.")}
                         </p>
-                      </div>
                     </div>
                   </div>
                 </div>
@@ -291,7 +290,7 @@ export function SpeechTokensPage({ kind, tabs, panelId, labelledBy }: { kind: Ki
                     aria-label={t(`superAdmin.tokens.${kind}.providers`, copy.title)}
                     tabIndex={0}
                     style={{ scrollbarColor: "auto" }}
-                    className="scrollbar-visible grow-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-scroll overscroll-contain px-5 py-5 [scrollbar-gutter:stable] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-violet-500"
+                    className="scrollbar-visible grow-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-scroll overscroll-contain px-2.5 py-3 sm:px-5 sm:py-5 [scrollbar-gutter:stable] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-violet-500"
                   >
                     {shown.map((p) => {
                       const noBalance = p.account_unit == null;

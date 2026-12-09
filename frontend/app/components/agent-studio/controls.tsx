@@ -111,7 +111,7 @@ function StepButton({ direction, label, disabled, onStep }: { direction: "up" | 
       disabled={disabled}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onStep}
-      className="flex h-[18px] w-6 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-600 active:bg-accent-violet-500/20 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink-muted"
+      className="flex h-[18px] w-6 items-center justify-center [@media(pointer:coarse)]:h-6 [@media(pointer:coarse)]:w-8 rounded-md text-ink-muted transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-600 active:bg-accent-violet-500/20 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink-muted"
     >
       <Icon size={14} strokeWidth={2.5} aria-hidden="true" />
     </button>
@@ -159,13 +159,13 @@ export function LimitControl({
   };
 
   return (
-    <div className={cn("flex min-w-0 flex-col gap-3 rounded-2xl border border-white bg-white/60 p-4 transition-opacity", disabled && "opacity-55")}>
+    <div className={cn("flex min-w-0 flex-col gap-3 rounded-2xl border border-white bg-white/60 p-3 transition-opacity sm:p-4", disabled && "opacity-55")}>
       <div>
         <p className="text-[14px] font-semibold text-ink">{label}</p>
         <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted">{hint}</p>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
         <input
           type="range"
           min={min}
@@ -175,11 +175,11 @@ export function LimitControl({
           aria-label={label}
           disabled={disabled}
           onChange={(e) => onChange(clamp(Number(e.target.value), min, max))}
-          className="h-2 min-w-0 flex-1 cursor-pointer accent-[#297b55] disabled:cursor-not-allowed"
+          className="h-2 min-w-0 flex-[1_1_9rem] cursor-pointer accent-[#297b55] disabled:cursor-not-allowed"
         />
         <div
           className={cn(
-            "glass-pill flex h-10 w-[148px] shrink-0 items-center rounded-xl border border-accent-violet-500/35 pl-3 pr-1.5 transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]",
+            "glass-pill flex h-10 w-[148px] shrink-0 items-center [@media(pointer:coarse)]:h-[52px] max-[379px]:w-full rounded-xl border border-accent-violet-500/35 pl-3 pr-1.5 transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]",
             disabled && "pointer-events-none"
           )}
         >

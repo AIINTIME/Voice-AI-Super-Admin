@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { cn } from "@/app/common/lib/utils";
 
@@ -39,7 +39,7 @@ function presetRange(days: number): Sel {
 
 /** Date range dropdown with a calendar. Three modes: Range (pick start and end days, or a quick preset),
  *  Month (pick a month of a year) and Year. `value` is the label shown on the button; `onChange` gets the new label. */
-export function DateRangePicker({ value, onChange, onRange, label, icon, className, clearClassName, defaultValue }: { value: string; onChange: (label: string) => void; /** Also called with the chosen days (start and end, inclusive), or null when the filter is cleared to a default that is not a date range. */ onRange?: (range: { start: Date; end: Date } | null) => void; label: string; icon?: ReactNode; className?: string; clearClassName?: string; /** The value the clear button returns to. Defaults to the current month up to today. */ defaultValue?: string }) {
+export function DateRangePicker({ value, onChange, onRange, label, icon, className, rootClassName, clearClassName, defaultValue }: { value: string; onChange: (label: string) => void; /** Also called with the chosen days (start and end, inclusive), or null when the filter is cleared to a default that is not a date range. */ onRange?: (range: { start: Date; end: Date } | null) => void; label: string; icon?: ReactNode; className?: string; /** Classes for the outer box, for example "w-full" to fill a row on a phone. */ rootClassName?: string; clearClassName?: string; /** The value the clear button returns to. Defaults to the current month up to today. */ defaultValue?: string }) {
   const defaultLabel = defaultValue ?? currentMonthToDateLabel();
   const selFor = (label: string): Sel | null => {
     const p = PRESETS.find((x) => x.label === label);
@@ -57,6 +57,18 @@ export function DateRangePicker({ value, onChange, onRange, label, icon, classNa
   const [yearPage, setYearPage] = useState(() => Math.floor(new Date().getFullYear() / 12) * 12);
   const root = useRef<HTMLDivElement>(null);
   const popId = useId();
+  const pop = useRef<HTMLDivElement>(null);
+  // The panel hangs from the right edge of its button. On a narrow window that can push it past the left or right edge of the screen,
+  // so once it is open it is slid back inside by the distance it sticks out.
+  useLayoutEffect(() => {
+    const el = pop.current;
+    if (!open || !el) return;
+    el.style.transform = "";
+    const { left, right } = el.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth;
+    const dx = left < 8 ? 8 - left : right > vw - 8 ? vw - 8 - right : 0;
+    if (dx) el.style.transform = `translateX(${Math.round(dx)}px)`;
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -141,8 +153,8 @@ export function DateRangePicker({ value, onChange, onRange, label, icon, classNa
   const cellBtn = (active: boolean) => cn("rounded-xl py-2.5 text-[13.5px] font-medium transition-colors disabled:cursor-not-allowed disabled:text-white/25 disabled:hover:bg-transparent", active ? "bg-[#1E9E5A] text-white" : "text-white/85 hover:bg-white/10");
 
   return (
-    <div className="flex items-center gap-2" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-      <div ref={root} className="relative">
+    <div className={cn("flex items-center gap-2", rootClassName)} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+      <div ref={root} className={cn("relative", rootClassName && "min-w-0 flex-1")}>
       <button
         type="button"
         aria-label={label}
@@ -161,6 +173,7 @@ export function DateRangePicker({ value, onChange, onRange, label, icon, classNa
       {open && (
         <div
           id={popId}
+          ref={pop}
           role="dialog"
           aria-label={label}
           className="absolute right-0 top-[calc(100%+8px)] z-50 w-[330px] max-w-[calc(100vw-48px)] rounded-2xl border border-white/10 bg-[#121614] p-3 text-white shadow-[0_18px_44px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.08)]"

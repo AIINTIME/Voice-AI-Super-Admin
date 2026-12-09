@@ -22,17 +22,16 @@ export function SettingsCard({
 }) {
   return (
     <section className="rounded-2xl border border-white bg-white/70 p-3.5 shadow-[0_6px_18px_rgba(41,123,85,0.07)] sm:p-5">
-      <div className="flex items-start gap-3.5">
-        <span className="glass-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+      {/* A grid, so on a phone the count badge sits under the title (the title keeps the whole width) and on a wider card it sits at the right. */}
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-3.5 sm:gap-y-0">
+        <span className="glass-tile col-start-1 row-span-2 row-start-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:row-span-2 sm:h-10 sm:w-10">
           <Icon size={19} strokeWidth={2} />
         </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="text-[16px] font-bold tracking-[-0.015em] text-ink">{title}</h3>
-          <p className="mt-0.5 text-[13px] leading-snug text-ink-muted">{hint}</p>
-        </div>
-        {badge}
+        <h3 className="col-start-2 row-start-1 min-w-0 text-[16px] font-bold tracking-[-0.015em] text-ink">{title}</h3>
+        <p className="col-span-2 col-start-1 row-start-3 min-w-0 text-[13px] leading-snug text-ink-muted sm:col-span-1 sm:col-start-2 sm:row-start-2 sm:mt-0.5">{hint}</p>
+        {badge && <div className="col-start-2 row-start-2 justify-self-start sm:col-start-3 sm:row-span-2 sm:row-start-1">{badge}</div>}
       </div>
-      <div className="mt-4">{children}</div>
+      <div className="mt-3.5 sm:mt-4">{children}</div>
     </section>
   );
 }
@@ -52,6 +51,7 @@ export function SwitchRow({
   subColumns,
   className,
   control,
+  oneLine,
 }: {
   icon: LucideIcon;
   name: string;
@@ -74,6 +74,8 @@ export function SwitchRow({
   className?: string;
   /** Optional control drawn before the switch, for example the Edit or View picker of a module. */
   control?: ReactNode;
+  /** A tile whose name, state and switch stay on one line (the name wraps instead), for tiles in a grid of short names such as models. */
+  oneLine?: boolean;
 }) {
   const t = useT();
   return (
@@ -91,17 +93,19 @@ export function SwitchRow({
         className
       )}
     >
-      <div className={cn("flex items-center gap-3.5", tile && "flex-wrap gap-y-2")}>
+      <div className={cn("flex items-center gap-3.5", tile && !oneLine && "flex-wrap gap-y-2", oneLine && "gap-3")}>
         <span
           className={cn(
             "flex shrink-0 items-center justify-center border border-white bg-white/80 text-accent-violet-600 transition-opacity",
+            // A row with no description (a model) gives its icon up on a very narrow screen, so the name keeps the room.
+            !description && "max-[400px]:hidden",
             nested ? "h-8 w-8 rounded-[10px]" : "h-9 w-9 rounded-[11px]",
             !checked && "opacity-45"
           )}
         >
           <Icon size={nested ? 15 : 17} strokeWidth={2} />
         </span>
-        <div className={cn("min-w-0 flex-1 transition-opacity", tile && "basis-28", !checked && "opacity-60")}>
+        <div className={cn("min-w-0 flex-1 transition-opacity", tile && !oneLine && "basis-28", !checked && "opacity-60")}>
           <p className={cn("font-semibold text-ink", nested ? "text-[13.5px]" : "text-[14px]")}>{name}</p>
           {description && <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted">{description}</p>}
         </div>

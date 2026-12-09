@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { useFillHeight } from "@/app/common/lib/use-fill-height";
 import { cn } from "@/app/common/lib/utils";
@@ -86,20 +86,20 @@ export function TtsSettingsTab({
       ) : providers.length === 0 ? (
         <p className="py-12 text-center text-sm text-ink-muted">{t("superAdmin.llms.none.tts", copy.empty)}</p>
       ) : (
-        <div ref={cardRef} style={{ height: cardHeight }} className="flex flex-col overflow-hidden rounded-2xl border border-white bg-white/70 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
+        <div ref={cardRef} style={{ "--card-h": `${cardHeight}px` } as CSSProperties} className="flex flex-col min-[1200px]:h-[var(--card-h)] overflow-hidden rounded-2xl border border-white bg-white/70 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
           {/* Column labels, above the scroll area so the scrollbar starts below them. Shown on a wide screen only; on a narrow one each row labels itself.
               The wrapper has its own invisible scrollbar, so the labels stay lined up with the rows. */}
-          <div style={{ scrollbarColor: "transparent transparent" }} className="scrollbar-visible hidden shrink-0 overflow-y-scroll overflow-x-hidden border-b border-ink/10 bg-white/50 lg:block [&::-webkit-scrollbar-thumb]:bg-transparent [&::-webkit-scrollbar-track]:bg-transparent">
+          <div className="scrollbar-visible scrollbar-ghost hidden shrink-0 overflow-y-scroll overflow-x-hidden border-b border-ink/10 bg-white/50 min-[1200px]:block">
             <div aria-hidden="true" className={cn("px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted", TTS_LIST_COLUMNS)}>
             <span>{t("superAdmin.llms.col.provider", "Provider")}</span>
-            <span>{t("superAdmin.tts.col.versions", "Versions")}</span>
-            <span>{t("superAdmin.llms.col.models", "Models")}</span>
-            <span>{t("superAdmin.llms.col.key", "API key")}</span>
-            <span>{t("superAdmin.llms.col.enabled", "Enabled")}</span>
+            <span className="text-center">{t("superAdmin.tts.col.versions", "Versions")}</span>
+            <span className="text-center">{t("superAdmin.llms.col.models", "Models")}</span>
+            <span className="text-center">{t("superAdmin.llms.col.key", "API key")}</span>
+            <span className="text-center">{t("superAdmin.llms.col.enabled", "Enabled")}</span>
             <span className="text-right">{t("superAdmin.llms.col.action", "Actions")}</span>
             </div>
           </div>
-          <ul aria-label={t("superAdmin.llms.list.tts", copy.listLabel)} className="scrollbar-visible min-h-0 flex-1 divide-y divide-ink/10 overflow-x-hidden overflow-y-scroll overscroll-contain">
+          <ul aria-label={t("superAdmin.llms.list.tts", copy.listLabel)} className="scrollbar-visible min-h-0 flex-1 divide-y divide-ink/10 overflow-x-hidden min-[1200px]:overflow-y-scroll min-[1200px]:overscroll-contain">
             {providers.map((provider) => (
               <TtsProviderRow
                 key={provider.id}

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronRight, House, Search } from "lucide-react";
 import { AccountMenu } from "@/app/components/layout/account-menu";
@@ -59,11 +59,28 @@ function TopSearch({ className }: { className?: string }) {
 function SuperAdminTopBar() {
   const pathname = getSuperAdminPathname(usePathname(), useSearchParams().get("view"));
   const t = useT();
+  const barRef = useRef<HTMLDivElement>(null);
+  // The bar wraps to two rows on narrow windows, so its height changes. Publish it as --sa-topbar-h so a sticky page header
+  // (TopBar sticky) can pin directly under it without a gap or an overlap.
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const root = document.documentElement;
+    // floor: the header may tuck under the bar by a fraction of a pixel, never leave a seam.
+    const publish = () => root.style.setProperty("--sa-topbar-h", `${Math.floor(bar.getBoundingClientRect().height)}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--sa-topbar-h");
+    };
+  }, []);
   return (
     // sticky: the bar stays at the top of the window while the page scrolls under it. The negative top margin and the matching padding
     // give back the space of the frame's own padding, so the bar sits where it did and nothing shows above it once it sticks.
     // The soft background, fading out at its lower edge, keeps the cards that pass under it from showing through the search box.
-    <div className="sticky top-0 z-40 -mx-3 -mt-3 flex min-h-[62px] shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-[linear-gradient(to_bottom,rgba(228,242,234,0.97)_calc(100%_-_12px),rgba(228,242,234,0)_100%)] px-3 pb-2.5 pt-3 backdrop-blur-md max-sm:-mx-2 max-sm:-mt-2 max-sm:px-2 max-sm:pt-2">
+    <div ref={barRef} className="sticky top-0 z-40 -mx-3 -mt-3 flex min-h-[62px] shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-[linear-gradient(to_bottom,rgba(228,242,234,0.97)_calc(100%_-_12px),rgba(228,242,234,0)_100%)] px-3 pb-2.5 pt-3 backdrop-blur-md max-sm:-mx-2 max-sm:-mt-2 max-sm:px-2 max-sm:pt-2">
       {pathname === SUPER_ADMIN_PATH ? (
         // The Dashboard has no admin in focus, so the top bar holds just the search.
         <TopSearch />
@@ -92,8 +109,24 @@ function SuperAdminTopBar() {
 
 /** The area right of the Super Admin sidebar: its top bar, then the rounded glass content shell (same shell as AppFrame). Dialogs centre on it (data-modal-area). */
 export function SuperAdminFrame({ children }: { children: ReactNode }) {
+  const mainRef = useRef<HTMLElement>(null);
+  // The Dashboard's Add KPI panel becomes a bottom sheet on small screens. It is fixed to the window, so it needs to know where this
+  // area starts (right of the sidebar) to stay clear of the sidebar. Published as --sa-main-left; it follows the sidebar opening or closing.
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main) return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty("--sa-main-left", `${Math.round(main.getBoundingClientRect().left)}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(main);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--sa-main-left");
+    };
+  }, []);
   return (
-    <main data-modal-area className="relative z-10 flex min-h-screen min-w-0 flex-1 flex-col p-3 pl-3.5 max-sm:p-2 max-sm:pl-2.5">
+    <main ref={mainRef} data-modal-area className="relative z-10 flex min-h-screen min-w-0 flex-1 flex-col p-3 pl-3.5 max-sm:p-2 max-sm:pl-2.5">
       <SuperAdminTopBar />
       {/* The right-hand slot (the Dashboard's Add KPI panel) sits beside the shell, under the top bar, so the top bar keeps its full width. Empty, it takes no space. */}
       <div className="flex min-h-0 flex-1">

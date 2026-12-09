@@ -55,11 +55,11 @@ export function TokenAllocationControl({
   return (
     <div
       className={cn(
-        "flex h-10 items-stretch overflow-hidden rounded-xl border shadow-[0_4px_14px_rgba(41,123,85,0.08)] transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]",
+        "flex h-10 [@media(pointer:coarse)]:h-[52px] items-stretch overflow-hidden rounded-xl border shadow-[0_4px_14px_rgba(41,123,85,0.08)] transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]",
         unlimited ? "border-accent-violet-500/30 bg-accent-violet-50" : canEdit ? "border-accent-violet-500/45 bg-white" : "border-ink/10 bg-white"
       )}
     >
-      <div className="flex min-w-0 flex-1 items-center gap-2 px-3.5">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 px-2.5 sm:gap-2 sm:px-3.5">
         <input
           type={unlimited ? "text" : "number"}
           inputMode="numeric"
@@ -91,7 +91,7 @@ export function TokenAllocationControl({
             unlimited ? "text-[20px] leading-none text-accent-violet-700" : "text-[15px] text-ink/80"
           )}
         />
-        <span className="text-[12px] text-ink-muted">{unit ?? t("superAdmin.tokens.unit", "tokens")}</span>
+        <span className="text-[12px] text-ink-muted max-[379px]:hidden">{unit ?? t("superAdmin.tokens.unit", "tokens")}</span>
       </div>
       {/* Keyboard users step with ArrowUp and ArrowDown on the number, so the buttons stay out of the tab order. */}
       <div className="flex w-9 shrink-0 flex-col divide-y divide-ink/10 border-l border-ink/10">

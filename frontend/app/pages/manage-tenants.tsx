@@ -31,17 +31,17 @@ const TH = "bg-[#f4faf7] py-3.5 font-bold shadow-[inset_0_-1px_0_rgba(19,43,32,0
 function ColGroup() {
   return (
     <colgroup>
-      <col className="w-[28%]" />
-      <col className="w-[18%]" />
-      <col className="w-[26%]" />
-      <col className="w-[16%]" />
-      <col className="w-[12%]" />
+      <col className="w-[30%]" />
+      <col className="w-[20%]" />
+      <col />
+      <col className="w-[132px]" />
+      <col className="w-[116px]" />
     </colgroup>
   );
 }
 
 const rowBtn =
-  "group flex h-10 items-center gap-2 rounded-xl border px-4 text-[13.5px] font-semibold transition-all duration-200 hover:-translate-y-px focus-visible:-translate-y-px";
+  "group flex h-10 items-center gap-2 rounded-xl border px-4 text-[13.5px] [@media(pointer:coarse)]:h-11 font-semibold transition-all duration-200 hover:-translate-y-px focus-visible:-translate-y-px";
 
 /**
  * Super Admin > Manage Tenants. Every tenant on the platform, read from the database. Tenants sign up on their own, so
@@ -113,6 +113,8 @@ export default function ManageTenantsPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <TopBar
+        sticky="roomy"
+        rightClassName="w-full sm:w-auto sm:max-w-full sm:shrink-0"
         title={t("superAdmin.tenants.title", "Manage Tenants")}
         subtitle={t("superAdmin.tenants.subtitle", "Every tenant on the platform. Set its status, view its profile, or create a new tenant.")}
         icon={<Building2 size={22} strokeWidth={2} />}
@@ -130,7 +132,8 @@ export default function ManageTenantsPage() {
               label={t("superAdmin.tenants.filterStatus", "Status")}
               value={status}
               onChange={(v) => setStatus(v as StatusFilter)}
-              fixedWidth="w-[190px]"
+              fixedWidth="w-full max-w-full sm:w-[190px]"
+              rootClassName="w-full sm:w-auto"
               tall
               options={[
                 { value: "all", label: `${t("superAdmin.tenants.allStatuses", "All statuses")} (${counts.all})` },
@@ -140,7 +143,8 @@ export default function ManageTenantsPage() {
           </>
         }
       />
-      <section aria-label={t("superAdmin.tenants.label", "Tenants")} className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+      <section aria-label={t("superAdmin.tenants.label", "Tenants")} className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-2.5 sm:p-4">
+        <div className="mx-auto flex w-full max-w-[1760px] shrink-0 flex-col gap-3 sm:gap-4">
         {notice && (
           <div role="status" className="flex shrink-0 items-center justify-between gap-3 rounded-2xl border border-status-success/30 bg-status-success-bg/70 px-4 py-3 text-[13px] text-ink">
             <span>{notice}</span>
@@ -159,10 +163,10 @@ export default function ManageTenantsPage() {
           </div>
         )}
 
-        {/* The card has a fixed height. The list scrolls up and down inside it with a side scrollbar; the header and the count stay in view. */}
-        <div className="isolate flex h-[560px] shrink-0 flex-col overflow-hidden rounded-2xl border border-white bg-white/70 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
+        {/* The card is as tall as its rows, up to a limit. Past the limit the list scrolls up and down inside it with a side scrollbar; the header and the count stay in view. */}
+        <div className="tenants-card isolate flex max-h-[560px] max-sm:max-h-none shrink-0 flex-col overflow-hidden rounded-2xl border border-white bg-white/70 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
           {/* The header sits outside the scroll area, so the scrollbar starts just below it. Its own (invisible) scrollbar keeps the columns lined up with the rows. */}
-          <div style={{ scrollbarColor: "transparent transparent" }} className="scrollbar-visible shrink-0 overflow-y-scroll overflow-x-hidden pr-2 [&::-webkit-scrollbar-thumb]:bg-transparent [&::-webkit-scrollbar-track]:bg-transparent">
+          <div className="tenants-head scrollbar-visible scrollbar-ghost shrink-0 overflow-y-scroll overflow-x-hidden pr-2">
             <table className="w-full table-fixed border-collapse text-sm">
               <ColGroup />
               <thead>
@@ -176,13 +180,13 @@ export default function ManageTenantsPage() {
               </thead>
             </table>
           </div>
-          <div className="scrollbar-visible min-h-0 flex-1 overflow-y-scroll overflow-x-hidden overscroll-contain pb-1 pl-0 pr-2">
-            <table className="w-full table-fixed border-collapse text-sm">
+          <div className="tenants-body scrollbar-visible min-h-0 flex-auto overflow-y-scroll overflow-x-hidden overscroll-contain pb-1 pl-0 pr-2">
+            <table role="table" className="w-full table-fixed border-collapse text-sm">
               <ColGroup />
-              <tbody>
+              <tbody role="rowgroup">
                 {visible.map((tenant) => (
-                  <tr key={tenant.id} className="border-b border-ink/10 transition-colors duration-150 last:border-b-0 hover:bg-white/80">
-                    <td className="px-4 py-3">
+                  <tr key={tenant.id} role="row" className="border-b border-ink/10 transition-colors duration-150 last:border-b-0 hover:bg-white/80">
+                    <td role="cell" className="px-4 py-3">
                       <div className="flex min-w-0 items-center gap-3">
                         <AdminAvatar name={tenant.name} />
                         <span className="truncate font-semibold text-ink" title={tenant.name}>
@@ -190,16 +194,16 @@ export default function ManageTenantsPage() {
                         </span>
                       </div>
                     </td>
-                    <td className="max-w-0 truncate px-3 py-3 text-ink" title={tenant.admin_name ?? undefined}>
+                    <td role="cell" data-label={t("superAdmin.tenants.col.admin", "Admin")} className="max-w-0 truncate px-3 py-3 text-ink" title={tenant.admin_name ?? undefined}>
                       {tenant.admin_name ?? t("superAdmin.tenants.profile.notSet", "Not set")}
                     </td>
-                    <td className="max-w-0 truncate px-3 py-3 text-ink-muted" title={tenant.admin_email ?? undefined}>
+                    <td role="cell" data-label={t("superAdmin.tenants.col.email", "Email")} className="max-w-0 truncate px-3 py-3 text-ink-muted" title={tenant.admin_email ?? undefined}>
                       {tenant.admin_email ?? t("superAdmin.tenants.profile.notSet", "Not set")}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-center">
+                    <td role="cell" className="whitespace-nowrap px-3 py-3 text-center">
                       <TenantStatusPill status={tenant.status} />
                     </td>
-                    <td className="px-3 py-3">
+                    <td role="cell" className="px-3 py-3">
                       <div className="flex items-center justify-center gap-2">
                         <button
                           type="button"
@@ -230,6 +234,7 @@ export default function ManageTenantsPage() {
           <p aria-live="polite" className="shrink-0 border-t border-ink/10 px-4 py-2.5 text-[12.5px] text-ink-muted">
             {t("superAdmin.support.showing", "Showing")} {visible.length} {t("superAdmin.support.of", "of")} {tenants.length} {t("superAdmin.tenants.tenants", "tenants")}
           </p>
+        </div>
         </div>
       </section>
 

@@ -113,7 +113,7 @@ export function Modal({
           tabIndex={-1}
           onKeyDown={onKeyDown}
           className={cn(
-            "flex max-h-[92vh] w-full flex-col overflow-hidden rounded-[22px] border border-white bg-[#f7fbf9] shadow-glass-lg outline-none animate-dropdown-in motion-reduce:animate-none",
+            "flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-[22px] border border-white bg-[#f7fbf9] shadow-glass-lg outline-none animate-dropdown-in motion-reduce:animate-none",
             width
           )}
         >

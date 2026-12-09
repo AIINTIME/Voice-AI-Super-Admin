@@ -23,7 +23,7 @@ export default function TokensPage() {
     { key: "stt", label: t("superAdmin.tokens.tabs.stt", "STT"), icon: Mic },
     { key: "tts", label: t("superAdmin.tokens.tabs.tts", "TTS"), icon: AudioLines },
   ];
-  const tabsNode = <PillTabs tabs={tabs} value={tab} onChange={setTab} label={t("superAdmin.tokens.tabs.label", "Allocation types")} idPrefix={TOKENS_TABS_ID} />;
+  const tabsNode = <PillTabs compact tabs={tabs} value={tab} onChange={setTab} label={t("superAdmin.tokens.tabs.label", "Allocation types")} idPrefix={TOKENS_TABS_ID} />;
   const panel = { panelId: tabPanelId(TOKENS_TABS_ID, tab), labelledBy: tabButtonId(TOKENS_TABS_ID, tab) };
 
   if (tab === "llm") return <LlmTokensPage tabs={tabsNode} {...panel} />;

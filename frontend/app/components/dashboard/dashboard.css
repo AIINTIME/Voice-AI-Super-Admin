@@ -250,7 +250,8 @@
 }
 @media (max-width: 720px) {
   .dashboard-page .grid-3, .dashboard-page .grid-3.bottom { grid-template-columns: minmax(0, 1fr); }
-  .dashboard-page .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  /* Two columns while each card keeps at least 140px; below that one column, so a card never has to clip its numbers. */
+  .dashboard-page .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 10px; }
   .dashboard-page .kpi { min-height: 150px; padding-top: 13px; }
   .dashboard-page .kpi-label, .dashboard-page .kpi-value, .dashboard-page .kpi-delta { padding: 0 13px; }
   .dashboard-page .kpi-label { font-size: 12px; gap: 8px; min-height: 34px; }
@@ -260,7 +261,9 @@
   .dashboard-page .grid-3 { gap: 12px; margin-bottom: 12px; }
   .dashboard-page .funnel { grid-template-columns: minmax(96px, 0.8fr) minmax(0, 1fr); gap: 10px; }
   .dashboard-page .card-head { flex-wrap: wrap; }
-  .dashboard-page .lang-list li { grid-template-columns: 92px 1fr 44px; }
+  /* Titles may wrap on a narrow card instead of running past its edge. */
+  .dashboard-page .card-head-main .card-title, .dashboard-page .card-head > .card-title { white-space: normal; overflow-wrap: anywhere; }
+  .dashboard-page .lang-list li { grid-template-columns: 92px minmax(0, 1fr) 44px; }
   .dashboard-page .table-scroll { margin: 0; padding: 0; overflow: visible; }
   .dashboard-page .card-pad { padding: 16px; }
 
@@ -597,13 +600,18 @@ body.kpi-dragging, body.kpi-dragging * { user-select: none !important; -webkit-u
 /* Small screens have no room for a column: the panel becomes a bottom sheet and the page leaves room above it. */
 @media (max-width: 899px) {
   .dashboard-page.kpi-editing { padding-bottom: calc(min(48vh, 420px) + 24px); }
-  .kpi-panel { position: fixed; left: 8px; right: 8px; bottom: 8px; width: auto; height: min(48vh, 420px); margin: 0; z-index: 60; }
+  .kpi-panel { position: fixed; left: calc(var(--sa-main-left, 0px) + 8px); right: 8px; bottom: 8px; width: auto; height: min(48vh, 420px); margin: 0; z-index: 60; }
   .kpi-panel-inner { flex: 1 1 auto; width: 100%; }
   @keyframes kpi-panel-open { from { opacity: 0; transform: translateY(36px); } to { opacity: 1; transform: none; } }
   @keyframes kpi-panel-close { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(36px); } }
   .kpi-panel-head { padding: 14px 16px 8px; }
   .kpi-chips { padding-left: 16px; padding-right: 16px; }
   .kpi-panel-body { padding: 2px 16px 10px; }
+}
+
+/* A sheet this narrow shows one KPI design per row, so each preview keeps a readable size. */
+@media (max-width: 420px) {
+  .kpi-tiles { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---------- Super Admin KPI designs: parts of a whole, and the tenants behind a number ---------- */
@@ -666,6 +674,13 @@ body.kpi-dragging, body.kpi-dragging * { user-select: none !important; -webkit-u
 .dashboard-page .tenant-bar { display: flex; gap: 2px; height: 8px; border-radius: 999px; overflow: hidden; min-width: 20px; }
 .dashboard-page .tenant-bar i { display: block; min-width: 6px; border-radius: 999px; }
 .dashboard-page .lang-list li:has(.topic-name) { grid-template-columns: minmax(124px, 150px) 1fr 40px; }
+/* Very narrow card: the bar drops under the name and the figure, so it keeps its length. */
+@media (max-width: 400px) {
+  .dashboard-page .lang-list li:has(.topic-name) { grid-template-columns: minmax(0, 1fr) 40px; row-gap: 6px; }
+  .dashboard-page .lang-list li:has(.topic-name) > .lang-name { grid-column: 1; grid-row: 1; min-width: 0; }
+  .dashboard-page .lang-list li:has(.topic-name) > .lang-pct { grid-column: 2; grid-row: 1; }
+  .dashboard-page .lang-list li:has(.topic-name) > .bar-track { grid-column: 1 / -1; grid-row: 2; }
+}
 
 /* ---- Revenue & Usage KPI designs: area, split, versus, podium, columns, donut ---- */
 .dashboard-page .kpi-pad-end { margin-top: auto; padding-bottom: 14px; padding-top: 10px; }

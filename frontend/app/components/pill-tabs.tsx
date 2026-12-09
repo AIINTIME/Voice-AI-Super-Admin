@@ -27,6 +27,7 @@ export function PillTabs<K extends string>({
   label,
   idPrefix,
   className,
+  compact = false,
 }: {
   tabs: PillTab<K>[];
   value: K;
@@ -35,6 +36,8 @@ export function PillTabs<K extends string>({
   label: string;
   idPrefix: string;
   className?: string;
+  /** Below 640px: keep all tabs on one row (label only, smaller gap and padding) instead of wrapping onto one row each. */
+  compact?: boolean;
 }) {
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const index = tabs.findIndex((tab) => tab.key === value);
@@ -50,7 +53,7 @@ export function PillTabs<K extends string>({
   };
 
   return (
-    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className={cn("flex w-full flex-wrap items-center gap-3", className)}>
+    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className={cn("flex w-full flex-wrap items-center gap-3", compact && "max-sm:gap-2", className)}>
       {tabs.map((tab) => {
         const active = tab.key === value;
         return (
@@ -64,13 +67,14 @@ export function PillTabs<K extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(tab.key)}
             className={cn(
-              "flex h-12 min-w-[150px] flex-1 basis-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl border px-6 text-[15px] transition-all duration-200 ease-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-violet-500",
+              compact ? "min-w-0 max-sm:whitespace-normal max-sm:px-1.5 max-sm:text-center max-sm:text-[14px] max-sm:leading-tight sm:min-w-[150px]" : "min-w-[150px]",
+              "flex h-12 flex-1 basis-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl border px-6 text-[15px] transition-all duration-200 ease-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-violet-500",
               active
                 ? "border-white/35 bg-gradient-accent font-semibold text-white shadow-[0_10px_22px_rgba(41,123,85,0.32)]"
                 : "border-white bg-white/70 font-medium text-ink shadow-[0_4px_12px_rgba(41,123,85,0.07)] hover:-translate-y-px hover:bg-white"
             )}
           >
-            {tab.icon && <tab.icon size={18} aria-hidden="true" />}
+            {tab.icon && <tab.icon size={18} aria-hidden="true" className={cn(compact && "max-sm:hidden")} />}
             {tab.label}
           </button>
         );

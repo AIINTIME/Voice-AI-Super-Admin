@@ -49,11 +49,14 @@ export default function SettingsPage() {
         }
       />
       {/* pb-4: the cards scroll under this bar, so the gap below the tabs stays when they are scrolled. */}
-      <div className="shrink-0 px-4 pb-4 pt-4">
-        <PillTabs tabs={tabs} value={tab} onChange={pickTab} label={t("superAdmin.settings.tabs.label", "Settings sections")} idPrefix={SETTINGS_TABS_ID} />
+      <div className="shrink-0 px-2.5 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4">
+        {/* max-w: on a very wide screen the tabs and the list stay one readable block, centred, and not stretched edge to edge. */}
+        <div className="mx-auto w-full max-w-[1760px]">
+        <PillTabs compact tabs={tabs} value={tab} onChange={pickTab} label={t("superAdmin.settings.tabs.label", "Settings sections")} idPrefix={SETTINGS_TABS_ID} />
+        </div>
       </div>
-      <section aria-label={t("sidebar.nav.aiServiceConsole", "AI Service Console")} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-1">
-        <div role="tabpanel" id={tabPanelId(SETTINGS_TABS_ID, tab)} aria-labelledby={tabButtonId(SETTINGS_TABS_ID, tab)}>
+      <section aria-label={t("sidebar.nav.aiServiceConsole", "AI Service Console")} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-1 sm:px-4 sm:pb-4">
+        <div role="tabpanel" className="mx-auto w-full max-w-[1760px]" id={tabPanelId(SETTINGS_TABS_ID, tab)} aria-labelledby={tabButtonId(SETTINGS_TABS_ID, tab)}>
           {/* key: each tab starts from its own state, so a form left open in one never shows in another. */}
           {tab === "llm" && <ProviderSettingsTab key="llm" kind="llm" api={llmApi} addOpen={adding} onAddClose={() => setAdding(false)} />}
           {tab === "stt" && <SttSettingsTab key="stt" addOpen={adding} onAddClose={() => setAdding(false)} />}

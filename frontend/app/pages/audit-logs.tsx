@@ -139,49 +139,55 @@ export default function AuditLogsPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <TopBar
+        sticky
         title={t("superAdmin.audit.title", "Audit Logs")}
         subtitle={t("superAdmin.audit.subtitle", "Everything done from the Super Admin: tokens, assignments, access and settings. Rows cannot be changed or deleted.")}
         icon={<ScrollText size={22} strokeWidth={2} />}
+        // A phone gets the four buttons as a 2 x 2 grid across the header (short labels for the two exports) instead of four stacked rows.
+        rightClassName="w-full sm:w-auto sm:max-w-full sm:shrink-0"
         actions={
-          <div className="flex flex-wrap items-center gap-2.5">
-            <BlueButton variant="outline" onClick={() => setReload((n) => n + 1)} disabled={loading} title={t("superAdmin.audit.refreshHint", "Read the log again")}>
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2.5">
+            <BlueButton variant="outline" className="max-sm:justify-center max-sm:px-2.5" onClick={() => setReload((n) => n + 1)} disabled={loading} title={t("superAdmin.audit.refreshHint", "Read the log again")}>
               <RefreshCw size={16} aria-hidden="true" className={loading ? "animate-spin motion-reduce:animate-none" : undefined} />
               {t("superAdmin.audit.refresh", "Refresh")}
             </BlueButton>
-            <BlueButton variant="outline" onClick={runVerify} disabled={verify.state === "running"} title={t("superAdmin.audit.verifyHint", "Check that no row was changed or removed")}>
+            <BlueButton variant="outline" className="max-sm:justify-center max-sm:px-2.5" onClick={runVerify} disabled={verify.state === "running"} title={t("superAdmin.audit.verifyHint", "Check that no row was changed or removed")}>
               <ShieldCheck size={16} aria-hidden="true" />
               {verify.state === "running" ? t("superAdmin.audit.verifying", "Checking...") : t("superAdmin.audit.verify", "Verify")}
             </BlueButton>
-            <BlueButton variant="outline" onClick={() => runExport("csv")} disabled={exporting !== null} title={t("superAdmin.audit.exportHint", "Download the rows that match the filters")}>
+            <BlueButton variant="outline" className="max-sm:justify-center max-sm:px-2.5" onClick={() => runExport("csv")} disabled={exporting !== null} title={t("superAdmin.audit.exportHint", "Download the rows that match the filters")}>
               <Download size={16} aria-hidden="true" />
-              {exporting === "csv" ? t("superAdmin.audit.exporting", "Exporting...") : t("superAdmin.audit.exportCsv", "Export CSV")}
+              <span aria-hidden="true" className="sm:hidden">{exporting === "csv" ? "..." : t("superAdmin.audit.csvShort", "CSV")}</span>
+              <span className="sr-only sm:not-sr-only">{exporting === "csv" ? t("superAdmin.audit.exporting", "Exporting...") : t("superAdmin.audit.exportCsv", "Export CSV")}</span>
             </BlueButton>
-            <BlueButton variant="outline" onClick={() => runExport("json")} disabled={exporting !== null} title={t("superAdmin.audit.exportHint", "Download the rows that match the filters")}>
+            <BlueButton variant="outline" className="max-sm:justify-center max-sm:px-2.5" onClick={() => runExport("json")} disabled={exporting !== null} title={t("superAdmin.audit.exportHint", "Download the rows that match the filters")}>
               <Download size={16} aria-hidden="true" />
-              {exporting === "json" ? t("superAdmin.audit.exporting", "Exporting...") : t("superAdmin.audit.exportJson", "Export JSON")}
+              <span aria-hidden="true" className="sm:hidden">{exporting === "json" ? "..." : t("superAdmin.audit.jsonShort", "JSON")}</span>
+              <span className="sr-only sm:not-sr-only">{exporting === "json" ? t("superAdmin.audit.exporting", "Exporting...") : t("superAdmin.audit.exportJson", "Export JSON")}</span>
             </BlueButton>
           </div>
         }
       />
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">
-        <div className="flex flex-col gap-4">
+      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4">
+        {/* max-w: on a very wide screen the card stays one readable block, centred, and the table is not stretched edge to edge. */}
+        <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-3 sm:gap-4">
           {verify.state === "done" && (
             <div
               role="status"
-              className={`flex items-start gap-3 rounded-[18px] px-5 py-3.5 text-[14px] font-semibold ${verify.result.ok ? "bg-status-success-bg text-status-success-text" : "bg-status-danger-bg text-status-danger-text"}`}
+              className={`flex items-start gap-3 rounded-[18px] px-3.5 py-3 text-[14px] font-semibold sm:px-5 sm:py-3.5 ${verify.result.ok ? "bg-status-success-bg text-status-success-text" : "bg-status-danger-bg text-status-danger-text"}`}
             >
               {verify.result.ok ? <CheckCircle2 size={20} aria-hidden="true" className="mt-px shrink-0" /> : <AlertTriangle size={20} aria-hidden="true" className="mt-px shrink-0" />}
               <span>{verifyMessage(verify.result)}</span>
             </div>
           )}
           {verify.state === "error" && (
-            <div role="alert" className="flex items-start gap-3 rounded-[18px] bg-status-danger-bg px-5 py-3.5 text-[14px] font-semibold text-status-danger-text">
+            <div role="alert" className="flex items-start gap-3 rounded-[18px] bg-status-danger-bg px-3.5 py-3 text-[14px] font-semibold text-status-danger-text sm:px-5 sm:py-3.5">
               <AlertTriangle size={20} aria-hidden="true" className="mt-px shrink-0" />
               <span>{verify.text}</span>
             </div>
           )}
           {notice && (
-            <div role="alert" className="rounded-[18px] bg-status-danger-bg px-5 py-3.5 text-[14px] font-semibold text-status-danger-text">{notice}</div>
+            <div role="alert" className="rounded-[18px] bg-status-danger-bg px-3.5 py-3 text-[14px] font-semibold text-status-danger-text sm:px-5 sm:py-3.5">{notice}</div>
           )}
 
           <section aria-label={t("superAdmin.audit.list", "Audit log")} className="min-w-0 rounded-[22px] bg-white/90 shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]">
@@ -195,7 +201,7 @@ export default function AuditLogsPage() {
             {rows.length > 0 && <AuditTable rows={rows} meta={meta} onView={setSelected} />}
 
             {rows.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-5 text-[13px] text-ink-muted">
+              <div className="flex flex-wrap items-center justify-between gap-3 px-3 pb-4 text-[13px] text-ink-muted sm:px-5 sm:pb-5">
                 <span>
                   {t("superAdmin.audit.showing", "Showing")} {rows.length} {rows.length === 1 ? t("superAdmin.audit.row", "row") : t("superAdmin.audit.rows", "rows")}, {pageRange(rows)}
                 </span>

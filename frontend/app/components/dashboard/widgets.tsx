@@ -86,7 +86,7 @@ export function TrendChart({ data, ariaLabel }: { data: TrendChartData; ariaLabe
     if (!el) return undefined;
     const ro = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
-      setSize({ w: Math.max(260, Math.round(width)), h: Math.max(200, Math.round(height)) });
+      setSize({ w: Math.max(120, Math.round(width)), h: Math.max(200, Math.round(height)) });
     });
     ro.observe(el);
     return () => ro.disconnect();

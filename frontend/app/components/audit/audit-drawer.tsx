@@ -45,7 +45,7 @@ function Body({ row, meta, onRequest }: { row: AuditRow; meta: AuditMeta | null;
   const target = typeof row.details?.target === "string" ? row.details.target : null;
 
   return (
-    <div className="flex flex-col gap-6 px-6 py-5">
+    <div className="flex flex-col gap-6 px-4 py-5 sm:px-6">
       <p className="text-[15px] font-semibold leading-snug text-ink">{row.summary}</p>
 
       <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
@@ -81,7 +81,7 @@ function Body({ row, meta, onRequest }: { row: AuditRow; meta: AuditMeta | null;
           <ul className="divide-y divide-[#EDF3EF] rounded-xl border border-[#DCEBE2] bg-white/80">
             {lines.map((line, i) => (
               <li key={`${line.label}-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-[13.5px]">
-                <span className="w-[190px] shrink-0 font-semibold text-ink">{line.label}</span>
+                <span className="shrink-0 font-semibold text-ink max-sm:w-full sm:w-[190px]">{line.label}</span>
                 {line.value !== undefined ? (
                   <span className="min-w-0 break-words text-ink">{line.value}</span>
                 ) : (

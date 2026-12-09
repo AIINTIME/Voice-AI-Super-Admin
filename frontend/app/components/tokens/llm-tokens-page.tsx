@@ -168,7 +168,7 @@ export function LlmTokensPage({ tabs, panelId, labelledBy }: { tabs: ReactNode; 
   );
 
   return (
-    <div className="viewport-fit flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="viewport-fit-roomy grow-unless-roomy flex min-h-0 flex-1 flex-col overflow-hidden">
       <TopBar
         title={t("superAdmin.tokens.title", "Credits and Usage")}
         subtitle={t("superAdmin.tokens.subtitle", "Allocate monthly LLM tokens for the selected tenant.")}
@@ -187,47 +187,46 @@ export function LlmTokensPage({ tabs, panelId, labelledBy }: { tabs: ReactNode; 
           />
         }
       />
-      <section aria-label={t("superAdmin.tokens.label", "Token allocation")} className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden p-4 sm:p-5">
+      <section aria-label={t("superAdmin.tokens.label", "Token allocation")} className="grow-unless-roomy flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-2.5 sm:gap-5 sm:p-5">
         {error && (
-          <p role="alert" className="shrink-0 rounded-2xl border border-status-danger/30 bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">
+          <p role="alert" className="mx-auto w-full max-w-[1760px] shrink-0 rounded-2xl border border-status-danger/30 bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">
             {error}
           </p>
         )}
         {suspended && (
-          <div role="status" className="flex shrink-0 items-start gap-2.5 rounded-2xl border border-status-warning/30 bg-status-warning-bg/70 px-4 py-3 text-[13px] leading-snug text-ink">
+          <div role="status" className="mx-auto w-full max-w-[1760px] flex shrink-0 items-start gap-2.5 rounded-2xl border border-status-warning/30 bg-status-warning-bg/70 px-4 py-3 text-[13px] leading-snug text-ink">
             <PowerOff size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-status-warning-text" />
             <span>{t("superAdmin.tokens.llm.suspended", "This tenant is switched off. Its allocation is locked. Switch it on in Manage Tenants to change it.")}</span>
           </div>
         )}
-        <div className="shrink-0">{tabs}</div>
+        <div className="mx-auto w-full max-w-[1760px] shrink-0">{tabs}</div>
         <div role="tabpanel" id={panelId} aria-labelledby={labelledBy} className="contents">
           {!tenantId ? (
             <p className="py-12 text-center text-sm text-ink-muted">
               {tenantsLoading ? t("superAdmin.modules.loading", "Loading...") : error ? "" : t("superAdmin.tokens.noTenant", "Create a tenant to manage token allocations.")}
             </p>
           ) : (
-            <div className="scrollbar-thin viewport-fit-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden -mr-[14px] pr-[6px]">
-              <ul aria-label={t("superAdmin.tokens.summary", "Token summary")} className="mb-5 grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="mx-auto w-full max-w-[1760px] scrollbar-thin viewport-fit-scroll grow-unless-roomy flex min-h-0 flex-1 flex-col overflow-y-auto [@media(min-width:900px)_and_(min-height:720px)]:overflow-x-hidden [@media(min-width:900px)_and_(min-height:720px)]:-mr-[14px] [@media(min-width:900px)_and_(min-height:720px)]:pr-[6px]">
+              <ul aria-label={t("superAdmin.tokens.summary", "Token summary")} className="mb-4 grid shrink-0 grid-cols-1 gap-3 sm:mb-5 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
                 <TokenSummaryCard label={t("superAdmin.tokens.totalAllocation", "Monthly allocation")} value={compact.format(total)} exact={formatNumber(total)} caption={t("superAdmin.tokens.allocationCaption", "Total across LLM providers")} icon={Database} tone="green" />
                 <TokenSummaryCard label={t("superAdmin.tokens.used", "Used this month")} value={compact.format(used)} exact={formatNumber(used)} caption={t("superAdmin.tokens.usedCaption", "Sample token usage")} icon={ChartNoAxesColumn} tone="purple" />
                 <TokenSummaryCard label={t("superAdmin.tokens.available", "Available tokens")} value={compact.format(available)} exact={formatNumber(available)} caption={t("superAdmin.tokens.availableCaption", "Unused provider balances")} icon={Activity} tone="blue" />
                 <TokenSummaryCard label={t("superAdmin.tokens.allocatedProviders", "Allocated providers")} value={`${formatNumber(given)} / ${formatNumber(providers.length)}`} caption={t("superAdmin.tokens.providersCaption", "Providers with a token allocation")} icon={Network} tone="orange" />
               </ul>
 
-              <section aria-label={t("superAdmin.tokens.providers", "LLM providers")} className="flex shrink-0 basis-full min-h-[320px] flex-col overflow-hidden rounded-[26px] border border-white bg-white/60 shadow-[0_8px_24px_rgba(41,123,85,0.07)]">
-                <div className="shrink-0 px-5 pt-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 pb-5">
-                    <div className="flex items-center gap-4">
-                      <span aria-hidden="true" className="glass-tile flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
+              <section aria-label={t("superAdmin.tokens.providers", "LLM providers")} className="grow-unless-roomy flex shrink-0 basis-auto [@media(min-width:900px)_and_(min-height:720px)]:basis-full min-h-[320px] flex-col overflow-hidden rounded-[26px] border border-white bg-white/60 shadow-[0_8px_24px_rgba(41,123,85,0.07)]">
+                <div className="shrink-0 px-3 pt-3 sm:px-5 sm:pt-5">
+                  <div className="border-b border-ink/10 pb-3 sm:pb-5">
+                    {/* A grid: on a phone the hint takes the full width under the icon and title, so it is not squeezed beside the icon. */}
+                    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 sm:gap-x-4 sm:gap-y-1">
+                      <span aria-hidden="true" className="glass-tile col-start-1 row-start-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl sm:row-span-2 sm:h-12 sm:w-12">
                         <Layers size={22} />
                       </span>
-                      <div>
-                        <div className="flex items-center gap-2.5">
-                          <h2 className="text-[17px] font-bold tracking-[-0.02em] text-ink">{t("superAdmin.tokens.providers", "LLM providers")}</h2>
-                          <Tag tone="brand">{formatNumber(providers.length)}</Tag>
-                        </div>
-                        <p className="mt-1 text-[12.5px] text-ink-muted">{t("superAdmin.tokens.providersHint", "Enable edit for a provider, then use the arrows or enter an allocation.")}</p>
+                      <div className="col-start-2 row-start-1 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                        <h2 className="text-[17px] font-bold tracking-[-0.02em] text-ink">{t("superAdmin.tokens.providers", "LLM providers")}</h2>
+                        <Tag tone="brand">{formatNumber(providers.length)}</Tag>
                       </div>
+                      <p className="col-span-2 col-start-1 row-start-2 min-w-0 text-[12.5px] text-ink-muted sm:col-span-1 sm:col-start-2">{t("superAdmin.tokens.providersHint", "Enable edit for a provider, then use the arrows or enter an allocation.")}</p>
                     </div>
                   </div>
                 </div>
@@ -251,7 +250,7 @@ export function LlmTokensPage({ tabs, panelId, labelledBy }: { tabs: ReactNode; 
                     aria-label={t("superAdmin.tokens.providers", "LLM providers")}
                     tabIndex={0}
                     style={{ scrollbarColor: "auto" }}
-                    className="scrollbar-thin viewport-fit-scroll scrollbar-visible flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto px-5 py-5 [scrollbar-gutter:stable] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-violet-500"
+                    className="scrollbar-thin viewport-fit-scroll grow-unless-roomy scrollbar-visible flex min-h-0 flex-1 flex-col gap-4 [@media(min-width:900px)_and_(min-height:720px)]:overflow-x-hidden overflow-y-auto px-2.5 py-3 sm:px-5 sm:py-5 [scrollbar-gutter:stable] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-violet-500"
                   >
                     {providers.map((p) => (
                       <TokenProviderRow

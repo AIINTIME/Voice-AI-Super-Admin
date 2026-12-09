@@ -20,7 +20,8 @@ import {
 const NO_DATE = "Select Date";
 /** Space the layout keeps under the list box: the card padding, the page padding and the shell edge. Any more than this shows as an extra gap under the card, any less makes the page scroll. */
 const BOTTOM_GAP = 40;
-const MIN_LIST_HEIGHT = 220;
+/** Below this the row box would be too small to use, so it grows with its rows and the page scrolls instead. */
+const MIN_LIST_HEIGHT = 300;
 /** New tickets arrive from the tenant app while this page is open, so the list is read again this often. */
 const REFRESH_MS = 60_000;
 
@@ -30,14 +31,14 @@ const TH = "px-3 py-3.5 text-[13.5px] font-bold text-ink";
 function ColGroup() {
   return (
     <colgroup>
-      <col className="w-[7%]" />
+      <col className="w-[6%]" />
       <col className="w-[11%]" />
-      <col className="w-[22%]" />
       <col className="w-[15%]" />
+      <col className="w-[14%]" />
+      <col className="w-[15%]" />
+      <col className="w-[10%]" />
+      <col className="w-[17%]" />
       <col className="w-[12%]" />
-      <col className="w-[11%]" />
-      <col className="w-[9%]" />
-      <col className="w-[13%]" />
     </colgroup>
   );
 }
@@ -71,24 +72,33 @@ export default function SupportTicketsPage() {
   const [range, setRange] = useState<string>(NO_DATE);
   const [days, setDays] = useState<{ start: Date; end: Date } | null>(null);
   const [sort, setSort] = useState<"latest" | "oldest">("latest");
-  // The row box is as tall as the window allows, so at full screen the whole table shows without scrolling the page,
-  // and the rows scroll inside it. On a short window it keeps a minimum height and the page scrolls instead.
+  // On a roomy window (900px wide and 720px tall or more) the row box is as tall as the window allows, so the whole table shows without
+  // scrolling the page, and the rows scroll inside it. On a smaller window the box grows with its rows and the page scrolls instead:
+  // a phone has no room for a second scroll area. null means "grow with the rows", and it is also used when less than 300px would be left for the box.
   const listRef = useRef<HTMLDivElement>(null);
-  const [listHeight, setListHeight] = useState(340);
+  const [listHeight, setListHeight] = useState<number | null>(null);
   useEffect(() => {
+    const roomy = window.matchMedia("(min-width: 900px) and (min-height: 720px)");
     const fit = () => {
       const el = listRef.current;
       if (!el) return;
+      if (!roomy.matches) {
+        setListHeight(null);
+        return;
+      }
       const top = el.getBoundingClientRect().top + window.scrollY;
-      setListHeight(Math.max(MIN_LIST_HEIGHT, Math.floor(window.innerHeight - top - BOTTOM_GAP)));
+      const room = Math.floor(window.innerHeight - top - BOTTOM_GAP);
+      setListHeight(room >= MIN_LIST_HEIGHT ? room : null);
     };
     // The observer reports once when it starts and again whenever the layout above the list changes size.
     const observer = new ResizeObserver(fit);
     observer.observe(document.body);
     window.addEventListener("resize", fit);
+    roomy.addEventListener("change", fit);
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", fit);
+      roomy.removeEventListener("change", fit);
     };
   }, []);
 
@@ -190,29 +200,33 @@ export default function SupportTicketsPage() {
   };
 
   const list = tickets ?? [];
+  const fitted = listHeight !== null;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <TopBar
+        sticky="roomy"
         title={t("support.tickets.title", "Support Tickets")}
         subtitle={t("support.tickets.subtitle", "Manage, track, and resolve support tickets across all tenants.")}
         icon={<Headset size={22} strokeWidth={2} />}
         center={<TenantSwitcher items={tenantOptions} value={tenant} onChange={setTenant} loading={tickets === null && !loadError} label={t("support.tickets.pickTenant", "Choose a tenant")} />}
       />
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">
-        <div className="flex flex-col gap-4">
+      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-4">
+        <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-3 sm:gap-4">
           {/* Headline numbers */}
-          <div className="flex flex-wrap gap-4">
-            <TotalCard tickets={scoped} />
-            <PriorityCard tickets={scoped} />
-            <InProgressCard tickets={scoped} />
-            <ResolvedCard tickets={scoped} />
+          <div className="tk-kpiwrap">
+            <div className="tk-kpis">
+              <TotalCard tickets={scoped} />
+              <PriorityCard tickets={scoped} />
+              <InProgressCard tickets={scoped} />
+              <ResolvedCard tickets={scoped} />
+            </div>
           </div>
 
           <div>
             {/* List */}
-            <section aria-label={t("support.tickets.list", "Tickets")} className="min-w-0 rounded-[22px] bg-white/90 shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]">
-              <div className="flex flex-wrap items-center gap-3 px-5 py-4">
-                <label className="flex h-11 min-w-[200px] flex-1 items-center gap-2.5 rounded-xl border border-[#BFD9CA] bg-white px-3.5 text-ink-muted transition-shadow focus-within:border-[#1E9E5A] focus-within:shadow-[0_0_0_4px_rgba(30,158,90,0.12)]">
+            <section aria-label={t("support.tickets.list", "Tickets")} className="tk-card min-w-0 rounded-[22px] bg-white/90 shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]">
+              <div className="flex flex-wrap items-center gap-2.5 px-3 py-3 sm:gap-3 sm:px-5 sm:py-4">
+                <label className="flex h-11 min-w-[min(100%,12.5rem)] flex-1 items-center gap-2.5 rounded-xl border border-[#BFD9CA] bg-white px-3.5 text-ink-muted transition-shadow focus-within:border-[#1E9E5A] focus-within:shadow-[0_0_0_4px_rgba(30,158,90,0.12)]">
                   <Search size={17} aria-hidden="true" className="shrink-0" />
                   <input
                     type="search"
@@ -228,7 +242,8 @@ export default function SupportTicketsPage() {
                   value={status}
                   onChange={setStatus}
                   options={[{ value: "all", label: "Status: All" }, ...STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))]}
-                  fixedWidth="w-[160px]"
+                  fixedWidth="w-full sm:w-[160px]"
+                  rootClassName="min-w-[9.5rem] flex-1 sm:flex-none"
                   toneClass="border-[#BFD9CA] bg-white text-ink"
                 />
                 <FilterSelect
@@ -236,7 +251,8 @@ export default function SupportTicketsPage() {
                   value={priority}
                   onChange={setPriority}
                   options={[{ value: "all", label: "Priority: All" }, ...PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABEL[p] }))]}
-                  fixedWidth="w-[160px]"
+                  fixedWidth="w-full sm:w-[160px]"
+                  rootClassName="min-w-[9.5rem] flex-1 sm:flex-none"
                   toneClass="border-[#BFD9CA] bg-white text-ink"
                 />
                 <FilterSelect
@@ -244,7 +260,8 @@ export default function SupportTicketsPage() {
                   value={category}
                   onChange={setCategory}
                   options={[{ value: "all", label: "Category: All" }, ...CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))]}
-                  fixedWidth="w-[190px]"
+                  fixedWidth="w-full sm:w-[190px]"
+                  rootClassName="min-w-[9.5rem] flex-1 sm:flex-none"
                   toneClass="border-[#BFD9CA] bg-white text-ink"
                 />
                 <FilterSelect
@@ -258,15 +275,16 @@ export default function SupportTicketsPage() {
                     { value: "oldest", label: t("support.tickets.sort.oldest", "Oldest to Latest") },
                   ]}
                   icon={<ArrowUpDown size={16} className="text-[#1E9E5A]" aria-hidden="true" />}
-                  fixedWidth="w-[205px]"
+                  fixedWidth="w-full sm:w-[205px]"
+                  rootClassName="min-w-[9.5rem] flex-1 sm:flex-none"
                   toneClass="border-[#BFD9CA] bg-white text-ink"
                 />
-                <DateRangePicker label={t("support.tickets.range", "Date range")} value={range} onChange={setRange} onRange={setDays} defaultValue={NO_DATE} className="!border-[#BFD9CA]" icon={<Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />} />
+                <DateRangePicker label={t("support.tickets.range", "Date range")} value={range} onChange={setRange} onRange={setDays} defaultValue={NO_DATE} className="!border-[#BFD9CA] w-full min-w-0 sm:w-fit sm:min-w-[240px]" rootClassName="w-full sm:w-auto sm:flex-none" icon={<Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />} />
               </div>
 
               {/* The header sits above the scroll area, so the scrollbar starts just below it. Its own invisible scrollbar keeps the columns lined up with the rows. */}
-              <div className="px-4 pb-4">
-                <div style={{ scrollbarColor: "transparent transparent" }} className="scrollbar-visible overflow-y-scroll overflow-x-hidden rounded-xl bg-[#F1F6F3] pr-2 [&::-webkit-scrollbar-thumb]:bg-transparent [&::-webkit-scrollbar-track]:bg-transparent">
+              <div className="px-2.5 pb-3 sm:px-4 sm:pb-4">
+                <div className={cn("tk-head rounded-xl bg-[#F1F6F3]", fitted ? "scrollbar-visible scrollbar-ghost overflow-y-scroll overflow-x-hidden pr-2" : "overflow-hidden")}>
                   <table className="w-full table-fixed border-collapse text-[13.5px]">
                     <ColGroup />
                     <thead>
@@ -283,7 +301,7 @@ export default function SupportTicketsPage() {
                     </thead>
                   </table>
                 </div>
-                <div ref={listRef} style={{ height: listHeight }} className="scrollbar-visible overflow-x-hidden overflow-y-scroll overscroll-contain pr-2">
+                <div ref={listRef} style={fitted ? { height: listHeight } : undefined} className={cn("tk-body", fitted ? "scrollbar-visible overflow-x-hidden overflow-y-scroll overscroll-contain pr-2" : "overflow-x-hidden")}>
                   <table className="w-full table-fixed border-collapse text-[13.5px]">
                     <ColGroup />
                     <tbody>
@@ -304,7 +322,7 @@ export default function SupportTicketsPage() {
                               type="button"
                               onClick={() => void openTicket(x.ticket_id)}
                               aria-label={`${t("support.tickets.view", "View")} ${x.ticket_id}`}
-                              className="group inline-flex h-10 items-center gap-2 rounded-xl border border-accent-violet-500/25 bg-white/60 px-4 text-[13.5px] font-semibold text-[#345746] transition-all duration-200 hover:-translate-y-px hover:border-accent-violet-500 focus-visible:-translate-y-px"
+                              className="group inline-flex h-10 items-center gap-2 rounded-xl border border-accent-violet-500/25 bg-white/60 px-4 text-[13.5px] font-semibold text-[#345746] transition-all duration-200 hover:-translate-y-px hover:border-accent-violet-500 focus-visible:-translate-y-px [@media(pointer:coarse)]:h-11"
                             >
                               <span className="relative h-4 w-4 shrink-0" aria-hidden="true">
                                 <EyeClosed size={16} className="absolute inset-0 transition-opacity duration-200 group-hover:opacity-0 group-focus-visible:opacity-0" />

@@ -191,11 +191,25 @@
   /* Opt-in for boxes that sit in a flexible-height page and should grow instead of scroll (the Tokens page). */
   .page-scroll .glass-shell .grow-scroll { overflow: visible; min-height: auto; max-height: none; }
   .page-scroll .glass-shell .grow-clip { overflow: clip; min-height: auto; }
+  /* Pages whose header card is pinned (TopBar sticky): keep focused fields and anchors clear of the top bar plus the header. */
+  html:has([data-sticky-header]) { scroll-padding-top: calc(var(--sa-topbar-h, 62px) + 130px); }
   /* Opt-out for pages that fit the window (Agent Config): no page scrollbar, the card body scrolls instead. */
   .page-scroll:has(.viewport-fit) { height: 100dvh; min-height: 0; overflow: hidden; }
   .page-scroll:has(.viewport-fit) > main { height: 100dvh; min-height: 0; }
   .page-scroll:has(.viewport-fit) .glass-shell { min-height: 0; }
   .page-scroll:has(.viewport-fit) .glass-shell .scrollbar-thin.viewport-fit-scroll { overflow-y: auto; min-height: 0; scrollbar-width: auto; scrollbar-color: auto; }
+  /* The Credits and Usage LLM tab: the same, for the boxes inside it that scroll when the page fits the window and grow when it does not. */
+  @media not all and (min-width: 900px) and (min-height: 720px) {
+    .page-scroll .glass-shell .grow-unless-roomy { overflow: visible; min-height: auto; max-height: none; }
+  }
+  /* Studio Controls: fits the window only when the window is roomy. On a phone, or a short window, its header, tenant picker and tabs would
+     leave no room for the cards, so it scrolls as one document like the other pages. */
+  @media (min-width: 900px) and (min-height: 720px) {
+    .page-scroll:has(.viewport-fit-roomy) { height: 100dvh; min-height: 0; overflow: hidden; }
+    .page-scroll:has(.viewport-fit-roomy) > main { height: 100dvh; min-height: 0; }
+    .page-scroll:has(.viewport-fit-roomy) .glass-shell { min-height: 0; }
+    .page-scroll:has(.viewport-fit-roomy) .glass-shell .scrollbar-thin.viewport-fit-scroll { overflow-y: auto; min-height: 0; scrollbar-width: auto; scrollbar-color: auto; }
+  }
   /* Card scrollbar: no arrows, rounded track inset from the shell's rounded corners. */
   .viewport-fit-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
   .viewport-fit-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
@@ -428,6 +442,21 @@
   .scrollbar-visible::-webkit-scrollbar-thumb:hover {
     background-color: rgba(41, 123, 85, 0.85);
   }
+  /* An invisible twin of .scrollbar-visible, for a header strip that must reserve exactly the width of the list's scrollbar so
+     both lay out their columns in the same space. Use with .scrollbar-visible and overflow-y-scroll. It keeps the same geometry (so
+     the gutter is the same width) and only hides the track and thumb. Do not set scrollbar-color inline instead: in Chrome that
+     drops the ::-webkit-scrollbar width above and the gutter grows from 7px to the native 15px. */
+  .scrollbar-visible.scrollbar-ghost::-webkit-scrollbar-track,
+  .scrollbar-visible.scrollbar-ghost::-webkit-scrollbar-thumb,
+  .scrollbar-visible.scrollbar-ghost::-webkit-scrollbar-thumb:hover {
+    background: transparent;
+    background-color: transparent;
+  }
+  @supports (-moz-appearance: none) {
+    .scrollbar-visible.scrollbar-ghost {
+      scrollbar-color: transparent transparent;
+    }
+  }
 
   .scrollbar-none {
     scrollbar-width: none;
@@ -437,3 +466,115 @@
     display: none;
   }
 }
+
+/* ---------- Manage Tenants: the list becomes stacked cards when its own card is narrow ----------
+   A container query on the card, not the window: the card's width depends on the sidebar (open or closed) as much as on the screen,
+   so a window breakpoint would be wrong half the time. Wide: header row + five columns. Narrow: no header row; each tenant is a small card. */
+.tenants-card { container-type: inline-size; container-name: tenants; }
+@container tenants (max-width: 819px) {
+  .tenants-head { display: none; }
+  .tenants-body { padding-right: 0; }
+  .tenants-body table, .tenants-body tbody { display: block; width: 100%; }
+  .tenants-body colgroup { display: none; }
+  .tenants-body tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 14px 16px;
+  }
+  .tenants-body td { display: block; padding: 0; max-width: none; min-width: 0; text-align: left; }
+  .tenants-body td:nth-child(1) { grid-column: 1 / -1; grid-row: 1; }
+  .tenants-body td:nth-child(4) { grid-column: 1; grid-row: 2; }
+  .tenants-body td:nth-child(5) { grid-column: 2; grid-row: 2; }
+  .tenants-body td:nth-child(2) { grid-column: 1 / -1; grid-row: 3; }
+  .tenants-body td:nth-child(3) { grid-column: 1 / -1; grid-row: 4; }
+  .tenants-body td:nth-child(2), .tenants-body td:nth-child(3) { white-space: normal; overflow-wrap: anywhere; font-size: 13px; }
+  .tenants-body td[data-label]::before {
+    content: attr(data-label); display: inline-block; min-width: 56px; margin-right: 8px; font-size: 11px; font-weight: 600;
+    letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-muted, #5b7a6b);
+  }
+  .tenants-body td:nth-child(5) > div { justify-content: flex-end; }
+}
+/* Very narrow: the status and View no longer fit side by side, so View takes its own full-width row. */
+@container tenants (max-width: 259px) {
+  .tenants-body td:nth-child(5) { grid-column: 1 / -1; grid-row: 3; }
+  .tenants-body td:nth-child(5) > div { justify-content: stretch; }
+  .tenants-body td:nth-child(5) button { flex: 1; justify-content: center; }
+  .tenants-body td:nth-child(2) { grid-row: 4; }
+  .tenants-body td:nth-child(3) { grid-row: 5; }
+}
+
+/* Middle widths: name, status and View share one row, so each tenant takes three lines, not four. */
+@container tenants (min-width: 520px) and (max-width: 819px) {
+  .tenants-body tr { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 16px; }
+  .tenants-body td:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .tenants-body td:nth-child(4) { grid-column: 2; grid-row: 1; }
+  .tenants-body td:nth-child(5) { grid-column: 3; grid-row: 1; }
+  .tenants-body td:nth-child(2) { grid-row: 2; }
+  .tenants-body td:nth-child(3) { grid-row: 3; }
+}
+
+/* Profile page. The layout follows the width of the page area (the sidebar takes a variable share of the window), not the window. */
+.pf-root { container-type: inline-size; container-name: pf; }
+.pf-row1, .pf-row2 { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+@container pf (min-width: 640px) { .pf-row1, .pf-row2 { gap: 1.25rem; } }
+@container pf (min-width: 1000px) { .pf-row1 { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr); } }
+@container pf (min-width: 720px) {
+  .pf-row2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+  .pf-row2 > .pf-pw { grid-column: 1 / -1; }
+}
+@container pf (min-width: 1080px) {
+  .pf-row2 { grid-template-columns: minmax(250px, 0.6fr) minmax(0, 1fr) minmax(0, 1.5fr); }
+  .pf-row2 > .pf-pw { grid-column: auto; }
+}
+/* Photo card: stacked and centred when narrow, photo beside the name when wider, larger photo when roomy. */
+.pf-photo { container-type: inline-size; container-name: pfphoto; }
+.pf-photo-in { --pf-size: 168px; --pf-name: 24px; display: flex; flex-direction: column; align-items: center; gap: 1.25rem; padding: 1.5rem 1rem; text-align: center; }
+.pf-photo-text { display: flex; min-width: 0; max-width: 100%; flex-direction: column; align-items: center; gap: 0.75rem; }
+.pf-photo-div { display: none; }
+.pf-photo-name { font-size: var(--pf-name); overflow-wrap: anywhere; }
+@container pfphoto (min-width: 420px) {
+  .pf-photo-in { --pf-size: 160px; --pf-name: 26px; flex-direction: row; gap: 1.5rem; padding: 1.75rem 1.25rem; text-align: left; }
+  .pf-photo-text { align-items: flex-start; flex: 1 1 0; }
+  .pf-photo-div { display: block; }
+}
+@container pfphoto (min-width: 640px) {
+  .pf-photo-in { --pf-size: 224px; --pf-name: 34px; gap: 2rem; padding: 2rem 1.25rem; }
+}
+
+/* Support Tickets. Layout follows the width of the page area (the sidebar changes it), not the window. */
+.tk-kpiwrap { container-type: inline-size; container-name: tkkp; }
+.tk-kpis { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
+@container tkkp (min-width: 440px) { .tk-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; } }
+@container tkkp (min-width: 1000px) { .tk-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Inside a card: the status split sits under the total when the card is narrow, and beside it when there is room. */
+.tk-kpi { container-type: inline-size; container-name: tkk; }
+.tk-split { display: grid; flex: 1 1 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; margin: 0; padding: 8px 0 0; border-top: 1px solid rgba(19, 43, 32, 0.1); list-style: none; }
+@container tkk (min-width: 310px) {
+  .tk-split { display: flex; flex: 0 0 auto; flex-direction: column; gap: 4px; margin-left: auto; padding: 0 0 0 1rem; border-top: 0; border-left: 1px solid rgba(19, 43, 32, 0.1); }
+}
+.tk-pri { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+@container tkk (min-width: 340px) { .tk-pri { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Support Tickets list: stacked cards when its own card is narrow. Wide: header row + eight columns. */
+.tk-card { container-type: inline-size; container-name: tk; }
+@container tk (max-width: 1099px) {
+  .tk-card .tk-head { display: none; }
+  .tk-card .tk-body { padding-right: 0; }
+  .tk-card .tk-body table, .tk-card .tk-body tbody { display: block; width: 100%; }
+  .tk-card .tk-body colgroup { display: none; }
+  .tk-card .tk-body tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 14px 12px; }
+  .tk-card .tk-body td { display: block; padding: 0; min-width: 0; max-width: 100%; text-align: left; }
+  .tk-card .tk-body td:nth-child(1) { order: 0; font-size: 12.5px; }
+  .tk-card .tk-body td:nth-child(2) { order: 1; }
+  .tk-card .tk-body td:nth-child(8) { order: 2; margin-left: auto; }
+  .tk-card .tk-body td:nth-child(3) { order: 3; flex: 1 1 100%; font-weight: 600; }
+  .tk-card .tk-body td:nth-child(3) span { display: -webkit-box; white-space: normal; overflow: hidden; text-overflow: clip; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .tk-card .tk-body td:nth-child(5) { order: 4; }
+  .tk-card .tk-body td:nth-child(6) { order: 5; }
+  .tk-card .tk-body td:nth-child(4) { order: 6; }
+  .tk-card .tk-body td:nth-child(7) { order: 7; flex: 1 1 100%; font-size: 12.5px; }
+}
+/* A narrow priority card lists number and name on one line, which keeps the card short. */
+.tk-pri li > span:last-child { display: flex; min-width: 0; align-items: baseline; gap: 6px; }
+@container tkk (min-width: 340px) { .tk-pri li > span:last-child { display: block; } }
+.tk-pri li { gap: 6px; padding-left: 8px; padding-right: 6px; }
+@container tkk (min-width: 340px) { .tk-pri li { gap: 8px; padding-left: 10px; padding-right: 10px; } }
+@container tkk (max-width: 239px) { .tk-pri li > span:last-child { display: block; } }

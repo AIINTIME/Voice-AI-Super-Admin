@@ -18,7 +18,7 @@ type Tab = "details" | "status" | "chat";
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="min-w-0 px-4 first:pl-0 last:pr-0">
+    <div className="min-w-0 min-[420px]:max-sm:first:col-span-2 sm:border-l sm:border-ink/10 sm:px-4 sm:first:border-l-0 sm:first:pl-0 sm:last:pr-0">
       <p className="mb-1.5 text-[12.5px] text-ink-muted">{label}</p>
       <div className="flex min-h-[28px] items-center gap-2 text-[13.5px] font-medium text-ink">{children}</div>
     </div>
@@ -137,7 +137,7 @@ function TicketBody({
       <div className={cn("min-h-[280px] flex-1", tab === "chat" ? "flex flex-col" : "px-5 py-4")}>
         {tab === "details" && (
           <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-3 divide-x divide-ink/10">
+            <div className="grid grid-cols-1 gap-y-3 min-[420px]:grid-cols-2 sm:grid-cols-3 sm:gap-y-0">
               <Fact label={t("support.tickets.tenant", "Tenant")}>
                 <span className="truncate" title={ticket.tenant_name}>{ticket.tenant_name}</span>
               </Fact>
@@ -168,17 +168,17 @@ function TicketBody({
               {ticket.files.length === 0 && <p className="text-[13.5px] text-ink-muted">{t("support.tickets.noAttachment", "No attachment.")}</p>}
               <ul className="flex flex-col gap-3">
                 {ticket.files.map((f, i) => (
-                  <li key={`${f.file_name}-${i}`} className="flex items-center gap-4 rounded-xl border border-ink/10 bg-[#F4F8F6] p-3">
+                  <li key={`${f.file_name}-${i}`} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl border border-ink/10 bg-[#F4F8F6] p-3">
                     {f.kind === "image" && f.url ? (
                       // The link is private and works for 15 minutes, so it is not a next/image source.
                       // eslint-disable-next-line @next/next/no-img-element -- a short-lived private link from storage
-                      <img src={f.url} alt={`${t("support.tickets.preview", "Preview of")} ${f.file_name ?? ""}`} className="h-[84px] w-[134px] shrink-0 rounded-lg border border-ink/10 bg-white object-cover object-top" />
+                      <img src={f.url} alt={`${t("support.tickets.preview", "Preview of")} ${f.file_name ?? ""}`} className="h-[72px] w-[112px] shrink-0 rounded-lg border border-ink/10 bg-white object-cover object-top sm:h-[84px] sm:w-[134px]" />
                     ) : (
-                      <span className="flex h-[84px] w-[134px] shrink-0 items-center justify-center rounded-lg border border-ink/10 bg-white text-[#1E9E5A]" aria-hidden="true">
+                      <span className="flex h-[72px] w-[112px] shrink-0 items-center justify-center rounded-lg sm:h-[84px] sm:w-[134px] border border-ink/10 bg-white text-[#1E9E5A]" aria-hidden="true">
                         <FileText size={30} />
                       </span>
                     )}
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-[1_1_8rem]">
                       <p className="flex items-center gap-1.5 truncate text-[13.5px] font-semibold text-ink">
                         {f.kind === "image" ? <ImageIcon size={15} className="shrink-0 text-[#1E9E5A]" aria-hidden="true" /> : <FileText size={15} className="shrink-0 text-[#1E9E5A]" aria-hidden="true" />}
                         <span className="truncate" title={f.file_name ?? ""}>{f.file_name}</span>

@@ -346,6 +346,7 @@ export default function ModulesPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <TopBar
+        sticky
         title={t("superAdmin.modules.title", "Enable Modules")}
         subtitle={t("superAdmin.modules.subtitle", "Choose which modules the selected tenant can use.")}
         icon={<Blocks size={22} strokeWidth={2} />}

@@ -10,8 +10,8 @@ import { BlueButton } from "@/app/components/ui/blue-button";
 import type { CreditStatus, LlmProvider, ProviderSettingsApi } from "@/app/components/settings/llm-providers-api";
 import type { ToastMessage } from "@/app/components/ui/status-toast";
 
-/** The columns of the list. The header row in the tab uses the same one, so the labels line up with the cells. */
-export const LLM_LIST_COLUMNS = "lg:grid lg:grid-cols-[minmax(0,1.5fr)_64px_172px_150px_minmax(0,1fr)_84px_196px] lg:items-center lg:gap-x-4";
+/** The columns of the list. The header row in the tab uses the same one, so the labels line up with the cells. The seven columns need about 1400px of window; below that each row stacks and labels itself (same switch in provider-settings-tab.tsx). */
+export const LLM_LIST_COLUMNS = "min-[1400px]:grid min-[1400px]:grid-cols-[minmax(0,1.5fr)_64px_172px_150px_minmax(0,1fr)_84px_196px] min-[1400px]:items-center min-[1400px]:gap-x-4";
 
 const CREDIT_TONE = { available: "success", exhausted: "warning", unknown: "muted" } as const;
 
@@ -84,10 +84,10 @@ export function LlmProviderRow({
   };
 
   return (
-    <li className="px-4 py-3.5">
+    <li className="px-3 py-3.5 sm:px-4">
       <div className={`flex flex-wrap items-center gap-x-4 gap-y-2.5 ${LLM_LIST_COLUMNS}`}>
         {/* Provider */}
-        <div className="flex min-w-0 items-center gap-3 max-lg:basis-full">
+        <div className="flex min-w-0 items-center gap-3 max-[1399px]:basis-full">
           <ProviderMark name={name} faded={!provider.is_active} />
           <div className="min-w-0">
             <p className="truncate text-[14.5px] font-semibold text-ink">{name}</p>
@@ -102,13 +102,13 @@ export function LlmProviderRow({
         </div>
 
         {/* Models */}
-        <p className="text-[13px] text-ink">
-          <span className="lg:hidden text-ink-muted">{t("superAdmin.llms.col.models", "Models")}: </span>
+        <p className="text-center text-[13px] text-ink">
+          <span className="min-[1400px]:hidden text-ink-muted">{t("superAdmin.llms.col.models", "Models")}: </span>
           {modelCount}
         </p>
 
         {/* Key */}
-        <div>
+        <div className="text-center">
           <Tag tone={keyTone}>
             <KeyRound size={11} className="mr-1" aria-hidden="true" />
             {keyLabel}
@@ -116,7 +116,7 @@ export function LlmProviderRow({
         </div>
 
         {/* Credit */}
-        <div>
+        <div className="text-center">
           <Tag tone={CREDIT_TONE[credit]}>{creditLabel}</Tag>
         </div>
 
@@ -130,7 +130,7 @@ export function LlmProviderRow({
         </p>
 
         {/* On or off. Needs a key to go on. Off is always allowed. */}
-        <div className="flex items-center">
+        <div className="flex items-center justify-center">
           <ToggleSwitch
             checked={provider.is_active}
             onChange={(next) => (next ? void setStatus(true) : setConfirmOff(true))}
@@ -141,12 +141,12 @@ export function LlmProviderRow({
         </div>
 
         {/* Edit the provider, its models and its key */}
-        <div className="flex items-center justify-end gap-2 max-lg:ml-auto">
+        <div className="flex flex-wrap items-center justify-end gap-2 max-[1399px]:ml-auto">
           <button
             type="button"
             onClick={onView}
             aria-label={`${t("superAdmin.tenants.view", "View")} ${name}`}
-            className="group flex h-9 items-center gap-2 rounded-xl border border-accent-violet-500/25 bg-white/60 px-3.5 text-[13px] font-semibold text-[#345746] transition-all duration-200 hover:-translate-y-px hover:border-accent-violet-500 focus-visible:-translate-y-px"
+            className="group flex h-9 items-center gap-2 [@media(pointer:coarse)]:h-11 rounded-xl border border-accent-violet-500/25 bg-white/60 px-3.5 max-sm:px-3 text-[13px] font-semibold text-[#345746] transition-all duration-200 hover:-translate-y-px hover:border-accent-violet-500 focus-visible:-translate-y-px"
           >
             {/* Eye stays closed until the pointer or keyboard focus reaches the button. */}
             <span className="relative h-4 w-4 shrink-0" aria-hidden="true">
@@ -155,7 +155,7 @@ export function LlmProviderRow({
             </span>
             {t("superAdmin.tenants.view", "View")}
           </button>
-          <BlueButton variant="danger" onClick={onDelete} className="h-9 px-3.5 text-[13px]" title={t("superAdmin.llms.deleteHint", "Delete the provider, its key and its models for good")}>
+          <BlueButton variant="danger" onClick={onDelete} className="h-9 px-3.5 text-[13px] max-sm:px-3 [@media(pointer:coarse)]:h-11" title={t("superAdmin.llms.deleteHint", "Delete the provider, its key and its models for good")}>
             <Trash2 size={14} aria-hidden="true" />
             {t("superAdmin.llms.deleteButton", "Delete")}
           </BlueButton>
