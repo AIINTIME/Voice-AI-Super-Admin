@@ -17,6 +17,8 @@ export function LevelPicker({
   disabled,
   locked,
   lockedHint,
+  split,
+  compact,
 }: {
   value: AccessLevel;
   onChange: (next: AccessLevel) => void;
@@ -27,6 +29,10 @@ export function LevelPicker({
   /** A level above this one is View, so this one cannot be changed. */
   locked?: boolean;
   lockedHint?: string;
+  /** Draw Edit and View as two separate pills, as on a module card, instead of one joined control. */
+  split?: boolean;
+  /** With `split`: smaller pills, for a card that has the name and the control in one line. */
+  compact?: boolean;
 }) {
   const t = useT();
   const off = disabled || locked;
@@ -39,7 +45,11 @@ export function LevelPicker({
       role="radiogroup"
       aria-label={label}
       title={locked ? lockedHint : undefined}
-      className={cn("inline-flex shrink-0 rounded-full border border-white bg-white/80 p-0.5 text-[12px] font-semibold", off && "opacity-60")}
+      className={cn(
+        "inline-flex shrink-0 text-[12px] font-semibold",
+        split ? (compact ? "gap-1.5" : "gap-2") : "rounded-full border border-white bg-white/80 p-0.5",
+        off && "opacity-60"
+      )}
     >
       {choices.map((choice) => {
         const selected = value === choice.id;
@@ -53,11 +63,12 @@ export function LevelPicker({
             onClick={() => !selected && onChange(choice.id)}
             className={cn(
               "rounded-full px-3 py-1 transition-colors disabled:cursor-not-allowed",
+              split && cn("border shadow-[0_1px_3px_rgba(19,43,32,0.08)]", compact ? "px-3 py-1" : "px-4 py-1.5"),
               selected
                 ? choice.id === "view"
-                  ? "bg-status-warning-bg text-status-warning-text"
-                  : "bg-accent-violet-600 text-white"
-                : "text-ink-muted hover:text-ink"
+                  ? cn("bg-status-warning-bg text-status-warning-text", split && "border-status-warning/40")
+                  : cn("bg-accent-violet-600 text-white", split && "border-accent-violet-600")
+                : cn("text-ink-muted hover:text-ink", split && "border-ink/15 bg-white")
             )}
           >
             {choice.text}
