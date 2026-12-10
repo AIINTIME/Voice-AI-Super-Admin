@@ -26,7 +26,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   sa_llm_providers, sa_llm_models, sa_tenant_llm_allocations, sa_tenant_llm_provider_allocations,
   sa_stt_providers, sa_stt_provider_versions, sa_stt_models, sa_tenant_stt_allocations, sa_tenant_stt_provider_allocations,
   sa_tts_providers, sa_tts_provider_versions, sa_tts_models, sa_tenant_tts_allocations, sa_tenant_tts_provider_allocations,
-  sa_kb_details, sa_tenant_agent_config
+  sa_kb_details, sa_tenant_agent_config, sa_tenant_access_caps
 TO sa_app;
 -- Support tickets. The tickets are the admin app's tables; the Super Admin reads and answers them. See docs/support-tickets-contract.md.
 -- Nobody deletes a ticket (it has deleted_at), so no user gets DELETE on these four tables.
@@ -38,6 +38,7 @@ GRANT SELECT, INSERT, UPDATE ON support_tickets, support_ticket_comments, suppor
 --   REVOKE DELETE ON support_tickets, support_ticket_comments, support_ticket_attachments, support_ticket_events FROM <tenant app user>;
 -- Run these again for sa_app after migration t3a9c1e5b742 if the grants were made before it (the tables keep their rights; new columns follow).
 -- The tenant app reads sa_tenant_agent_config to apply the agent limits (maximum agents, maximum versions per agent). Its own database user needs: GRANT SELECT ON sa_tenant_agent_config TO <tenant app user>;
+-- The tenant app reads sa_tenant_access_caps to apply the View caps below the module level (sub-pages, tabs, actions). Its own database user needs: GRANT SELECT ON sa_tenant_access_caps TO <tenant app user>;
 -- The tenant app reads sa_kb_details to apply the Knowledge Base limits to uploads. Its own database user needs: GRANT SELECT ON sa_kb_details TO <tenant app user>;
 
 -- ---------------------------------------------------------------------------------------------------------------------------------
@@ -51,9 +52,11 @@ GRANT SELECT, UPDATE ON sa_profile TO sa_app;                       -- the Super
 -- 4. SaaS tables the application reads or changes. The least it needs, found by scanning the code.
 -- ---------------------------------------------------------------------------------------------------------------------------------
 GRANT SELECT ON pages, sub_pages, tenants, users TO sa_app;
+GRANT SELECT ON auth_identities TO sa_app;                          -- password reset: is the tenant admin linked to Firebase? (the SELECT only; nothing is written)
 GRANT UPDATE (status, updated_at) ON tenants TO sa_app;             -- switch a tenant on or off
 GRANT UPDATE (password_hash, updated_at) ON users TO sa_app;        -- generate or reset a tenant admin's password
 GRANT SELECT, INSERT, DELETE ON user_page_access TO sa_app;         -- Enable Modules
+GRANT UPDATE (level) ON user_page_access TO sa_app;                 -- Enable Modules: ON CONFLICT DO UPDATE of the tenant admin's rows
 
 -- ---------------------------------------------------------------------------------------------------------------------------------
 -- 5. The rule for later: every NEW table the application starts to use needs ONE more GRANT line here and on every server.
