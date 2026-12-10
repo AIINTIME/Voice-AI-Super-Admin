@@ -27,18 +27,19 @@ export const FOUNDER_EXTRA_CRUMB: Record<string, string> = { [FOUNDER_CLIENT_POR
 
 export function FounderBreadcrumb({ current, extra, home = true }: { current: string; extra?: string; /** Show the home icon before "Founders". */ home?: boolean }) {
   return (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1 pl-2 text-[14px] text-ink-muted max-sm:gap-x-1.5 max-sm:pl-1 max-sm:text-[13px]">
-      {home && <House size={17} strokeWidth={1.9} aria-hidden="true" />}
-      <span>Founders</span>
-      <ChevronRight size={14} aria-hidden="true" />
+    <nav aria-label="Breadcrumb" className={cn("flex min-w-0 flex-1 items-center gap-x-2.5 gap-y-1 pl-2 text-[14px] text-ink-muted max-sm:gap-x-1.5 max-sm:pl-1 max-sm:text-[13px]", home ? "max-sm:flex-nowrap" : "flex-wrap")}>
+      {/* In the top bar on a phone the trail stays on one row: the last name shortens with an ellipsis, and under 420px the home icon stands in for "Founders". */}
+      {home && <House size={17} strokeWidth={1.9} aria-hidden="true" className="shrink-0" />}
+      <span className={cn(home && "max-xs:hidden", "max-sm:shrink-0")}>Founders</span>
+      <ChevronRight size={14} aria-hidden="true" className="shrink-0" />
       {extra ? (
         <>
           <span className="text-[#1E9E5A]">{current}</span>
-          <ChevronRight size={14} aria-hidden="true" />
+          <ChevronRight size={14} aria-hidden="true" className="shrink-0" />
           <span aria-current="page" className="font-semibold text-ink">{extra}</span>
         </>
       ) : (
-        <span aria-current="page" className="font-semibold text-ink">{current}</span>
+        <span aria-current="page" title={current} className="min-w-0 font-semibold text-ink max-sm:truncate">{current}</span>
       )}
     </nav>
   );

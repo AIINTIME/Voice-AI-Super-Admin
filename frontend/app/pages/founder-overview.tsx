@@ -14,7 +14,7 @@ export default function FounderOverviewPage() {
         subtitle={t("founder.founderOverview.subtitle", "A single view of how the business is doing.")}
         icon={<LayoutGrid size={22} strokeWidth={2} />}
       />
-      <section className="sa-scroll flex min-h-0 flex-1 items-center justify-center p-6">
+      <section className="sa-scroll flex min-h-0 flex-1 items-center justify-center p-2.5 sm:p-6">
         <p className="text-sm text-ink-muted">{t("founder.comingSoon", "This page is not built yet.")}</p>
       </section>
     </div>

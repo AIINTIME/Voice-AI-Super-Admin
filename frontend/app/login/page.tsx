@@ -75,7 +75,7 @@ export default function LoginPage() {
           <h2>Welcome back!</h2>
           <p className="login-subtitle">Sign in to your Hi &amp; Hello account</p>
 
-          <form onSubmit={handleSubmit} className="login-form" autoComplete="off">
+          <form method="post" action="#" onSubmit={handleSubmit} className="login-form" autoComplete="off">
             <label htmlFor="email">Email <span>*</span></label>
             <div className="login-input-wrap">
               <Mail size={20} aria-hidden="true" />

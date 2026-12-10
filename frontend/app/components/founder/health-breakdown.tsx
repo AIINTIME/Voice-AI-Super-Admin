@@ -43,7 +43,7 @@ export function HealthInfo({ score, previous, breakdown, label }: { score: numbe
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        className="ml-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-black/5 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-violet-500"
+        className="ml-1 inline-flex h-6 w-6 max-sm:h-8 max-sm:w-8 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-black/5 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-violet-500"
       >
         <Info size={18} aria-hidden="true" />
       </button>

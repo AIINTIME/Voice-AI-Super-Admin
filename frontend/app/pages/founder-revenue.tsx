@@ -182,7 +182,7 @@ export default function FounderRevenuePage() {
         }
       />
 
-      <div className={`dashboard-page sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto p-3 sm:p-[18px]${editing ? " kpi-editing" : ""}`}>
+      <div className={`dashboard-page sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-[18px]${editing ? " kpi-editing" : ""}`}>
         {layoutReady && (
           // dash-fit: the board's columns follow this box's width (dashboard.css), as on the Dashboard.
           <div className="dash-fit mx-auto w-full max-w-[2400px]">

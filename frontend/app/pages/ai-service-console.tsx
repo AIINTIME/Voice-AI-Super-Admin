@@ -14,7 +14,7 @@ export default function AiServiceConsolePage() {
         subtitle={t("superAdmin.aiConsole.subtitle", "Manage and monitor the AI services behind the platform.")}
         icon={<Bot size={22} strokeWidth={2} />}
       />
-      <div className="sa-scroll flex min-h-0 flex-1 items-center justify-center p-6">
+      <div className="sa-scroll flex min-h-0 flex-1 items-center justify-center p-2.5 sm:p-6">
         <div role="status" className="flex max-w-[460px] flex-col items-center gap-3 rounded-[22px] bg-white/90 px-8 py-10 text-center shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#DFF4E8] text-[#1E9E5A]">
             <Hammer size={26} aria-hidden="true" />

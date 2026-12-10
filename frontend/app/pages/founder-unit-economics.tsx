@@ -93,7 +93,7 @@ export default function FounderUnitEconomicsPage() {
         rightClassName="max-sm:w-full sm:max-w-full sm:shrink-0"
         actions={<DateRangePicker label={t("founder.unitEconomics.range", "Date range")} value={range} onChange={setRange} defaultValue="Last 30 Days" icon={<Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />} />}
       />
-      <div className="sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">
+      <div className="sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2.5 pb-4 pt-2.5 sm:px-4 sm:pt-4">
         <div className="flex flex-col gap-4">
           {/* Headline cards */}
           <Section className="sm:grid-cols-2 xl:grid-cols-4">

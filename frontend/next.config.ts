@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
   },
+  // Dev only: allow opening the dev server from this LAN address so HMR and client JS load.
+  allowedDevOrigins: ["192.168.1.10"],
   cacheComponents: true,
   partialPrefetching: true,
   // Unauthenticated visitors start at the login page. Temporary (307), so browsers do not cache it forever.

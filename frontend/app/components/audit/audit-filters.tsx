@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
-import { Calendar, Search, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Calendar, Search, SlidersHorizontal, X } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { FilterSelect } from "@/app/components/founder/ui";
 import type { AuditMeta } from "@/app/components/audit/audit-api";
@@ -40,10 +40,12 @@ export function AuditFilterBar({
     [meta, filters.category, t]
   );
   const count = activeFilterCount(filters);
+  /** Phone only: the search box stays in view and the other filters open from a Filters button, so they do not push the table down. */
+  const [more, setMore] = useState(false);
 
   return (
     <div className="flex flex-wrap items-center gap-2.5 px-3 py-3 sm:gap-3 sm:px-5 sm:py-4">
-      <label className="flex h-11 w-full min-w-0 flex-1 items-center sm:w-auto sm:min-w-[220px] gap-2.5 rounded-xl border border-[#BFD9CA] bg-white px-3.5 text-ink-muted transition-shadow focus-within:border-[#1E9E5A] focus-within:shadow-[0_0_0_4px_rgba(30,158,90,0.12)]">
+      <label className="flex h-11 min-w-0 flex-1 items-center max-sm:h-10 sm:w-auto sm:min-w-[220px] gap-2.5 rounded-xl border border-[#BFD9CA] bg-white px-3.5 text-ink-muted transition-shadow focus-within:border-[#1E9E5A] focus-within:shadow-[0_0_0_4px_rgba(30,158,90,0.12)]">
         <Search size={17} aria-hidden="true" className="shrink-0" />
         <input
           type="search"
@@ -55,6 +57,18 @@ export function AuditFilterBar({
           className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-muted"
         />
       </label>
+      <button
+        type="button"
+        onClick={() => setMore((v) => !v)}
+        aria-expanded={more}
+        aria-controls="audit-filters-more"
+        aria-label={t("superAdmin.audit.filters.toggle", "Filters")}
+        className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#BFD9CA] bg-white text-ink sm:hidden"
+      >
+        <SlidersHorizontal size={16} aria-hidden="true" />
+        {count > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#1E9E5A] px-1 text-[10px] font-semibold text-white">{count}</span>}
+      </button>
+      <div id="audit-filters-more" className={more ? "contents" : "hidden sm:contents"}>
       <FilterSelect
         label={t("superAdmin.audit.filters.tenant", "Tenant")}
         value={filters.tenantId}
@@ -119,6 +133,7 @@ export function AuditFilterBar({
           {t("superAdmin.audit.filters.clear", "Clear filters")} ({count})
         </button>
       )}
+      </div>
     </div>
   );
 }

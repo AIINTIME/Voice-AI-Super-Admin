@@ -193,12 +193,12 @@ function ChangePasswordPanel({ onChanged }: { onChanged: () => void }) {
             onChanged();
             clear();
           }}
-          className="h-10 px-6 text-[14px] [@media(pointer:coarse)]:h-11 max-[420px]:flex-1"
+          className="h-10 px-6 text-[14px] [@media(pointer:coarse)]:h-11 max-[420px]:min-w-0 max-[420px]:flex-1 max-[420px]:whitespace-nowrap max-[420px]:px-3 max-[420px]:text-[13px]"
         >
-          <Check size={15} aria-hidden="true" />
+          <Check size={15} aria-hidden="true" className="max-[359px]:hidden" />
           {t("superAdmin.profile.savePassword", "Save Password")}
         </BlueButton>
-        <BlueButton variant="outline" onClick={clear} className="h-10 px-6 text-[14px] [@media(pointer:coarse)]:h-11 max-[420px]:flex-1">
+        <BlueButton variant="outline" onClick={clear} className="h-10 px-6 text-[14px] [@media(pointer:coarse)]:h-11 max-[420px]:min-w-0 max-[420px]:flex-1 max-[420px]:px-3 max-[420px]:text-[13px]">
           {t("common.cancel", "Cancel")}
         </BlueButton>
       </div>
@@ -451,7 +451,7 @@ export default function ProfilePage() {
               <div className="relative shrink-0">
                 {!photoMissing ? (
                   // eslint-disable-next-line @next/next/no-img-element -- a static file in public/sa-profile
-                  <img src={`${PROFILE_IMAGE_PATH}?v=${photoVersion}`} onError={() => setPhotoMissing(true)} alt={t("superAdmin.profile.photoAlt", "Your profile photo")} className="h-[var(--pf-size)] w-[var(--pf-size)] rounded-full border-[5px] border-white object-cover shadow-[0_14px_30px_rgba(60,50,40,0.18)]" />
+                  <img ref={(el) => { /* The photo can fail before the page is interactive, so onError never runs: check it here too. */ if (el && el.complete && el.naturalWidth === 0) setPhotoMissing(true); }} src={`${PROFILE_IMAGE_PATH}?v=${photoVersion}`} onError={() => setPhotoMissing(true)} alt={t("superAdmin.profile.photoAlt", "Your profile photo")} className="h-[var(--pf-size)] w-[var(--pf-size)] rounded-full border-[5px] border-white object-cover shadow-[0_14px_30px_rgba(60,50,40,0.18)]" />
                 ) : (
                   <span aria-hidden="true" className="flex h-[var(--pf-size)] w-[var(--pf-size)] items-center justify-center rounded-full border-[5px] border-white bg-gradient-to-br from-[#e4ece0] to-[#c5d4bf] font-[family-name:var(--font-lora)] text-[56px] font-semibold text-[#3b5a42] shadow-[0_14px_30px_rgba(60,50,40,0.18)]">
                     {initials(saved.fullName)}

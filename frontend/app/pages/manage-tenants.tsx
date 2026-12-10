@@ -274,14 +274,15 @@ export default function ManageTenantsPage() {
       {/* Fixed at the bottom of the page: it does not scroll with the rows. The count on the left, the page controls on the right. */}
       <footer className="shrink-0 border-t border-ink/10 bg-white/60 px-3 py-2.5 sm:px-4">
         <div className="mx-auto flex w-full max-w-[1760px] flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <p aria-live="polite" className="text-[12.5px] text-ink-muted">
+          <p aria-live="polite" className="min-w-0 text-[12.5px] text-ink-muted max-sm:flex-1">
             {visible.length === 0
               ? `${t("superAdmin.support.showing", "Showing")} 0 ${t("superAdmin.support.of", "of")} ${tenants.length} ${t("superAdmin.tenants.tenants", "tenants")}`
               : `${t("superAdmin.support.showing", "Showing")} ${first + 1}-${first + rows.length} ${t("superAdmin.support.of", "of")} ${visible.length} ${t("superAdmin.tenants.tenants", "tenants")}${visible.length !== tenants.length ? ` (${tenants.length} ${t("superAdmin.tenants.inTotal", "in total")})` : ""}`}
           </p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <label className="flex items-center gap-2 text-[12.5px] text-ink-muted">
-              {t("superAdmin.tenants.rowsPerPage", "Rows per page")}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:contents">
+            <label className="flex shrink-0 items-center gap-2 text-[12.5px] text-ink-muted">
+              <span className="max-sm:hidden">{t("superAdmin.tenants.rowsPerPage", "Rows per page")}</span>
+          <span className="sm:hidden">{t("superAdmin.tenants.rowsShort", "Rows")}</span>
               <select
                 value={pageSize}
                 onChange={(e) => {
@@ -297,7 +298,7 @@ export default function ManageTenantsPage() {
                 ))}
               </select>
             </label>
-            <nav aria-label={t("superAdmin.tenants.pagination", "Tenant pages")} className="flex flex-wrap items-center gap-1">
+            <nav aria-label={t("superAdmin.tenants.pagination", "Tenant pages")} className="flex flex-wrap items-center gap-1 max-sm:w-full max-sm:justify-center">
               <button
                 type="button"
                 onClick={() => goTo(current - 1)}

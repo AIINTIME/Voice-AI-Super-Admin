@@ -106,7 +106,7 @@ export default function FounderClientPortfolioPage() {
           </>
         }
       />
-      <div className="sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">
+      <div className="sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2.5 pb-4 pt-2.5 sm:px-4 sm:pt-4">
         <div className="flex flex-col gap-4">
           {/* KPI row */}
           <div className="flex flex-wrap gap-3">

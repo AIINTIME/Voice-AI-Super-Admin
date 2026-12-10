@@ -58,14 +58,15 @@ export function PaginationBar({
   const go = (next: number) => onPage(Math.min(Math.max(1, next), pageCount));
   return (
     <div className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-2", className)}>
-      <p aria-live="polite" className="text-[12.5px] text-ink-muted">
+      <p aria-live="polite" className="min-w-0 text-[12.5px] text-ink-muted max-sm:flex-1">
         {total === 0
           ? `${t("superAdmin.support.showing", "Showing")} 0 ${t("superAdmin.support.of", "of")} ${totalAll} ${noun}`
           : `${t("superAdmin.support.showing", "Showing")} ${first + 1}-${first + shown} ${t("superAdmin.support.of", "of")} ${total} ${noun}${total !== totalAll ? ` (${totalAll} ${t("superAdmin.tenants.inTotal", "in total")})` : ""}`}
       </p>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <label className="flex items-center gap-2 text-[12.5px] text-ink-muted">
-          {t("superAdmin.tenants.rowsPerPage", "Rows per page")}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:contents">
+        <label className="flex shrink-0 items-center gap-2 text-[12.5px] text-ink-muted">
+          <span className="max-sm:hidden">{t("superAdmin.tenants.rowsPerPage", "Rows per page")}</span>
+          <span className="sm:hidden">{t("superAdmin.tenants.rowsShort", "Rows")}</span>
           <select
             value={pageSize}
             onChange={(e) => onPageSize(Number(e.target.value))}
@@ -78,7 +79,7 @@ export function PaginationBar({
             ))}
           </select>
         </label>
-        <nav aria-label={label} className="flex flex-wrap items-center gap-1">
+        <nav aria-label={label} className="flex flex-wrap items-center gap-1 max-sm:w-full max-sm:justify-center">
           <button type="button" onClick={() => go(page - 1)} disabled={page <= 1} aria-label={t("superAdmin.tenants.prevPage", "Previous page")} className={cn(pageBtn, "border-white bg-white/70 text-[#345746] hover:bg-white")}>
             <ChevronLeft size={16} aria-hidden="true" />
           </button>

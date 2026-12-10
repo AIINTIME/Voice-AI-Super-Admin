@@ -28,7 +28,7 @@ export function ToggleSwitch({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        "relative inline-flex h-[26px] w-[46px] shrink-0 items-center rounded-full border transition-colors duration-200 ease-soft disabled:cursor-not-allowed disabled:opacity-50",
+        "relative inline-flex h-[26px] w-[46px] shrink-0 items-center rounded-full border transition-colors duration-200 ease-soft disabled:cursor-not-allowed disabled:opacity-50 max-sm:after:absolute max-sm:after:-inset-2 max-sm:after:content-['']",
         checked ? "border-white/35 bg-gradient-accent shadow-[0_6px_14px_rgba(41,123,85,0.3)]" : "border-ink/10 bg-ink/15"
       )}
     >
@@ -111,7 +111,7 @@ function StepButton({ direction, label, disabled, onStep }: { direction: "up" | 
       disabled={disabled}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onStep}
-      className="flex h-[18px] w-6 items-center justify-center [@media(pointer:coarse)]:h-6 [@media(pointer:coarse)]:w-8 rounded-md text-ink-muted transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-600 active:bg-accent-violet-500/20 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink-muted"
+      className="flex h-[18px] w-6 items-center justify-center max-sm:h-7 max-sm:w-9 [@media(pointer:coarse)]:h-7 [@media(pointer:coarse)]:w-9 rounded-md text-ink-muted transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-600 active:bg-accent-violet-500/20 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink-muted"
     >
       <Icon size={14} strokeWidth={2.5} aria-hidden="true" />
     </button>
@@ -234,7 +234,7 @@ export function LimitControl({
             aria-pressed={value === p}
             disabled={disabled}
             className={cn(
-              "rounded-full border px-[10px] py-[4px] text-xs transition-all duration-200 hover:-translate-y-px disabled:cursor-not-allowed disabled:hover:translate-y-0",
+              "rounded-full border px-[10px] py-[4px] text-xs max-sm:py-[7px] transition-all duration-200 hover:-translate-y-px disabled:cursor-not-allowed disabled:hover:translate-y-0",
               value === p
                 ? "border-accent-violet-500 bg-accent-violet-500/10 font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.16)]"
                 : "border-accent-violet-500/25 bg-white/60 text-[#345746] hover:border-accent-violet-500"

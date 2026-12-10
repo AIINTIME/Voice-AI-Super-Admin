@@ -192,7 +192,7 @@ export function DateRangePicker({ value, onChange, onRange, label, icon, classNa
                     key={p.label}
                     type="button"
                     onClick={() => pickPreset(p)}
-                    className={cn("flex items-center gap-1 rounded-full border px-3 py-1 text-[12.5px] font-medium transition-colors", value === p.label ? "border-[#4ADE80]/60 bg-[#1E9E5A]/30 text-white" : "border-white/15 text-white/80 hover:bg-white/10")}
+                    className={cn("flex items-center gap-1 rounded-full border px-3 py-1 text-[12.5px] max-sm:py-2 font-medium transition-colors", value === p.label ? "border-[#4ADE80]/60 bg-[#1E9E5A]/30 text-white" : "border-white/15 text-white/80 hover:bg-white/10")}
                   >
                     {value === p.label && <Check size={12} className="text-[#4ADE80]" aria-hidden="true" />}
                     {p.label}
