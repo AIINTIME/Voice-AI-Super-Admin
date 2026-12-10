@@ -75,7 +75,7 @@ export function BalanceFields({
         })}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field
           label={unitWord ? `${unitWord} ${t("superAdmin.balance.valueSuffix", "in the account")}` : t("superAdmin.balance.value", "Credits or minutes in the account")}
           hint={t("superAdmin.balance.valueHint", "A number, for example 5000. Up to 2 decimals.")}

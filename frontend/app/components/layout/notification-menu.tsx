@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bell } from "lucide-react";
 
 const iconBtn =
-  "relative flex h-10 w-10 items-center justify-center rounded-[14px] text-[#345746] transition-all hover:bg-white/65 active:scale-95";
+  "relative flex h-10 w-10 max-sm:h-9 max-sm:w-9 items-center justify-center rounded-[14px] text-[#345746] transition-all hover:bg-white/65 active:scale-95";
 
 /** The bell in the top bar. Notifications will come from the backend, which does not exist yet, so the list is always empty. */
 export function NotificationMenu() {

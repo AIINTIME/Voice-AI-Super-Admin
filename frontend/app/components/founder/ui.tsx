@@ -10,7 +10,7 @@ export function Card({ className, children }: { className?: string; children: Re
 
 export function CardTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-3">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <h2 className="flex items-center gap-2 font-display text-[18px] font-bold tracking-[-0.01em] text-ink">
         {children}
         <Info size={15} strokeWidth={1.8} className="text-ink-muted" aria-hidden="true" />
@@ -22,14 +22,14 @@ export function CardTitle({ children, action }: { children: ReactNode; action?: 
 
 export function Segmented<K extends string>({ options, value, onChange, label }: { options: { key: K; label: string }[]; value: K; onChange: (k: K) => void; label: string }) {
   return (
-    <div role="group" aria-label={label} className="flex rounded-full border border-[#DCEBE2] bg-white p-0.5">
+    <div role="group" aria-label={label} className="flex max-w-full rounded-full border border-[#DCEBE2] bg-white p-0.5">
       {options.map((o) => (
         <button
           key={o.key}
           type="button"
           aria-pressed={value === o.key}
           onClick={() => onChange(o.key)}
-          className={cn("rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors", value === o.key ? "bg-[#1E9E5A] text-white" : "text-ink hover:bg-[#EEF7F2]")}
+          className={cn("min-w-0 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors max-xs:px-3", value === o.key ? "bg-[#1E9E5A] text-white" : "text-ink hover:bg-[#EEF7F2]")}
         >
           {o.label}
         </button>

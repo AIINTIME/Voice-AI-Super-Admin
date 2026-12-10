@@ -157,7 +157,7 @@ export function PermissionsPanel({
               title={t("superAdmin.agentStudio.features.title", "Tools and Regression Tests")}
               hint={t("superAdmin.agentStudio.features.hint", "Switch a whole area of Agent Studio on or off for this admin.")}
             >
-              <ul className="grid gap-4 md:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <SwitchRow
                   tile
                   icon={Wrench}

@@ -29,28 +29,30 @@ export function TopBar({
   center?: ReactNode;
 }) {
   return (
-    <header className="glass-header fade-in relative z-30 shrink-0 px-4 py-4 sm:px-[22px] sm:py-[18px]">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div className={cn("flex min-w-[min(260px,100%)] items-center gap-4", center ? "shrink" : "flex-1")}>
-          <span className="glass-tile flex h-11 w-11 shrink-0 sm:h-[52px] sm:w-[52px] items-center justify-center rounded-2xl shadow-[0_10px_24px_rgba(41,123,85,0.18),inset_0_1px_0_#fff]">
+    <header className="glass-header fade-in relative z-30 shrink-0 px-3 py-2.5 sm:px-[22px] sm:py-[18px]">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:gap-x-6 sm:gap-y-3">
+        {/* Phone: icon, title and a one-line description in a compact row. With nothing but a small action beside it, the action shares the row (left grows from a small basis);
+            with a picker or filters, the title takes its own row and those follow in a second compact row. */}
+        <div className={cn("flex min-w-0 items-center gap-2.5 sm:min-w-[min(260px,100%)] sm:gap-4", center ? "shrink max-sm:basis-full" : "flex-1 max-sm:basis-[9.5rem]")}>
+          <span className="glass-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-xl max-sm:[&_svg]:h-[18px] max-sm:[&_svg]:w-[18px] sm:h-[52px] sm:w-[52px] sm:rounded-2xl shadow-[0_10px_24px_rgba(41,123,85,0.18),inset_0_1px_0_#fff]">
             {icon ?? <LayoutDashboard size={22} strokeWidth={2} />}
           </span>
           <div className="min-w-0">
-            {breadcrumb && <div className="mb-0.5 [&_nav]:gap-2 [&_nav]:pl-0 [&_nav]:text-[13px] [&_svg]:h-[14px] [&_svg]:w-[14px]">{breadcrumb}</div>}
-            <h1 className="font-display text-[24px] font-bold sm:text-[30px] leading-[1.1] tracking-[-0.03em] text-ink">
+            {breadcrumb && <div className="[&_nav]:gap-2 [&_nav]:pl-0 [&_nav]:text-[13px] max-sm:[&_nav]:text-[12px] [&_svg]:h-[14px] [&_svg]:w-[14px] sm:mb-0.5">{breadcrumb}</div>}
+            <h1 className="font-display text-[19px] font-bold leading-[1.15] tracking-[-0.03em] text-ink sm:text-[30px] sm:leading-[1.1]">
               {title}
             </h1>
-            {subtitle && <p className="mt-1 text-[13.5px] text-ink-muted">{subtitle}</p>}
+            {subtitle && <p title={subtitle} className="mt-0.5 line-clamp-1 text-[12px] leading-snug text-ink-muted sm:mt-1 sm:line-clamp-none sm:text-[13.5px]">{subtitle}</p>}
           </div>
         </div>
         {center && (
           <>
             {/* A thin divider between the title and the picker, which then takes all the width that is left. */}
             <span className="hidden h-10 w-px shrink-0 bg-ink/15 lg:block" aria-hidden="true" />
-            <div className="flex min-w-[min(300px,100%)] flex-1 items-stretch">{center}</div>
+            <div className="flex min-w-0 flex-1 items-stretch max-sm:basis-[8rem] sm:min-w-[min(300px,100%)]">{center}</div>
           </>
         )}
-        <div className={cn("flex items-center gap-2.5", rightClassName ?? "max-w-full shrink-0")}>
+        <div className={cn("flex flex-wrap items-center gap-2 sm:gap-2.5", rightClassName ?? "max-w-full shrink-0 max-sm:ml-auto")}>
           {actions}
           {children}
         </div>

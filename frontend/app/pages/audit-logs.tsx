@@ -145,63 +145,70 @@ export default function AuditLogsPage() {
         // A phone gets the four buttons as a 2 x 2 grid across the header (short labels for the two exports) instead of four stacked rows.
         rightClassName="w-full sm:w-auto sm:max-w-full sm:shrink-0"
         actions={
-          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2.5">
-            <BlueButton variant="outline" className="max-sm:justify-center max-sm:px-2.5" onClick={() => setReload((n) => n + 1)} disabled={loading} title={t("superAdmin.audit.refreshHint", "Read the log again")}>
-              <RefreshCw size={16} aria-hidden="true" className={loading ? "animate-spin motion-reduce:animate-none" : undefined} />
+          <div className="grid w-full grid-cols-4 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2.5">
+            <BlueButton variant="outline" className="max-sm:justify-center max-sm:gap-1.5 max-sm:px-1 max-sm:text-[12px]" onClick={() => setReload((n) => n + 1)} disabled={loading} title={t("superAdmin.audit.refreshHint", "Read the log again")}>
+              <RefreshCw size={16} aria-hidden="true" className={`max-[399px]:hidden ${loading ? "animate-spin motion-reduce:animate-none" : ""}`} />
               {t("superAdmin.audit.refresh", "Refresh")}
             </BlueButton>
-            <BlueButton variant="outline" className="max-sm:justify-center max-sm:px-2.5" onClick={runVerify} disabled={verify.state === "running"} title={t("superAdmin.audit.verifyHint", "Check that no row was changed or removed")}>
-              <ShieldCheck size={16} aria-hidden="true" />
+            <BlueButton variant="outline" className="max-sm:justify-center max-sm:gap-1.5 max-sm:px-1 max-sm:text-[12px]" onClick={runVerify} disabled={verify.state === "running"} title={t("superAdmin.audit.verifyHint", "Check that no row was changed or removed")}>
+              <ShieldCheck size={16} aria-hidden="true" className="max-[399px]:hidden" />
               {verify.state === "running" ? t("superAdmin.audit.verifying", "Checking...") : t("superAdmin.audit.verify", "Verify")}
             </BlueButton>
-            <BlueButton variant="outline" className="max-sm:justify-center max-sm:px-2.5" onClick={() => runExport("csv")} disabled={exporting !== null} title={t("superAdmin.audit.exportHint", "Download the rows that match the filters")}>
-              <Download size={16} aria-hidden="true" />
+            <BlueButton variant="outline" className="max-sm:justify-center max-sm:gap-1.5 max-sm:px-1 max-sm:text-[12px]" onClick={() => runExport("csv")} disabled={exporting !== null} title={t("superAdmin.audit.exportHint", "Download the rows that match the filters")}>
+              <Download size={16} aria-hidden="true" className="max-[399px]:hidden" />
               <span aria-hidden="true" className="sm:hidden">{exporting === "csv" ? "..." : t("superAdmin.audit.csvShort", "CSV")}</span>
               <span className="sr-only sm:not-sr-only">{exporting === "csv" ? t("superAdmin.audit.exporting", "Exporting...") : t("superAdmin.audit.exportCsv", "Export CSV")}</span>
             </BlueButton>
-            <BlueButton variant="outline" className="max-sm:justify-center max-sm:px-2.5" onClick={() => runExport("json")} disabled={exporting !== null} title={t("superAdmin.audit.exportHint", "Download the rows that match the filters")}>
-              <Download size={16} aria-hidden="true" />
+            <BlueButton variant="outline" className="max-sm:justify-center max-sm:gap-1.5 max-sm:px-1 max-sm:text-[12px]" onClick={() => runExport("json")} disabled={exporting !== null} title={t("superAdmin.audit.exportHint", "Download the rows that match the filters")}>
+              <Download size={16} aria-hidden="true" className="max-[399px]:hidden" />
               <span aria-hidden="true" className="sm:hidden">{exporting === "json" ? "..." : t("superAdmin.audit.jsonShort", "JSON")}</span>
               <span className="sr-only sm:not-sr-only">{exporting === "json" ? t("superAdmin.audit.exporting", "Exporting...") : t("superAdmin.audit.exportJson", "Export JSON")}</span>
             </BlueButton>
           </div>
         }
       />
-      <div className="sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4">
+      <div className="flex min-h-0 flex-1 flex-col px-2.5 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4">
         {/* max-w: on a very wide screen the card stays one readable block, centred, and the table is not stretched edge to edge. */}
-        <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-3 sm:gap-4">
+        <div className="mx-auto flex min-h-0 w-full max-w-[1760px] flex-1 flex-col gap-3 sm:gap-4">
           {verify.state === "done" && (
             <div
               role="status"
-              className={`flex items-start gap-3 rounded-[18px] px-3.5 py-3 text-[14px] font-semibold sm:px-5 sm:py-3.5 ${verify.result.ok ? "bg-status-success-bg text-status-success-text" : "bg-status-danger-bg text-status-danger-text"}`}
+              className={`flex shrink-0 items-start gap-3 rounded-[18px] px-3.5 py-3 text-[14px] font-semibold sm:px-5 sm:py-3.5 ${verify.result.ok ? "bg-status-success-bg text-status-success-text" : "bg-status-danger-bg text-status-danger-text"}`}
             >
               {verify.result.ok ? <CheckCircle2 size={20} aria-hidden="true" className="mt-px shrink-0" /> : <AlertTriangle size={20} aria-hidden="true" className="mt-px shrink-0" />}
               <span>{verifyMessage(verify.result)}</span>
             </div>
           )}
           {verify.state === "error" && (
-            <div role="alert" className="flex items-start gap-3 rounded-[18px] bg-status-danger-bg px-3.5 py-3 text-[14px] font-semibold text-status-danger-text sm:px-5 sm:py-3.5">
+            <div role="alert" className="flex shrink-0 items-start gap-3 rounded-[18px] bg-status-danger-bg px-3.5 py-3 text-[14px] font-semibold text-status-danger-text sm:px-5 sm:py-3.5">
               <AlertTriangle size={20} aria-hidden="true" className="mt-px shrink-0" />
               <span>{verify.text}</span>
             </div>
           )}
           {notice && (
-            <div role="alert" className="rounded-[18px] bg-status-danger-bg px-3.5 py-3 text-[14px] font-semibold text-status-danger-text sm:px-5 sm:py-3.5">{notice}</div>
+            <div role="alert" className="shrink-0 rounded-[18px] bg-status-danger-bg px-3.5 py-3 text-[14px] font-semibold text-status-danger-text sm:px-5 sm:py-3.5">{notice}</div>
           )}
 
-          <section aria-label={t("superAdmin.audit.list", "Audit log")} className="min-w-0 rounded-[22px] bg-white/90 shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]">
-            <AuditFilterBar filters={filters} onQuery={typeQuery} onChange={change} meta={meta} tenants={tenants} />
+          <section aria-label={t("superAdmin.audit.list", "Audit log")} className="flex min-h-0 min-w-0 flex-1 flex-col rounded-[22px] bg-white/90 shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]">
+            {/* Fixed: the filters stay at the top of the card. On a phone or a short window they get their own scroll, so they never push the table out. */}
+            <div className="scrollbar-thin shrink-0 border-b border-ink/10 pb-1.5 max-sm:max-h-[28dvh] max-sm:overflow-y-auto [@media(max-height:640px)]:max-h-[40dvh] [@media(max-height:640px)]:overflow-y-auto">
+              <AuditFilterBar filters={filters} onQuery={typeQuery} onChange={change} meta={meta} tenants={tenants} />
+            </div>
 
+            {/* The one scroll box: only the rows move. */}
+            <div className="sa-scroll flex flex-col">
             {loading && <p role="status" className="px-5 py-12 text-center text-[14px] text-ink-muted">{t("superAdmin.audit.loading", "Loading the audit log...")}</p>}
             {error && <p role="alert" className="px-5 py-12 text-center text-[14px] font-semibold text-status-danger-text">{error}</p>}
             {!loading && !error && rows.length === 0 && (
               <p className="px-5 py-12 text-center text-[14px] font-semibold text-ink">{t("superAdmin.audit.empty", "No rows match these filters.")}</p>
             )}
             {rows.length > 0 && <AuditTable rows={rows} meta={meta} onView={setSelected} />}
+            </div>
 
+            {/* Fixed: the row count and "Load older rows" stay at the bottom of the card while the rows scroll. */}
             {rows.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 px-3 pb-4 text-[13px] text-ink-muted sm:px-5 sm:pb-5">
-                <span>
+              <div className="flex shrink-0 items-center justify-between gap-2 rounded-b-[22px] border-t border-ink/10 bg-white/70 px-3 py-2.5 sm:gap-3 text-[13px] text-ink-muted sm:px-5 sm:py-3.5">
+                <span className="min-w-0">
                   {t("superAdmin.audit.showing", "Showing")} {rows.length} {rows.length === 1 ? t("superAdmin.audit.row", "row") : t("superAdmin.audit.rows", "rows")}, {pageRange(rows)}
                 </span>
                 {result?.hasMore && (

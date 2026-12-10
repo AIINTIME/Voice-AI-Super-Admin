@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -9,33 +9,43 @@ import { FOUNDER_REVENUE_PATH, getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_P
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { useSidebarCollapseRequested } from "@/app/components/dashboard/sidebar-collapse";
 import { cn } from "@/app/common/lib/utils";
-
-/** True below the lg breakpoint (1024px), where the sidebar starts as its icon rail so the page keeps the room. */
-const COMPACT_QUERY = "(max-width: 1023.98px)";
-function useCompactScreen(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const query = window.matchMedia(COMPACT_QUERY);
-      query.addEventListener("change", onChange);
-      return () => query.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia(COMPACT_QUERY).matches,
-    () => false
-  );
-}
+import { DRAWER_QUERY, useMediaQuery } from "@/app/common/lib/use-media-query";
+import { setMobileNavOpen, useMobileNavOpen } from "@/app/components/layout/mobile-nav";
 
 /** Sidebar of the Super Admin dashboard: same look as the app sidebar (shared glass and nav-item styles), its own short
  *  menu. Add entries here as the Super Admin pages are built. */
 export function SuperAdminSidebar() {
   const pathname = getSuperAdminPathname(usePathname(), useSearchParams().get("view"));
   const t = useT();
-  // null until the user presses the toggle: until then the sidebar follows the screen (rail below lg, full from lg up).
-  const [userCollapsed, setCollapsed] = useState<boolean | null>(null);
-  const compact = useCompactScreen();
+  // From lg up the sidebar sits beside the page, full or as an icon rail. Below lg it is a drawer: out of the page layout, opened by the
+  // button in the top bar, so the page keeps the whole width on phones and tablets.
+  const drawerMode = useMediaQuery(DRAWER_QUERY);
+  const drawerOpen = useMobileNavOpen() && drawerMode;
+  const [userCollapsed, setCollapsed] = useState(false);
   // The Dashboard folds the sidebar while its Add KPI panel is open; the sidebar then goes back to the user's own choice.
   const foldRequested = useSidebarCollapseRequested();
-  const collapsed = (userCollapsed ?? compact) || foldRequested;
-  const toggleLabel = collapsed ? t("sidebar.expand", "Expand sidebar") : t("sidebar.collapse", "Collapse");
+  const collapsed = !drawerMode && (userCollapsed || foldRequested);
+  const toggleLabel = drawerMode ? t("sidebar.close", "Close menu") : collapsed ? t("sidebar.expand", "Expand sidebar") : t("sidebar.collapse", "Collapse");
+  const asideRef = useRef<HTMLElement>(null);
+
+  // The drawer closes on navigation and when the window grows past the breakpoint; Escape closes it; the page behind it does not scroll.
+  useEffect(() => setMobileNavOpen(false), [pathname, drawerMode]);
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    // After a frame: the drawer turns visible with its slide-in, and an element that is still hidden cannot take focus.
+    const focusTimer = window.setTimeout(() => asideRef.current?.querySelector<HTMLElement>("a[aria-current='page'], a")?.focus(), 120);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMobileNavOpen(false);
+    document.addEventListener("keydown", esc);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.body.style.overflow = overflow;
+      document.removeEventListener("keydown", esc);
+      opener?.focus?.();
+    };
+  }, [drawerOpen]);
   const sections = [
     {
       title: t("sidebar.section.overview", "Overview"),
@@ -73,11 +83,26 @@ export function SuperAdminSidebar() {
   const isActive = (href: string) => (href === SUPER_ADMIN_PATH ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
 
   return (
+    <>
+    {drawerMode && (
+      <div
+        aria-hidden="true"
+        onClick={() => setMobileNavOpen(false)}
+        className={cn("fixed inset-0 z-[55] bg-[#0f2a1d]/35 backdrop-blur-[2px] transition-opacity duration-300", drawerOpen ? "opacity-100" : "pointer-events-none opacity-0")}
+      />
+    )}
     <aside
+      ref={asideRef}
+      id="sa-sidebar"
+      aria-label={t("sidebar.navLabel", "Main navigation")}
+      inert={drawerMode && !drawerOpen}
       className={cn(
-        "glass-sidebar sticky top-3 z-20 my-3 ml-3 flex self-start h-[calc(100vh-24px)] shrink-0 flex-col px-3 pb-3 pt-4 transition-[width] duration-300 ease-soft",
-        // On a phone the rail is narrower still, so the page keeps most of the width.
-        collapsed ? "w-[76px] max-sm:ml-2 max-sm:w-[56px] max-sm:px-2" : "w-[252px]"
+        "glass-sidebar flex shrink-0 flex-col px-3 pb-3 pt-4",
+        drawerMode
+          ? // Drawer: fixed over the page, never in the layout. 100dvh so the browser bars of a phone do not hide its bottom.
+            "fixed bottom-3 left-3 top-3 z-[60] w-[min(280px,calc(100vw-24px))] !bg-[rgba(246,251,248,0.97)] shadow-glass-lg transition-[transform,visibility] duration-300 ease-soft " +
+            (drawerOpen ? "visible translate-x-0" : "invisible -translate-x-[calc(100%+24px)]")
+          : cn("sticky top-3 z-20 my-3 ml-3 h-[calc(100vh-24px)] self-start transition-[width] duration-300 ease-soft", collapsed ? "w-[76px]" : "w-[252px]")
       )}
     >
       <div className={cn("flex min-h-[56px] shrink-0 items-center justify-between gap-1.5 px-1 pb-4", collapsed && "justify-center pb-3")}>
@@ -88,10 +113,11 @@ export function SuperAdminSidebar() {
         )}
         <button
           type="button"
-          onClick={() => setCollapsed(!collapsed)}
-          className={cn("sidebar-toggle", collapsed && "!h-10 !w-10 max-sm:!h-9 max-sm:!w-9")}
+          onClick={() => (drawerMode ? setMobileNavOpen(false) : setCollapsed(!collapsed))}
+          className={cn("sidebar-toggle", collapsed && "!h-10 !w-10")}
           aria-label={toggleLabel}
-          aria-expanded={!collapsed}
+          aria-expanded={drawerMode ? drawerOpen : !collapsed}
+          aria-controls="sa-sidebar"
           title={toggleLabel}
         >
           {collapsed ? <ChevronsRight size={18} strokeWidth={2.2} /> : <ChevronsLeft size={18} strokeWidth={2.2} />}
@@ -114,7 +140,7 @@ export function SuperAdminSidebar() {
                       title={collapsed ? label : undefined}
                       aria-label={label}
                       aria-current={active ? "page" : undefined}
-                      className={cn("nav-item", collapsed && "justify-center !px-0 !py-[11px]", active && "is-active")}
+                      className={cn("nav-item", collapsed && "justify-center !px-0 !py-[11px]", drawerMode && "!py-[11px]", active && "is-active")}
                     >
                       <Icon size={19} strokeWidth={1.9} className={cn(active && "text-accent-violet-500")} />
                       {!collapsed && <span className="flex-1 truncate">{label}</span>}
@@ -127,5 +153,6 @@ export function SuperAdminSidebar() {
         ))}
       </nav>
     </aside>
+    </>
   );
 }

@@ -515,7 +515,7 @@ export default function DashboardPage() {
           </p>
         )}
         {layoutReady && (
-          <div className="mx-auto w-full max-w-[2000px]">
+          <div className="dash-fit mx-auto w-full max-w-[2400px]">
             <KpiBoard
               catalog={DASHBOARD_CATALOG}
               layout={layout}

@@ -91,18 +91,18 @@ export default function FounderClientPortfolioPage() {
         breadcrumb={<FounderBreadcrumb home={false} current={t(`founder.crumb.${FOUNDER_CLIENT_PORTFOLIO_PATH}`, FOUNDER_CRUMBS[FOUNDER_CLIENT_PORTFOLIO_PATH])} extra={FOUNDER_EXTRA_CRUMB[FOUNDER_CLIENT_PORTFOLIO_PATH]} />}
         title={t("founder.clientPortfolio.title", "Client Portfolio – Tenant View")}
         icon={<Building2 size={24} strokeWidth={2.2} className="text-[#1E9E5A]" />}
-        rightClassName="flex-wrap shrink-0"
+        rightClassName="w-full min-w-0 sm:w-auto sm:max-w-full"
         actions={
           <>
-            <div className="glass-pill flex h-16 shrink-0 items-center gap-3 rounded-full pl-6 pr-2">
-              <span className="text-[16px] font-bold text-ink">{t("founder.clientPortfolio.tenant", "Tenant")}</span>
+            <div className="glass-pill flex min-h-16 w-full min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1.5 rounded-[2rem] py-1.5 pl-3 pr-2 sm:w-auto sm:pl-6">
+              <span className="hidden text-[16px] font-bold text-ink sm:inline">{t("founder.clientPortfolio.tenant", "Tenant")}</span>
               <TenantPicker bare tenants={CLIENT_TENANTS} value={tenantId} onChange={setTenantId} label={t("founder.clientPortfolio.pickTenant", "Choose a tenant")} />
-              <span className={cn("flex h-12 w-[120px] shrink-0 items-center justify-center gap-2 rounded-full text-[15px] font-bold", c.status === "Active" ? "bg-[#CDEFDB] text-[#1B7A47]" : "bg-[#FDEFC9] text-[#9A6A00]")}>
+              <span className={cn("flex h-12 shrink-0 max-sm:w-auto max-sm:px-3 w-[120px] items-center justify-center gap-2 rounded-full text-[15px] font-bold", c.status === "Active" ? "bg-[#CDEFDB] text-[#1B7A47]" : "bg-[#FDEFC9] text-[#9A6A00]")}>
                 <span className={cn("h-2.5 w-2.5 rounded-full", c.status === "Active" ? "bg-[#1E9E5A]" : "bg-[#D99A00]")} aria-hidden="true" />
                 {c.status}
               </span>
             </div>
-            <DateRangePicker className="h-14 min-w-[260px] text-[15px] font-bold" clearClassName="h-14 w-14" label={t("founder.revenueUsage.range", "Date range")} value={range} onChange={setRange} icon={<Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />} />
+            <DateRangePicker className="h-14 min-w-[min(260px,100%)] text-[15px] font-bold" clearClassName="h-14 w-14" label={t("founder.revenueUsage.range", "Date range")} value={range} onChange={setRange} icon={<Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />} />
           </>
         }
       />
@@ -133,7 +133,7 @@ export default function FounderClientPortfolioPage() {
           </div>
 
           {/* Usage trend + call volume */}
-          <div className="grid gap-4 xl:grid-cols-[1.7fr_1fr]">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.7fr_1fr]">
             <Card>
               <CardTitle
                 action={
@@ -157,7 +157,7 @@ export default function FounderClientPortfolioPage() {
               <CardTitle>{t("founder.clientPortfolio.volume", "Call Volume by Type")}</CardTitle>
               <div className="flex flex-wrap items-center justify-center gap-6 py-4">
                 <Donut slices={c.channels} total={c.calls} caption={t("founder.revenueUsage.totalCalls", "Total Calls")} />
-                <ul className="flex min-w-[190px] flex-col gap-3.5">
+                <ul className="flex min-w-[min(190px,100%)] flex-col gap-3.5">
                   {c.channels.map((ch) => (
                     <li key={ch.label} className="flex items-center gap-2.5 text-[14px] text-ink">
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: ch.color }} aria-hidden="true" />
@@ -171,7 +171,7 @@ export default function FounderClientPortfolioPage() {
           </div>
 
           {/* Agents, plan, details */}
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <Card>
               <CardTitle>{t("founder.clientPortfolio.agents", "Agent Performance Summary")}</CardTitle>
               <ul>

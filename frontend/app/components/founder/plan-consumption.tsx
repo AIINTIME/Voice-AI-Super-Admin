@@ -119,7 +119,7 @@ export function PlanConsumption({ tenant: c, totalAgents, labels }: { tenant: Cl
           </ul>
         </Panel>
 
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Panel icon={<AudioLines size={22} strokeWidth={1.8} className="text-[#1B7A47]" />} title={labels.tts} note={labels.last30} total={`${totalMinutes.toFixed(1)} K min`}>
             <ul>
               {c.tts.map((m) => (
@@ -143,7 +143,7 @@ export function PlanConsumption({ tenant: c, totalAgents, labels }: { tenant: Cl
           <Tile className="h-[44px] w-[44px] bg-[#DFF1E7]"><ChartNoAxesColumn size={22} strokeWidth={1.9} className="text-[#1B7A47]" /></Tile>
           <span className="font-display text-[17px] font-bold text-ink">{labels.overview}</span>
         </div>
-        <dl className="grid min-w-[280px] flex-1 grid-cols-2 gap-y-3 sm:grid-cols-3 xl:grid-cols-6">
+        <dl className="grid min-w-[min(280px,100%)] flex-1 grid-cols-2 gap-y-3 sm:grid-cols-3 xl:grid-cols-6">
           {stats.map((s, i) => (
             <div key={s.label} className={cn("px-3 text-center", i > 0 && "xl:border-l xl:border-[#D6E6DD]")}>
               <dt className="text-[13.5px] text-ink">{s.label}</dt>

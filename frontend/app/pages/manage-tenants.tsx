@@ -144,7 +144,7 @@ export default function ManageTenantsPage() {
   return (
     <div className="sa-page flex min-h-0 flex-1 flex-col">
       <TopBar
-        rightClassName="w-full sm:w-auto sm:max-w-full sm:shrink-0"
+        rightClassName="max-sm:shrink-0 sm:w-auto sm:max-w-full sm:shrink-0"
         title={t("superAdmin.tenants.title", "Manage Tenants")}
         subtitle={t("superAdmin.tenants.subtitle", "Every tenant on the platform. Set its status, view its profile, or create a new tenant.")}
         icon={<Building2 size={22} strokeWidth={2} />}
@@ -156,7 +156,7 @@ export default function ManageTenantsPage() {
               setPage(1);
             }}
             placeholder={t("superAdmin.tenants.search2", "Search tenant, admin, email or billing ID")}
-            className="h-[52px] w-full rounded-2xl"
+            className="h-10 w-full rounded-2xl sm:h-[52px]"
           />
         }
         actions={
@@ -168,8 +168,8 @@ export default function ManageTenantsPage() {
                 setStatus(v as StatusFilter);
                 setPage(1);
               }}
-              fixedWidth="w-full max-w-full sm:w-[190px]"
-              rootClassName="w-full sm:w-auto"
+              fixedWidth="w-[132px] max-w-full sm:w-[190px]"
+              rootClassName="sm:w-auto"
               tall
               options={[
                 { value: "all", label: `${t("superAdmin.tenants.allStatuses", "All statuses")} (${counts.all})` },

@@ -453,26 +453,25 @@ export default function AgentConfigPage() {
           />
         }
       />
-      {/* One scroll box for everything under the title card, so the notices and the tabs scroll with the cards. */}
-      <div className="sa-scroll flex min-h-0 flex-1 flex-col">
+      {/* Notices and the tabs stay fixed under the title card. Only the cards below them scroll. */}
       {error && (
-        <p role="alert" className="mx-2.5 mt-3 rounded-2xl border border-status-danger/30 sm:mx-4 sm:mt-4 bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">
+        <p role="alert" className="shrink-0 mx-2.5 mt-3 rounded-2xl border border-status-danger/30 sm:mx-4 sm:mt-4 bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">
           {error}
         </p>
       )}
       {suspended && (
-        <div role="status" className="mx-2.5 mt-3 flex items-start gap-2.5 rounded-2xl border border-status-warning/30 sm:mx-4 sm:mt-4 bg-status-warning-bg/70 px-4 py-3 text-[13px] leading-snug text-ink">
+        <div role="status" className="shrink-0 mx-2.5 mt-3 flex items-start gap-2.5 rounded-2xl border border-status-warning/30 sm:mx-4 sm:mt-4 bg-status-warning-bg/70 px-4 py-3 text-[13px] leading-snug text-ink">
           <PowerOff size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-status-warning-text" />
           <span>{t("superAdmin.agentStudio.llm.suspendedNotice", "This tenant is switched off. Its options are locked. Switch it on in Manage Tenants to change them.")}</span>
         </div>
       )}
       {tenantId && (
         <>
-          {/* pb-4: the cards scroll under this bar, so the gap below the tabs stays when they are scrolled. */}
           <div className="shrink-0 px-2.5 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4">
             <PillTabs compact className="mx-auto max-w-[1760px] max-sm:grid max-sm:grid-cols-2" tabs={tabs} value={tab} onChange={setTab} label={t("superAdmin.agentStudio.tabs.label", "Agent Studio sections")} idPrefix={AGENT_STUDIO_TABS_ID} />
           </div>
-          {/* key: a new tenant starts the limit boxes from that tenant's values, not from half-typed text. */}
+          {/* The one scroll box for the tab cards. key: a new tenant starts the limit boxes from that tenant's values, not from half-typed text. */}
+          <div className="sa-scroll flex min-h-0 flex-1 flex-col">
           <PermissionsPanel
             key={tenantId}
             tab={tab}
@@ -504,6 +503,7 @@ export default function AgentConfigPage() {
               />
             }
           />
+          </div>
         </>
       )}
       {!tenantId && (
@@ -511,7 +511,6 @@ export default function AgentConfigPage() {
           {tenantsLoading ? t("superAdmin.modules.loading", "Loading...") : error ? "" : t("superAdmin.modules.noTenant", "No tenant has signed up yet.")}
         </p>
       )}
-      </div>
       <Modal
         open={!!confirm}
         onClose={() => setConfirm(null)}

@@ -164,15 +164,16 @@ export default function FounderRevenuePage() {
         title={t("founder.revenueUsage.title", "Revenue & Usage")}
         subtitle={t("founder.revenueUsage.subtitle", "Track revenue performance, product usage and business growth across all tenants.")}
         icon={<ChartNoAxesColumn size={24} strokeWidth={2.2} className="text-[#1E9E5A]" />}
+        rightClassName="max-sm:w-full max-sm:flex-nowrap sm:max-w-full sm:shrink-0"
         actions={
           <>
-            <DateRangePicker label={t("founder.revenueUsage.range", "Date range")} value={range} onChange={setRange} icon={<Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />} />
+            <DateRangePicker rootClassName="min-w-0 flex-1 sm:flex-none" className="max-sm:w-full max-sm:min-w-0 max-sm:px-3" label={t("founder.revenueUsage.range", "Date range")} value={range} onChange={setRange} icon={<Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />} />
             <button
               type="button"
               onClick={() => setEditing((v) => !v)}
               aria-expanded={editing}
               aria-haspopup="dialog"
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-gradient-to-br from-[#297b55] via-[#2b9561] to-[#2db46e] px-5 text-[14px] font-semibold text-white shadow-[0_8px_18px_rgba(41,123,85,0.35)] transition hover:brightness-110 active:scale-[0.98]"
+              className="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-br from-[#297b55] via-[#2b9561] to-[#2db46e] px-5 text-[14px] font-semibold text-white shadow-[0_8px_18px_rgba(41,123,85,0.35)] transition hover:brightness-110 active:scale-[0.98]"
             >
               {editing ? <Check size={17} strokeWidth={2.6} /> : <Plus size={17} />}
               {editing ? t("sadash.doneKpi", "Done") : t("sadash.addKpi", "Add KPI")}
@@ -183,18 +184,21 @@ export default function FounderRevenuePage() {
 
       <div className={`dashboard-page sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto p-3 sm:p-[18px]${editing ? " kpi-editing" : ""}`}>
         {layoutReady && (
-          <KpiBoard
-            catalog={REVENUE_CATALOG}
-            layout={layout}
-            onChange={saveRevenueLayout}
-            editing={editing}
-            dock={dock}
-            onClose={() => setEditing(false)}
-            labelOf={labelOf}
-            describeOf={describeOf}
-            renderCard={renderItem}
-            t={t}
-          />
+          // dash-fit: the board's columns follow this box's width (dashboard.css), as on the Dashboard.
+          <div className="dash-fit mx-auto w-full max-w-[2400px]">
+            <KpiBoard
+              catalog={REVENUE_CATALOG}
+              layout={layout}
+              onChange={saveRevenueLayout}
+              editing={editing}
+              dock={dock}
+              onClose={() => setEditing(false)}
+              labelOf={labelOf}
+              describeOf={describeOf}
+              renderCard={renderItem}
+              t={t}
+            />
+          </div>
         )}
       </div>
     </div>

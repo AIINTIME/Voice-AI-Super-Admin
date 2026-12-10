@@ -187,7 +187,9 @@ export function LlmTokensPage({ tabs, panelId, labelledBy }: { tabs: ReactNode; 
           />
         }
       />
-      <section aria-label={t("superAdmin.tokens.label", "Token allocation")} className="sa-scroll flex flex-col gap-4 p-2.5 sm:gap-5 sm:p-5">
+      <section aria-label={t("superAdmin.tokens.label", "Token allocation")} className="flex min-h-0 flex-1 flex-col">
+        {/* Notices and the tabs stay fixed. Only the allocation below them scrolls. */}
+        <div className="flex shrink-0 flex-col gap-4 px-2.5 pb-4 pt-2.5 sm:gap-5 sm:px-5 sm:pb-5 sm:pt-5">
         {error && (
           <p role="alert" className="mx-auto w-full max-w-[1760px] shrink-0 rounded-2xl border border-status-danger/30 bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">
             {error}
@@ -200,14 +202,15 @@ export function LlmTokensPage({ tabs, panelId, labelledBy }: { tabs: ReactNode; 
           </div>
         )}
         <div className="mx-auto w-full max-w-[1760px] shrink-0">{tabs}</div>
-        <div role="tabpanel" id={panelId} aria-labelledby={labelledBy} className="contents">
+        </div>
+        <div role="tabpanel" id={panelId} aria-labelledby={labelledBy} className="sa-scroll flex flex-col gap-4 px-2.5 pb-2.5 sm:gap-5 sm:px-5 sm:pb-5">
           {!tenantId ? (
             <p className="py-12 text-center text-sm text-ink-muted">
               {tenantsLoading ? t("superAdmin.modules.loading", "Loading...") : error ? "" : t("superAdmin.tokens.noTenant", "Create a tenant to manage token allocations.")}
             </p>
           ) : (
             <div className="mx-auto w-full max-w-[1760px] scrollbar-thin viewport-fit-scroll grow-unless-roomy flex min-h-0 flex-1 flex-col overflow-y-auto [@media(min-width:900px)_and_(min-height:720px)]:overflow-x-hidden [@media(min-width:900px)_and_(min-height:720px)]:-mr-[14px] [@media(min-width:900px)_and_(min-height:720px)]:pr-[6px]">
-              <ul aria-label={t("superAdmin.tokens.summary", "Token summary")} className="mb-4 grid shrink-0 grid-cols-1 gap-3 sm:mb-5 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+              <ul aria-label={t("superAdmin.tokens.summary", "Token summary")} className="mb-4 grid shrink-0 grid-cols-2 gap-2.5 sm:mb-5 sm:gap-4 xl:grid-cols-4 [&>li:last-child:nth-child(odd)]:col-span-2 xl:[&>li:last-child:nth-child(odd)]:col-span-1">
                 <TokenSummaryCard label={t("superAdmin.tokens.totalAllocation", "Monthly allocation")} value={compact.format(total)} exact={formatNumber(total)} caption={t("superAdmin.tokens.allocationCaption", "Total across LLM providers")} icon={Database} tone="green" />
                 <TokenSummaryCard label={t("superAdmin.tokens.used", "Used this month")} value={compact.format(used)} exact={formatNumber(used)} caption={t("superAdmin.tokens.usedCaption", "Sample token usage")} icon={ChartNoAxesColumn} tone="purple" />
                 <TokenSummaryCard label={t("superAdmin.tokens.available", "Available tokens")} value={compact.format(available)} exact={formatNumber(available)} caption={t("superAdmin.tokens.availableCaption", "Unused provider balances")} icon={Activity} tone="blue" />

@@ -5,10 +5,10 @@ import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/app/common/lib/utils";
 import type { ClientTenant } from "@/app/mockup-data/founder-clients";
 
-function Avatar({ tenant, size }: { tenant: ClientTenant; size: number }) {
+function Avatar({ tenant, size, className }: { tenant: ClientTenant; size: number; className?: string }) {
   return (
     <span
-      className="flex shrink-0 items-center justify-center rounded-full font-bold text-white"
+      className={cn("flex shrink-0 items-center justify-center rounded-full font-bold text-white", className)}
       style={{ background: tenant.color, width: size, height: size, fontSize: size * 0.34 }}
       aria-hidden="true"
     >
@@ -56,7 +56,7 @@ export function TenantPicker({ tenants, value, onChange, label, bare }: { tenant
   };
 
   return (
-    <div ref={root} className="relative" onKeyDown={onKeyDown}>
+    <div ref={root} className="relative min-w-0 flex-1 basis-[190px] sm:basis-[260px]" onKeyDown={onKeyDown}>
       <button
         type="button"
         aria-label={label}
@@ -67,17 +67,17 @@ export function TenantPicker({ tenants, value, onChange, label, bare }: { tenant
           setActive(Math.max(0, tenants.findIndex((x) => x.id === value)));
           setOpen((o) => !o);
         }}
-        className={cn("flex h-14 shrink-0 items-center gap-3 text-ink", bare ? "w-[420px] rounded-full pl-1 pr-3" : "glass-pill w-[360px] rounded-full pl-3 pr-5")}
+        className={cn("flex h-14 w-full min-w-0 items-center gap-2 text-ink sm:gap-3", bare ? "max-w-[420px] rounded-full pl-1 pr-3" : "glass-pill max-w-[360px] rounded-full pl-3 pr-4 sm:pr-5")}
       >
-        <Avatar tenant={current} size={44} />
-        <span className="h-9 w-px shrink-0 bg-[#CDEFDB]" aria-hidden="true" />
+        <Avatar tenant={current} size={44} className="max-sm:!h-8 max-sm:!w-8" />
+        <span className="h-7 w-px shrink-0 bg-[#CDEFDB] sm:h-9" aria-hidden="true" />
         <span className="min-w-0 flex-1 text-left">
           <span className="block truncate text-[16px] font-bold leading-tight">{current.name}</span>
           <span className="block truncate text-[13px] font-normal leading-tight text-ink-muted">
             {current.domain} · {current.plan} Plan · Since {current.since}
           </span>
         </span>
-        <span className="h-9 w-px shrink-0 bg-[#CDEFDB]" aria-hidden="true" />
+        <span className="h-7 w-px shrink-0 bg-[#CDEFDB] sm:h-9" aria-hidden="true" />
         <ChevronDown size={20} strokeWidth={2.4} className={cn("shrink-0 transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>
 

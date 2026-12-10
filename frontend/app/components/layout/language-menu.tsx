@@ -6,7 +6,7 @@ import { languageOptions, localeLabels } from "@/app/common/lib/i18n/config";
 import { useLanguage } from "@/app/common/lib/i18n/language-provider";
 
 const pillBtn =
-  "glass-pill flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-[14px] px-3.5 text-[13px] text-[#345746] transition-shadow hover:shadow-neu-raised";
+  "glass-pill flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-[14px] px-3.5 max-sm:h-9 max-sm:gap-1 max-sm:px-2.5 text-[13px] text-[#345746] transition-shadow hover:shadow-neu-raised";
 
 export function LanguageMenu() {
   const { locale, setLocale } = useLanguage();

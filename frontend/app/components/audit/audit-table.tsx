@@ -1,36 +1,47 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Eye, EyeClosed } from "lucide-react";
 import { useLanguage, useT } from "@/app/common/lib/i18n/language-provider";
 import { Tag } from "@/app/components/agent-studio/controls";
 import type { AuditMeta, AuditRow } from "@/app/components/audit/audit-api";
 import { formatLocal, formatUtc, outcomeLabel, outcomeTone } from "@/app/components/audit/audit-view";
 
-const TH = "px-3 py-3.5 text-left text-[13.5px] font-bold text-ink";
+const TH = "bg-[#F1F6F3] px-3 py-3.5 [.au-wide_&]:sticky [.au-wide_&]:top-0 [.au-wide_&]:z-[2] text-left text-[13.5px] font-bold text-ink";
 
-/** Below 1024px a row is a small card (same cells, regrouped in a grid): the number, the time and the result on top, then what
- *  happened, who, and the area with the View button. From 1024px up it is a table row. Row 1: seq, when, result. Row 2: what. Row 3: who. Row 4: area, view. */
+/** Narrow (the table's own box is under about 1010px: the sidebar takes room as well as the screen) a row is a small card (same cells, regrouped in a grid): the number, the time and the result on top, then what
+ *  happened, who, and the area with the View button. Wider, it is a table row. Row 1: seq, when, result. Row 2: what. Row 3: who. Row 4: area, view. */
 const CELL = {
-  seq: "whitespace-nowrap py-3.5 pl-4 pr-3 font-medium text-ink-muted max-lg:col-start-1 max-lg:row-start-1 max-lg:p-0 max-lg:text-[13px] max-lg:font-semibold",
-  when: "px-3 py-3.5 max-lg:col-start-2 max-lg:row-start-1 max-lg:p-0",
-  who: "px-3 py-3.5 max-lg:col-span-3 max-lg:row-start-3 max-lg:min-w-0 max-lg:p-0",
-  what: "px-3 py-3.5 max-lg:col-span-3 max-lg:row-start-2 max-lg:min-w-0 max-lg:p-0",
-  area: "px-3 py-3.5 max-lg:col-span-2 max-lg:row-start-4 max-lg:min-w-0 max-lg:self-center max-lg:p-0 max-lg:[&>span]:max-w-full max-lg:[&>span]:whitespace-normal",
-  result: "px-3 py-3.5 max-lg:col-start-3 max-lg:row-start-1 max-lg:justify-self-end max-lg:p-0",
-  action: "px-3 py-2.5 text-center max-lg:col-start-3 max-lg:row-start-4 max-lg:justify-self-end max-lg:p-0",
+  seq: "whitespace-nowrap py-3.5 pl-4 pr-3 font-medium text-ink-muted [.au-narrow_&]:col-start-1 [.au-narrow_&]:row-start-1 [.au-narrow_&]:p-0 [.au-narrow_&]:text-[13px] [.au-narrow_&]:font-semibold",
+  when: "px-3 py-3.5 [.au-narrow_&]:col-start-2 [.au-narrow_&]:row-start-1 [.au-narrow_&]:p-0",
+  who: "px-3 py-3.5 [.au-narrow_&]:col-span-3 [.au-narrow_&]:row-start-3 [.au-narrow_&]:min-w-0 [.au-narrow_&]:p-0",
+  what: "px-3 py-3.5 [.au-narrow_&]:col-span-3 [.au-narrow_&]:row-start-2 [.au-narrow_&]:min-w-0 [.au-narrow_&]:p-0",
+  area: "px-3 py-3.5 [.au-narrow_&]:col-span-2 [.au-narrow_&]:row-start-4 [.au-narrow_&]:min-w-0 [.au-narrow_&]:self-center [.au-narrow_&]:p-0 [.au-narrow_&]:[&>span]:max-w-full [.au-narrow_&]:[&>span]:whitespace-normal",
+  result: "px-3 py-3.5 [.au-narrow_&]:col-start-3 [.au-narrow_&]:row-start-1 [.au-narrow_&]:justify-self-end [.au-narrow_&]:p-0",
+  action: "px-3 py-2.5 text-center [.au-narrow_&]:col-start-3 [.au-narrow_&]:row-start-4 [.au-narrow_&]:justify-self-end [.au-narrow_&]:p-0",
 };
 
-/** The table's scroll box. It is a keyboard stop only while it really scrolls (a wide table in a narrow window), so a keyboard user can scroll it. */
+/** The table's scroll box. It decides from its own width, not the window's, whether the rows are a table or small cards: the sidebar takes
+ *  room as well as the screen does, so a window breakpoint would be wrong half the time. It adds au-wide or au-narrow, which the cells' classes read.
+ *  It is a keyboard stop only while it really scrolls (a wide table in a narrow box), so a keyboard user can scroll it. */
+const TABLE_MIN_WIDTH = 980;
 function ScrollRegion({ label, children }: { label: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [scrolls, setScrolls] = useState(false);
-  useEffect(() => {
+  const [wide, setWide] = useState(true);
+  useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    const check = () => setScrolls(el.scrollWidth > el.clientWidth + 1);
+    const host = el?.parentElement;
+    if (!el || !host) return;
+    const check = () => {
+      const style = getComputedStyle(el);
+      const inner = host.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      setWide(inner >= TABLE_MIN_WIDTH);
+      setScrolls(el.scrollWidth > el.clientWidth + 1);
+    };
     check();
     const observer = new ResizeObserver(check);
+    observer.observe(host);
     observer.observe(el);
     if (el.firstElementChild) observer.observe(el.firstElementChild);
     return () => observer.disconnect();
@@ -39,7 +50,7 @@ function ScrollRegion({ label, children }: { label: string; children: React.Reac
     <div
       ref={ref}
       {...(scrolls ? { tabIndex: 0, role: "region", "aria-label": label } : {})}
-      className="px-2 pb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-violet-500 sm:px-4 sm:pb-4 lg:overflow-x-auto"
+      className={`scrollbar-thin px-2 pb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-violet-500 sm:px-4 sm:pb-4 ${wide ? "au-wide flex-1 [min-height:0] [overflow:auto]" : "au-narrow shrink-0"}`}
     >
       {children}
     </div>
@@ -54,8 +65,8 @@ export function AuditTable({ rows, meta, onView }: { rows: AuditRow[]; meta: Aud
 
   return (
     <ScrollRegion label={t("superAdmin.audit.tableScroll", "Audit rows, scroll sideways to see every column")}>
-      <table role="table" className="w-full border-collapse text-[13.5px] max-lg:block lg:min-w-[980px] lg:table-fixed">
-        <colgroup className="max-lg:hidden">
+      <table role="table" className="w-full border-collapse text-[13.5px] [.au-narrow_&]:block [.au-wide_&]:min-w-[980px] [.au-wide_&]:table-fixed">
+        <colgroup className="[.au-narrow_&]:hidden">
           <col className="w-[64px]" />
           <col className="w-[170px]" />
           <col className="w-[200px]" />
@@ -64,7 +75,7 @@ export function AuditTable({ rows, meta, onView }: { rows: AuditRow[]; meta: Aud
           <col className="w-[96px]" />
           <col className="w-[110px]" />
         </colgroup>
-        <thead role="rowgroup" className="bg-[#F1F6F3] max-lg:sr-only">
+        <thead role="rowgroup" className="[.au-narrow_&]:sr-only">
           <tr role="row">
             <th role="columnheader" scope="col" className={`${TH} rounded-l-xl pl-4`}>#</th>
             <th role="columnheader" scope="col" className={TH}>{t("superAdmin.audit.col.when", "When")}</th>
@@ -75,10 +86,10 @@ export function AuditTable({ rows, meta, onView }: { rows: AuditRow[]; meta: Aud
             <th role="columnheader" scope="col" className={`${TH} rounded-r-xl text-center`}>{t("superAdmin.audit.col.action", "Action")}</th>
           </tr>
         </thead>
-        <tbody role="rowgroup" className="max-lg:block">
+        <tbody role="rowgroup" className="[.au-narrow_&]:block">
           {rows.map((row) => (
-            <tr key={row.id} role="row" className="border-b border-[#EDF3EF] align-top text-ink transition-colors last:border-b-0 hover:bg-[#F4FAF7] max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-start max-lg:gap-x-3 max-lg:gap-y-1.5 max-lg:px-2 max-lg:py-3.5">
-              <td role="cell" className={CELL.seq}><span className="lg:hidden" aria-hidden="true">#</span>{row.seq}</td>
+            <tr key={row.id} role="row" className="border-b border-[#EDF3EF] align-top text-ink transition-colors last:border-b-0 hover:bg-[#F4FAF7] [.au-narrow_&]:grid [.au-narrow_&]:grid-cols-[auto_minmax(0,1fr)_auto] [.au-narrow_&]:items-start [.au-narrow_&]:gap-x-3 [.au-narrow_&]:gap-y-1.5 [.au-narrow_&]:px-2 [.au-narrow_&]:py-3.5">
+              <td role="cell" className={CELL.seq}><span className="[.au-wide_&]:hidden" aria-hidden="true">#</span>{row.seq}</td>
               <td role="cell" className={CELL.when}>
                 <time dateTime={row.occurred_at} title={formatUtc(row.occurred_at)} className="block text-[13px]">
                   {formatLocal(row.occurred_at, locale)}

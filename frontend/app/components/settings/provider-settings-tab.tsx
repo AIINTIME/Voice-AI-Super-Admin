@@ -14,7 +14,7 @@ import { KIND_COPY, type SettingsKind } from "@/app/components/settings/provider
 import { StatusToast, type ToastMessage } from "@/app/components/ui/status-toast";
 
 /** Room kept under the list card: the page padding and the shell edge. */
-const LIST_BOTTOM_GAP = 24;
+const LIST_BOTTOM_GAP = 32;
 const LIST_MIN_HEIGHT = 300;
 
 /**

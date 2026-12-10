@@ -41,22 +41,23 @@ export default function SettingsPage() {
         title={t("sidebar.nav.aiServiceConsole", "AI Service Console")}
         subtitle={t("superAdmin.settings.subtitle", "Platform settings that apply to every tenant.")}
         icon={<Settings size={22} strokeWidth={2} />}
+        rightClassName="max-sm:w-full sm:max-w-full sm:shrink-0"
         actions={
-          <BlueButton onClick={() => setAdding(true)} className="h-11 px-5">
+          <BlueButton onClick={() => setAdding(true)} className="h-11 px-5 max-sm:w-full max-sm:justify-center">
             <Plus size={18} aria-hidden="true" />
             {t(`superAdmin.llms.add.${tab}`, KIND_COPY[tab].addLabel)}
           </BlueButton>
         }
       />
-      {/* One scroll box for everything under the title card, so the tabs scroll with the list. */}
-      <div className="sa-scroll flex min-h-0 flex-1 flex-col">
+      {/* The tabs stay fixed under the title card; only the provider list below them scrolls (the .sa-scroll box). */}
+      <div className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 px-2.5 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4">
         {/* max-w: on a very wide screen the tabs and the list stay one readable block, centred, and not stretched edge to edge. */}
         <div className="mx-auto w-full max-w-[1760px]">
         <PillTabs compact tabs={tabs} value={tab} onChange={pickTab} label={t("superAdmin.settings.tabs.label", "Settings sections")} idPrefix={SETTINGS_TABS_ID} />
         </div>
       </div>
-      <section aria-label={t("sidebar.nav.aiServiceConsole", "AI Service Console")} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-1 sm:px-4 sm:pb-4">
+      <section aria-label={t("sidebar.nav.aiServiceConsole", "AI Service Console")} className="sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-1 sm:px-4 sm:pb-4">
         <div role="tabpanel" className="mx-auto w-full max-w-[1760px]" id={tabPanelId(SETTINGS_TABS_ID, tab)} aria-labelledby={tabButtonId(SETTINGS_TABS_ID, tab)}>
           {/* key: each tab starts from its own state, so a form left open in one never shows in another. */}
           {tab === "llm" && <ProviderSettingsTab key="llm" kind="llm" api={llmApi} addOpen={adding} onAddClose={() => setAdding(false)} />}

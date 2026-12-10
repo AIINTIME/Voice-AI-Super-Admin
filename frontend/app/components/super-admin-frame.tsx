@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronRight, House, Search } from "lucide-react";
+import { ChevronRight, ChevronsRight, House, Search } from "lucide-react";
 import { AccountMenu } from "@/app/components/layout/account-menu";
 import { RightDock } from "@/app/components/dashboard/right-dock";
 import { LanguageMenu } from "@/app/components/layout/language-menu";
 import { NotificationMenu } from "@/app/components/layout/notification-menu";
+import { toggleMobileNav, useMobileNavOpen } from "@/app/components/layout/mobile-nav";
+import { DRAWER_QUERY, useMediaQuery } from "@/app/common/lib/use-media-query";
 import { cn } from "@/app/common/lib/utils";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { FOUNDER_CLIENT_PORTFOLIO_PATH, FOUNDER_OVERVIEW_PATH, FOUNDER_PATHS, FOUNDER_PRODUCT_STRATEGY_PATH, FOUNDER_REVENUE_PATH, FOUNDER_RISKS_PATH, FOUNDER_UNIT_ECONOMICS_PATH, getSuperAdminPathname, SUPER_ADMIN_PATH } from "@/app/common/lib/routes";
@@ -25,7 +27,7 @@ export const FOUNDER_EXTRA_CRUMB: Record<string, string> = { [FOUNDER_CLIENT_POR
 
 export function FounderBreadcrumb({ current, extra, home = true }: { current: string; extra?: string; /** Show the home icon before "Founders". */ home?: boolean }) {
   return (
-    <nav aria-label="Breadcrumb" className="flex items-center gap-2.5 pl-2 text-[14px] text-ink-muted">
+    <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1 pl-2 text-[14px] text-ink-muted max-sm:gap-x-1.5 max-sm:pl-1 max-sm:text-[13px]">
       {home && <House size={17} strokeWidth={1.9} aria-hidden="true" />}
       <span>Founders</span>
       <ChevronRight size={14} aria-hidden="true" />
@@ -45,10 +47,12 @@ export function FounderBreadcrumb({ current, extra, home = true }: { current: st
 /** The full-width search box in the top bar. Sample only: it does not search anything yet. */
 function TopSearch({ className }: { className?: string }) {
   const t = useT();
+  // On a phone the box shares its row with the menu button and three controls, so the hint shortens to one word.
+  const phone = useMediaQuery("(max-width: 479.98px)");
   return (
-    <label className={cn("glass-pill flex h-[46px] min-w-[min(14rem,100%)] items-center gap-3 rounded-full px-4 text-ink-muted focus-within:ring-2 focus-within:ring-[#1E9E5A]/40", className ?? "flex-1")}>
+    <label className={cn("glass-pill flex h-10 min-w-0 items-center gap-2.5 rounded-full px-3.5 text-ink-muted focus-within:ring-2 focus-within:ring-[#1E9E5A]/40 sm:h-[46px] sm:gap-3 sm:px-4", className ?? "flex-1")}>
       <Search size={18} strokeWidth={2} aria-hidden="true" className="shrink-0" />
-      <input type="search" aria-label={t("founder.search", "Search")} placeholder={t("founder.search.placeholder", "Search tenants, agents, calls")} className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-muted" />
+      <input type="search" aria-label={t("founder.search", "Search")} placeholder={phone ? t("founder.search", "Search") : t("founder.search.placeholder", "Search tenants, agents, calls")} className="min-w-0 flex-1 text-ellipsis bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-muted" />
     </label>
   );
 }
@@ -59,9 +63,25 @@ function TopSearch({ className }: { className?: string }) {
 function SuperAdminTopBar() {
   const pathname = getSuperAdminPathname(usePathname(), useSearchParams().get("view"));
   const t = useT();
+  const drawerMode = useMediaQuery(DRAWER_QUERY);
+  const navOpen = useMobileNavOpen();
   return (
     // Every page scrolls inside its own content area (.sa-page), so nothing ever scrolls under this bar and it needs no background of its own.
-    <div className="relative z-40 -mx-3 -mt-3 flex min-h-[62px] shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 pb-2.5 pt-3 max-sm:-mx-2 max-sm:-mt-2 max-sm:px-2 max-sm:pt-2">
+    <div className="relative z-40 -mx-3 -mt-3 flex min-h-[62px] shrink-0 items-center gap-2 px-3 pb-2.5 pt-3 sm:gap-3 max-sm:-mx-2 max-sm:-mt-2 max-sm:min-h-[52px] max-sm:px-2 max-sm:pt-2">
+      {/* Below lg the sidebar is a drawer: this button opens it (the same » as the sidebar's own toggle). */}
+      {drawerMode && (
+        <button
+          type="button"
+          onClick={toggleMobileNav}
+          className="sidebar-toggle !h-10 !w-10 max-sm:!h-9 max-sm:!w-9"
+          aria-label={t("sidebar.open", "Open menu")}
+          aria-expanded={navOpen}
+          aria-controls="sa-sidebar"
+          title={t("sidebar.open", "Open menu")}
+        >
+          <ChevronsRight size={18} strokeWidth={2.2} />
+        </button>
+      )}
       {pathname === SUPER_ADMIN_PATH ? (
         // The Dashboard has no admin in focus, so the top bar holds just the search.
         <TopSearch />
@@ -77,7 +97,7 @@ function SuperAdminTopBar() {
         // The tenant picker sits in the page header (TopBar center); the top bar holds the search.
         <TopSearch />
       )}
-      <div className="relative ml-auto flex shrink-0 items-center gap-2.5">
+      <div className="relative ml-auto flex shrink-0 items-center gap-1 sm:gap-2.5">
         {/* relative: below sm the three menus open from this block, not from their own small buttons, so they stay inside the window. */}
         <LanguageMenu />
         <NotificationMenu />

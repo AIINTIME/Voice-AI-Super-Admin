@@ -226,7 +226,9 @@ export function SpeechTokensPage({ kind, tabs, panelId, labelledBy }: { kind: Ki
           />
         }
       />
-      <section aria-label={t("superAdmin.tokens.label", "Token allocation")} className="sa-scroll flex flex-col gap-4 p-2.5 sm:gap-5 sm:p-5">
+      <section aria-label={t("superAdmin.tokens.label", "Token allocation")} className="flex min-h-0 flex-1 flex-col">
+        {/* Notices and the tabs stay fixed. Only the allocation below them scrolls. */}
+        <div className="flex shrink-0 flex-col gap-4 px-2.5 pb-4 pt-2.5 sm:gap-5 sm:px-5 sm:pb-5 sm:pt-5">
         {error && (
           <p role="alert" className="mx-auto w-full max-w-[1760px] shrink-0 rounded-2xl border border-status-danger/30 bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">
             {error}
@@ -239,14 +241,15 @@ export function SpeechTokensPage({ kind, tabs, panelId, labelledBy }: { kind: Ki
           </div>
         )}
         <div className="mx-auto w-full max-w-[1760px] shrink-0">{tabs}</div>
-        <div role="tabpanel" id={panelId} aria-labelledby={labelledBy} className="contents">
+        </div>
+        <div role="tabpanel" id={panelId} aria-labelledby={labelledBy} className="sa-scroll flex flex-col gap-4 px-2.5 pb-2.5 sm:gap-5 sm:px-5 sm:pb-5">
           {!tenantId ? (
             <p className="py-12 text-center text-sm text-ink-muted">
               {tenantsLoading ? t("superAdmin.modules.loading", "Loading...") : error ? "" : t("superAdmin.tokens.noTenant", "Create a tenant to manage token allocations.")}
             </p>
           ) : (
             <>
-              <ul aria-label={t("superAdmin.tokens.summary", "Token summary")} className="mx-auto grid w-full max-w-[1760px] shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-5">
+              <ul aria-label={t("superAdmin.tokens.summary", "Token summary")} className="mx-auto grid w-full max-w-[1760px] shrink-0 grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-5 [&>li:last-child:nth-child(odd)]:col-span-2 xl:[&>li:last-child:nth-child(odd)]:col-span-1">
                 <TokenSummaryCard label={t("superAdmin.tokens.minutesAllocated", "Minutes allocated")} value={formatNumber(totals.minutes)} exact={formatNumber(totals.minutes)} caption={t("superAdmin.tokens.speech.totalCaption", "Given to this tenant")} icon={Clock} tone="green" />
                 <TokenSummaryCard label={t("superAdmin.tokens.creditsAllocated", "Credits allocated")} value={formatNumber(totals.credits)} exact={formatNumber(totals.credits)} caption={t("superAdmin.tokens.speech.totalCaption", "Given to this tenant")} icon={Ticket} tone="purple" />
                 <TokenSummaryCard label={t("superAdmin.tokens.used", "Used this month")} value={usedCard.value} caption={usedCard.caption} icon={ChartNoAxesColumn} tone="blue" />

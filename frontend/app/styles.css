@@ -200,8 +200,8 @@
   .page-scroll:has(.sa-page) .glass-shell { min-height: 0; }
   /* The column headings of the tenant and ticket tables stay at the top of the scroll box while the rows scroll under them. */
   /* top is minus the scroll box's own padding (10px, 16px from 640px wide): sticky counts from inside the padding, so 0 would leave a strip of rows above the heading. */
-  .sa-page .tenants-head, .sa-page .tk-head { position: sticky; top: -10px; z-index: 2; }
-  @media (min-width: 640px) { .sa-page .tenants-head, .sa-page .tk-head { top: -16px; } }
+  .sa-page .tenants-head { position: sticky; top: -10px; z-index: 2; }
+  @media (min-width: 640px) { .sa-page .tenants-head { top: -16px; } }
   .sa-page .sa-scroll {
     flex: 1 1 0%; min-height: 0; overflow-x: hidden; overflow-y: auto;
     overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
@@ -534,7 +534,7 @@
   .pf-row2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
   .pf-row2 > .pf-pw { grid-column: 1 / -1; }
 }
-@container pf (min-width: 1080px) {
+@container pf (min-width: 1240px) {
   .pf-row2 { grid-template-columns: minmax(250px, 0.6fr) minmax(0, 1fr) minmax(0, 1.5fr); }
   .pf-row2 > .pf-pw { grid-column: auto; }
 }
@@ -569,8 +569,11 @@
 
 /* Support Tickets list: stacked cards when its own card is narrow. Wide: header row + eight columns. */
 .tk-card { container-type: inline-size; container-name: tk; }
+/* Support Tickets: the table card is as tall as the page's scroll box, so the rows scroll inside the card and the filters, headings and paging stay in view. min-height: on a very short window the page scrolls instead. */
+.sa-page .tk-scroll { container-type: size; }
+.sa-page .tk-scroll .tk-card { height: 100cqh; min-height: 420px; }
 @container tk (max-width: 1099px) {
-  .tk-card .tk-head { display: none; }
+  .tk-card .tk-headwrap { display: none; }
   .tk-card .tk-body { padding-right: 0; }
   .tk-card .tk-body table, .tk-card .tk-body tbody { display: block; width: 100%; }
   .tk-card .tk-body colgroup { display: none; }
@@ -592,3 +595,25 @@
 .tk-pri li { gap: 6px; padding-left: 8px; padding-right: 6px; }
 @container tkk (min-width: 340px) { .tk-pri li { gap: 8px; padding-left: 10px; padding-right: 10px; } }
 @container tkk (max-width: 239px) { .tk-pri li > span:last-child { display: block; } }
+
+/* Tenant picker (Enable Modules, Studio Controls, Credits and Usage): the name keeps its room beside the email while the bar is wide, and the two
+   stack (name over email, each cut with an ellipsis inside the bar) when it is narrow. It follows the bar's own width, not the window's. */
+.ts-pick { container-type: inline-size; container-name: tspick; }
+.ts-lines { display: flex; min-width: 0; flex: 1 1 0%; align-items: center; gap: 0.75rem; }
+.ts-name { min-width: 0; max-width: 62%; flex: 0 1 auto; }
+.ts-detail { flex: 1 1 0%; }
+@container tspick (max-width: 330px) {
+  .ts-lines { flex-direction: column; align-items: stretch; gap: 0; }
+  .ts-name { max-width: 100%; }
+  .ts-sep { display: none; }
+}
+
+/* ---------- Page header on a phone ----------
+   The controls inside a page header (filters, pickers, action buttons) keep their desktop sizes elsewhere; on a phone they are
+   compacted here, in one place, so every page's header gets the same short, even rows. Taller than 36px stays for touch comfort. */
+@media (max-width: 639.98px) {
+  .glass-header :is(.h-11, .h-12, .h-14, .h-16, .h-\[52px\]) { height: 2.5rem; min-height: 0; }
+  .glass-header :is(.min-h-\[52px\]) { min-height: 2.75rem; }
+  .glass-header button, .glass-header label { font-size: 13px; }
+  .glass-header :is(.h-11, .h-12, .h-14, .h-\[52px\]) { padding-top: 0; padding-bottom: 0; }
+}

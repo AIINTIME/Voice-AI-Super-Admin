@@ -13,7 +13,7 @@ import { KIND_COPY } from "@/app/components/settings/provider-kinds";
 import { StatusToast, type ToastMessage } from "@/app/components/ui/status-toast";
 
 /** Room kept under the list card: the page padding and the shell edge. */
-const LIST_BOTTOM_GAP = 24;
+const LIST_BOTTOM_GAP = 32;
 const LIST_MIN_HEIGHT = 300;
 
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);

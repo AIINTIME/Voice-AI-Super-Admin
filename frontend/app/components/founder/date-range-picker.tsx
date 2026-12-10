@@ -153,8 +153,8 @@ export function DateRangePicker({ value, onChange, onRange, label, icon, classNa
   const cellBtn = (active: boolean) => cn("rounded-xl py-2.5 text-[13.5px] font-medium transition-colors disabled:cursor-not-allowed disabled:text-white/25 disabled:hover:bg-transparent", active ? "bg-[#1E9E5A] text-white" : "text-white/85 hover:bg-white/10");
 
   return (
-    <div className={cn("flex items-center gap-2", rootClassName)} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-      <div ref={root} className={cn("relative", rootClassName && "min-w-0 flex-1")}>
+    <div className={cn("flex max-w-full items-center gap-2", rootClassName)} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+      <div ref={root} className={cn("relative min-w-0 max-w-full", rootClassName && "flex-1")}>
       <button
         type="button"
         aria-label={label}
@@ -162,10 +162,10 @@ export function DateRangePicker({ value, onChange, onRange, label, icon, classNa
         aria-expanded={open}
         aria-controls={popId}
         onClick={() => setOpen((o) => !o)}
-        className={cn("glass-pill flex h-11 w-fit min-w-[240px] items-center justify-center gap-2.5 rounded-full px-4 text-[14px] font-medium text-ink", className)}
+        className={cn("glass-pill flex h-11 w-fit min-w-[min(240px,100%)] max-w-full items-center justify-center gap-2.5 rounded-full px-4 text-[14px] font-medium text-ink", className)}
       >
         {icon}
-        <span className="whitespace-nowrap text-left" title={value}>{value}</span>
+        <span className="min-w-0 truncate whitespace-nowrap text-left" title={value}>{value}</span>
         <span className="h-6 w-px shrink-0 bg-[#CDEFDB]" aria-hidden="true" />
         <ChevronDown size={16} className={cn("shrink-0 text-ink transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>

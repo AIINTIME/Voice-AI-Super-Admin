@@ -126,7 +126,7 @@ export function AdminSwitcher() {
           data-state={open ? "open" : "closed"}
           aria-hidden={!open}
           className={cn(
-            "absolute left-0 top-full z-50 mt-2 w-full min-w-[340px] origin-top rounded-[18px] border border-[#DCEBE2] bg-white p-3 shadow-glass-lg motion-reduce:animate-none",
+            "absolute left-0 top-full z-50 mt-2 w-full min-w-[min(340px,100%)] origin-top rounded-[18px] border border-[#DCEBE2] bg-white p-3 shadow-glass-lg motion-reduce:animate-none",
             open ? "animate-dropdown-in" : "pointer-events-none animate-dropdown-out"
           )}
         >

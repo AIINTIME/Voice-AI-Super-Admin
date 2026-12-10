@@ -73,7 +73,7 @@ function gap(row: UeKpiRow) {
 }
 
 function Section({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("grid gap-4", className)}>{children}</div>;
+  return <div className={cn("grid grid-cols-1 gap-4", className)}>{children}</div>;
 }
 
 /** Founder > Unit Economics & Targets. Sample data only (app/mockup-data/founder-unit-economics.ts); the date range does not change it yet. */
@@ -90,6 +90,7 @@ export default function FounderUnitEconomicsPage() {
         title={t("founder.unitEconomics.title", "Unit Economics & Targets")}
         subtitle={t("founder.unitEconomics.subtitle", "Health of unit economics and progress against business targets.")}
         icon={<Wallet size={22} strokeWidth={2} className="text-[#1E9E5A]" />}
+        rightClassName="max-sm:w-full sm:max-w-full sm:shrink-0"
         actions={<DateRangePicker label={t("founder.unitEconomics.range", "Date range")} value={range} onChange={setRange} defaultValue="Last 30 Days" icon={<Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />} />}
       />
       <div className="sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">
@@ -132,7 +133,7 @@ export default function FounderUnitEconomicsPage() {
               </CardTitle>
               <div className="flex flex-wrap items-center justify-center gap-6 py-3">
                 <Donut slices={COST_BREAKDOWN} total="₹1.00" caption="Revenue" />
-                <ul className="flex min-w-[210px] flex-1 flex-col gap-3.5">
+                <ul className="flex min-w-[min(210px,100%)] flex-1 flex-col gap-3.5">
                   {COST_BREAKDOWN.map((c) => (
                     <li key={c.label} className="flex items-center gap-2.5 text-[13.5px] text-ink">
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c.color }} aria-hidden="true" />
@@ -171,7 +172,7 @@ export default function FounderUnitEconomicsPage() {
             <Card>
               <CardTitle>{t("founder.unitEconomics.ltvCac", "LTV vs CAC")}</CardTitle>
               <div className="flex flex-wrap items-center gap-5">
-                <div className="flex min-w-[260px] flex-1 flex-col gap-4">
+                <div className="flex min-w-[min(260px,100%)] flex-1 flex-col gap-4">
                   {[
                     { label: "LTV (12 Months)", value: LTV, color: "#1E9E5A" },
                     { label: "CAC", value: CAC, color: "#A56EEF" },

@@ -66,7 +66,7 @@ export function KbCard({
         <p className="py-6 text-center text-sm text-ink-muted">{loading ? t("superAdmin.modules.loading", "Loading...") : ""}</p>
       )}
       {kb && (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <LimitControl
             label={t("superAdmin.agentStudio.kb.fileSize", "Maximum file size")}
             hint={`${t("superAdmin.agentStudio.kb.fileSizeHint", "Largest single file.")} ${t("superAdmin.agentStudio.kb.platformMax", "Platform maximum:")} ${kb.limits.file_mb.max} MB.`}

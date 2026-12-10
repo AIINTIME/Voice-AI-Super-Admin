@@ -7,6 +7,7 @@ import { cn } from "@/app/common/lib/utils";
 import { DateRangePicker } from "@/app/components/founder/date-range-picker";
 import { FilterSelect } from "@/app/components/founder/ui";
 import { TopBar } from "@/app/components/layout/top-bar";
+import { DEFAULT_PAGE_SIZE, PaginationBar } from "@/app/components/ui/pagination-bar";
 import { TENANT_DB_STATUS_LABEL, listTenants, type Tenant, type TenantDbStatus } from "@/app/components/tenants/tenant-api";
 import { TenantSwitcher, type SwitcherItem } from "@/app/components/tenants/tenant-switcher";
 import { InProgressCard, PriorityCard, ResolvedCard, TotalCard } from "@/app/components/support/ticket-kpis";
@@ -167,6 +168,26 @@ export default function SupportTicketsPage() {
     if (viewId) saved(await sendChat(viewId, text));
   };
 
+  // Paging is done here: the list is read in one go. The page goes back to 1 whenever a filter, the search or the sort changes, because the saved page belongs to one set of filters.
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [paging, setPaging] = useState({ sig: "", page: 1 });
+  const cardRef = useRef<HTMLElement | null>(null);
+  const filterSig = [query, tenant, priority, category, status, range, sort, pageSize].join("|");
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const current = Math.min(paging.sig === filterSig ? paging.page : 1, pageCount);
+  const first = (current - 1) * pageSize;
+  const pageRows = filtered.slice(first, first + pageSize);
+  const goTo = (next: number) => {
+    setPaging({ sig: filterSig, page: Math.min(Math.max(1, next), pageCount) });
+    // A new page starts at the top of the table, under the fixed filters, not in the middle of the old rows.
+    const card = cardRef.current;
+    const box = card?.closest<HTMLElement>(".sa-scroll");
+    if (card && box) {
+      const gap = card.getBoundingClientRect().top - box.getBoundingClientRect().top;
+      if (gap < 0) box.scrollTop += gap;
+    }
+  };
+
   const list = tickets ?? [];
   return (
     <div className="sa-page flex min-h-0 flex-1 flex-col">
@@ -176,8 +197,9 @@ export default function SupportTicketsPage() {
         icon={<Headset size={22} strokeWidth={2} />}
         center={<TenantSwitcher items={tenantOptions} value={tenant} onChange={setTenant} loading={tickets === null && !loadError} label={t("support.tickets.pickTenant", "Choose a tenant")} />}
       />
-      <div className="sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-4">
-        <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-3 sm:gap-4">
+      {/* No padding at the top or bottom: scrolled to the end, the card meets the title card and the bottom edge, with no strip of the summary cards showing above it. The gap above the summary cards is their own padding. the table card is as tall as this box (see .tk-scroll), so once the summary cards are scrolled away the card fills the box and only its rows scroll, inside the card. */}
+      <div className="sa-scroll tk-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2.5 sm:px-4">
+        <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-3 pt-2.5 sm:gap-4 sm:pt-4">
           {/* Headline numbers */}
           <div className="tk-kpiwrap">
             <div className="tk-kpis">
@@ -190,8 +212,9 @@ export default function SupportTicketsPage() {
 
           <div>
             {/* List */}
-            <section aria-label={t("support.tickets.list", "Tickets")} className="tk-card min-w-0 rounded-[22px] bg-white/90 shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]">
-              <div className="flex flex-wrap items-center gap-2.5 px-3 py-3 sm:gap-3 sm:px-5 sm:py-4">
+            <section ref={cardRef} aria-label={t("support.tickets.list", "Tickets")} className="tk-card flex min-w-0 flex-col overflow-clip rounded-[22px] bg-[#FAFDFB] shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]">
+              {/* Fixed: the filters stay at the top of the card. On a phone or a short window they get their own scroll so they never fill the screen. */}
+              <div className="scrollbar-thin flex shrink-0 flex-wrap items-center gap-2.5 px-3 py-3 max-sm:max-h-[24dvh] max-sm:overflow-y-auto sm:gap-3 sm:px-5 sm:py-4 [@media(max-height:640px)]:max-h-[34dvh] [@media(max-height:640px)]:overflow-y-auto">
                 <label className="flex h-11 min-w-[min(100%,12.5rem)] flex-1 items-center gap-2.5 rounded-xl border border-[#BFD9CA] bg-white px-3.5 text-ink-muted transition-shadow focus-within:border-[#1E9E5A] focus-within:shadow-[0_0_0_4px_rgba(30,158,90,0.12)]">
                   <Search size={17} aria-hidden="true" className="shrink-0" />
                   <input
@@ -248,8 +271,9 @@ export default function SupportTicketsPage() {
                 <DateRangePicker label={t("support.tickets.range", "Date range")} value={range} onChange={setRange} onRange={setDays} defaultValue={NO_DATE} className="!border-[#BFD9CA] w-full min-w-0 sm:w-fit sm:min-w-[240px]" rootClassName="w-full sm:w-auto sm:flex-none" icon={<Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />} />
               </div>
 
-              {/* The header sits above the scroll area, so the scrollbar starts just below it. Its own invisible scrollbar keeps the columns lined up with the rows. */}
-              <div className="px-2.5 pb-3 sm:px-4 sm:pb-4">
+              {/* The rows scroll here, inside the card. The column headings stay at the top of this box, so they line up with the rows. */}
+              <div className="scrollbar-thin tk-rows flex-1 px-2.5 pb-3 [min-height:0] [overflow-y:auto] sm:px-4 sm:pb-4">
+                <div className="tk-headwrap sticky top-0 z-[2] bg-[#FAFDFB] pb-3">
                 <div className="tk-head overflow-hidden rounded-xl bg-[#F1F6F3]">
                   <table className="w-full table-fixed border-collapse text-[13.5px]">
                     <ColGroup />
@@ -267,13 +291,14 @@ export default function SupportTicketsPage() {
                     </thead>
                   </table>
                 </div>
+                </div>
                 <div className="tk-body overflow-x-hidden">
                   <table className="w-full table-fixed border-collapse text-[13.5px]">
                     <ColGroup />
                     <tbody>
-                      {filtered.map((x, i) => (
+                      {pageRows.map((x, i) => (
                         <tr key={x.ticket_id} className="border-b border-[#EDF3EF] text-ink transition-colors last:border-b-0 hover:bg-[#F4FAF7]">
-                          <td className="whitespace-nowrap py-3.5 pl-4 pr-3 font-medium text-ink-muted">{i + 1}</td>
+                          <td className="whitespace-nowrap py-3.5 pl-4 pr-3 font-medium text-ink-muted">{first + i + 1}</td>
                           <td className="whitespace-nowrap px-3 py-3.5">
                             <span className="rounded-lg bg-[#DFF4E8] px-2.5 py-1 text-[12.5px] font-bold text-[#1B7A47]">#{x.ticket_id}</span>
                           </td>
@@ -315,6 +340,24 @@ export default function SupportTicketsPage() {
                   {tickets !== null && list.length > 0 && filtered.length === 0 && <p className="px-4 py-12 text-center text-[14px] font-semibold text-ink">{t("support.tickets.empty", "No tickets match these filters.")}</p>}
                 </div>
               </div>
+
+              {/* Fixed: the count and the page buttons stay at the bottom of the card while the rows scroll. */}
+              {tickets !== null && list.length > 0 && (
+                <div className="shrink-0 border-t border-ink/10 bg-[#FAFDFB] px-3 py-2.5 sm:px-5">
+                  <PaginationBar
+                    total={filtered.length}
+                    totalAll={scoped.length}
+                    page={current}
+                    pageSize={pageSize}
+                    onPage={goTo}
+                    onPageSize={(n) => {
+                      setPageSize(n);
+                    }}
+                    noun={t("support.tickets.tickets", "tickets")}
+                    label={t("support.tickets.pagination", "Ticket pages")}
+                  />
+                </div>
+              )}
             </section>
           </div>
         </div>

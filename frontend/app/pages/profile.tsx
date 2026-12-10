@@ -478,7 +478,8 @@ export default function ProfilePage() {
                   {profile?.role ?? "…"}
                 </span>
                 <p className="pf-photo-name max-w-full font-[family-name:var(--font-lora)] font-semibold leading-tight text-[#34402f]">{saved.fullName}</p>
-                <p className="max-w-full break-all text-[15px] text-[#8c8a85] sm:text-[18px]">{profile?.email ?? ""}</p>
+                {/* An email breaks before the @ when the card is narrow (the <wbr>), and anywhere only if one part alone is too long. */}
+                <p className="max-w-full text-[15px] text-[#8c8a85] [overflow-wrap:anywhere] sm:text-[18px]">{(profile?.email ?? "").split("@").map((part, i) => (i === 0 ? part : <span key={i}><wbr />@{part}</span>))}</p>
 
                 <div className="group relative mt-2">
                   <button

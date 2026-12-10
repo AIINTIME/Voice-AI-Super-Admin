@@ -128,7 +128,10 @@
 .dashboard-page .rise > *:nth-child(n + 7) { animation-delay: 0.4s; }
 
 /* ---------- KPI row ---------- */
-.dashboard-page .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(172px, 1fr)); gap: 14px; margin-bottom: 16px; }
+/* The board answers to the width of its own box, not the window: the sidebar (open, a rail, or a drawer) changes the room as much as the screen does.
+   Phone/tablet/laptop/desktop all follow from that one width. Breakpoints below are in the board's own pixels (window minus about 340px with the sidebar open). */
+.dashboard-page .dash-fit { container-type: inline-size; container-name: dash; }
+.dashboard-page .kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
 .dashboard-page .kpi { padding: 16px 0 0; overflow: hidden; display: flex; flex-direction: column; min-height: 168px; }
 .dashboard-page .kpi-label, .dashboard-page .kpi-value, .dashboard-page .kpi-delta { padding: 0 18px; }
 .dashboard-page .kpi-label { display: flex; align-items: center; gap: 10px; color: var(--text-2); font-size: 13px; font-weight: 500; }
@@ -240,19 +243,23 @@
 .dashboard-page .alert-meta small { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
 .dashboard-page .alert-meta .badge { padding: 2px 10px; }
 
-@media (max-width: 1360px) {
+/* KPI row: as many cards as fit from 1100px; below that three to a row (two clean rows for the default six), then two, then one. */
+@container dash (min-width: 1100px) {
+  .dashboard-page .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(172px, 1fr)); }
+}
+@container dash (max-width: 1039px) {
   .dashboard-page .alerts-card { min-height: 0; }
   .dashboard-page .alert-list { padding: 0; }
   .dashboard-page .grid-3, .dashboard-page .grid-3.bottom { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .dashboard-page .span-chart, .dashboard-page .span-wide { grid-column: 1 / -1; }
 }
-@media (max-width: 860px) {
-  .dashboard-page .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Two columns while each card keeps at least 140px; below that one column, so a card never has to clip its numbers. */
+@container dash (max-width: 519px) {
+  .dashboard-page .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
 }
-@media (max-width: 720px) {
+@container dash (max-width: 650px) {
   .dashboard-page .grid-3, .dashboard-page .grid-3.bottom { grid-template-columns: minmax(0, 1fr); }
-  /* Two columns while each card keeps at least 140px; below that one column, so a card never has to clip its numbers. */
-  .dashboard-page .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 10px; }
+  .dashboard-page .kpi-grid { gap: 10px; }
   .dashboard-page .kpi { min-height: 150px; padding-top: 13px; }
   .dashboard-page .kpi-label, .dashboard-page .kpi-value, .dashboard-page .kpi-delta { padding: 0 13px; }
   .dashboard-page .kpi-label { font-size: 12px; gap: 8px; min-height: 34px; }
@@ -501,11 +508,11 @@
 @keyframes widget-wiggle { from { transform: rotate(-0.22deg); } to { transform: rotate(0.22deg); } }
 .dashboard-page .widget-board .kpi-slot { min-height: 240px; }
 .dashboard-page .widget-board .kpi-item.is-slot > .card { min-height: 240px; }
-@media (max-width: 1360px) {
+@container dash (max-width: 1039px) {
   .dashboard-page .widget-board > .kpi-item { flex: 1 1 calc(50% - 7px); }
   .dashboard-page .widget-board > .kpi-item[data-wide] { flex-basis: 100%; }
 }
-@media (max-width: 720px) {
+@container dash (max-width: 650px) {
   .dashboard-page .widget-board { gap: 12px; margin-bottom: 12px; }
   .dashboard-page .widget-board > .kpi-item, .dashboard-page .widget-board > .kpi-item[data-wide] { flex-basis: 100%; }
 }
@@ -651,12 +658,12 @@ body.kpi-dragging, body.kpi-dragging * { user-select: none !important; -webkit-u
 .dashboard-page .ticket-main strong { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dashboard-page .ticket-main small { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dashboard-page .ticket-cat { font-size: 11.5px; font-weight: 700; color: var(--tc); background: color-mix(in srgb, var(--tc) 12%, white); padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
-.dashboard-page .ticket-badges { display: flex; gap: 6px; }
-@media (max-width: 1500px) {
+.dashboard-page .ticket-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+@container dash (max-width: 1160px) {
   .dashboard-page .ticket-card { grid-template-columns: 40px minmax(0, 1fr) auto; }
   .dashboard-page .ticket-cat { display: none; }
 }
-@media (max-width: 760px) {
+@container dash (max-width: 686px) {
   .dashboard-page .ticket-card { grid-template-columns: 40px minmax(0, 1fr); }
   .dashboard-page .ticket-badges { grid-column: 2; }
 }
@@ -676,7 +683,7 @@ body.kpi-dragging, body.kpi-dragging * { user-select: none !important; -webkit-u
 .dashboard-page .tenant-bar i { display: block; min-width: 6px; border-radius: 999px; }
 .dashboard-page .lang-list li:has(.topic-name) { grid-template-columns: minmax(124px, 150px) 1fr 40px; }
 /* Very narrow card: the bar drops under the name and the figure, so it keeps its length. */
-@media (max-width: 400px) {
+@container dash (max-width: 330px) {
   .dashboard-page .lang-list li:has(.topic-name) { grid-template-columns: minmax(0, 1fr) 40px; row-gap: 6px; }
   .dashboard-page .lang-list li:has(.topic-name) > .lang-name { grid-column: 1; grid-row: 1; min-width: 0; }
   .dashboard-page .lang-list li:has(.topic-name) > .lang-pct { grid-column: 2; grid-row: 1; }

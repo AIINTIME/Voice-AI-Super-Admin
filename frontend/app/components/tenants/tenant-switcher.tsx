@@ -97,7 +97,7 @@ export function TenantSwitcher({
     <div ref={boxRef} className="relative min-w-0 flex-1">
       <div
         className={cn(
-          "flex min-h-[52px] w-full flex-wrap items-center rounded-2xl border bg-white/75 shadow-[0_6px_18px_rgba(41,123,85,0.1)] backdrop-blur-xl transition-shadow focus-within:shadow-neu-raised hover:shadow-neu-raised",
+          "flex min-h-[52px] w-full flex-wrap items-center max-sm:flex-nowrap rounded-2xl border bg-white/75 shadow-[0_6px_18px_rgba(41,123,85,0.1)] backdrop-blur-xl transition-shadow focus-within:shadow-neu-raised hover:shadow-neu-raised",
           open ? "border-accent-violet-500" : "border-accent-violet-500/35"
         )}
       >
@@ -108,15 +108,15 @@ export function TenantSwitcher({
           aria-label={label}
           disabled={empty}
           onClick={() => setOpen((o) => !o)}
-          className="flex min-h-[52px] min-w-0 flex-1 basis-[10rem] items-center gap-3 rounded-2xl px-2.5 py-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-violet-500 disabled:cursor-default"
+          className="ts-pick flex min-h-[52px] min-w-0 flex-1 basis-[10rem] items-center gap-3 rounded-2xl px-2.5 py-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-violet-500 disabled:cursor-default"
         >
           {selected ? (
             <>
               <AdminAvatar name={selected.name} />
-              <span className="flex min-w-0 flex-1 items-center gap-3 max-sm:flex-col max-sm:items-start max-sm:gap-0">
-                <span title={selected.name} className="min-w-0 truncate whitespace-nowrap text-[14px] font-semibold text-ink">{selected.name}</span>
-                <span className="h-4 w-px shrink-0 bg-ink/15 max-sm:hidden" aria-hidden="true" />
-                <span title={selected.detail} className="min-w-0 truncate text-[13px] text-ink-muted">{selected.detail}</span>
+              <span className="ts-lines">
+                <span title={selected.name} className="ts-name truncate whitespace-nowrap text-[14px] font-semibold text-ink">{selected.name}</span>
+                <span className="ts-sep h-4 w-px shrink-0 bg-ink/15" aria-hidden="true" />
+                <span title={selected.detail} className="ts-detail min-w-0 truncate text-[13px] text-ink-muted">{selected.detail}</span>
               </span>
             </>
           ) : (
@@ -128,7 +128,7 @@ export function TenantSwitcher({
         </button>
         {selected?.status && (
           // Only shows the status. Tenant status is changed on the Manage Tenants page.
-          <div className="flex shrink-0 items-center border-l border-accent-violet-500/15 px-3 sm:px-4 max-sm:basis-full max-sm:border-l-0 max-sm:border-t max-sm:py-1.5 max-sm:pl-3.5">
+          <div className="flex shrink-0 items-center border-l border-accent-violet-500/15 px-3 sm:px-4 max-sm:border-l-0 max-sm:py-1 max-sm:pl-0 max-sm:pr-2.5">
             <span aria-live="polite" className="whitespace-nowrap text-[12px] font-medium">
               <Tag tone={selected.status.tone}>{selected.status.label}</Tag>
             </span>

@@ -81,16 +81,16 @@ export function AccountMenu() {
     <div ref={menuRef} className="sm:relative">
       <button
         type="button"
-        className="flex items-center gap-3 rounded-2xl px-1.5 py-1 transition-colors hover:bg-white/45 focus-visible:bg-white/55"
+        className="flex items-center gap-3 rounded-2xl px-1 py-1 sm:px-1.5 transition-colors hover:bg-white/45 focus-visible:bg-white/55"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
         {photo ? (
           // eslint-disable-next-line @next/next/no-img-element -- a static file in public/sa-profile
-          <img src={photo} alt="" onError={() => setPhotoMissing(true)} className="h-10 w-10 rounded-full object-cover shadow-[0_6px_14px_rgba(41,123,85,0.35),0_0_0_3px_rgba(255,255,255,0.8)]" />
+          <img src={photo} alt="" onError={() => setPhotoMissing(true)} className="h-10 w-10 max-sm:h-9 max-sm:w-9 rounded-full object-cover shadow-[0_6px_14px_rgba(41,123,85,0.35),0_0_0_3px_rgba(255,255,255,0.8)]" />
         ) : (
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-accent text-[15px] font-bold text-white shadow-[0_6px_14px_rgba(41,123,85,0.35),0_0_0_3px_rgba(255,255,255,0.8)]">
+          <span className="flex h-10 w-10 max-sm:h-9 max-sm:w-9 items-center justify-center rounded-full bg-gradient-accent text-[15px] font-bold text-white shadow-[0_6px_14px_rgba(41,123,85,0.35),0_0_0_3px_rgba(255,255,255,0.8)]">
             {account ? initials(account.name) : ""}
           </span>
         )}
