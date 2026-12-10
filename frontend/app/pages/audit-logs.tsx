@@ -137,9 +137,8 @@ export default function AuditLogsPage() {
   const error = !loading && result?.error ? result.error : null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="sa-page flex min-h-0 flex-1 flex-col">
       <TopBar
-        sticky
         title={t("superAdmin.audit.title", "Audit Logs")}
         subtitle={t("superAdmin.audit.subtitle", "Everything done from the Super Admin: tokens, assignments, access and settings. Rows cannot be changed or deleted.")}
         icon={<ScrollText size={22} strokeWidth={2} />}
@@ -168,7 +167,7 @@ export default function AuditLogsPage() {
           </div>
         }
       />
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4">
+      <div className="sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4">
         {/* max-w: on a very wide screen the card stays one readable block, centred, and the table is not stretched edge to edge. */}
         <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-3 sm:gap-4">
           {verify.state === "done" && (

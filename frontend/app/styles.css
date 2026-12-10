@@ -186,13 +186,27 @@
      Inner page scrollers inside the shell grow to their content instead of scrolling on their own.
      Popovers (absolute) and dialogs keep their own scroll. */
   .page-scroll .glass-shell { overflow: clip; }
-  .page-scroll .glass-shell .min-h-0.overflow-y-auto,
-  .page-scroll .glass-shell .min-h-0.overflow-auto { overflow: visible; min-height: auto; max-height: none; }
+  .page-scroll .glass-shell .min-h-0.overflow-y-auto:not(.sa-scroll),
+  .page-scroll .glass-shell .min-h-0.overflow-auto:not(.sa-scroll) { overflow: visible; min-height: auto; max-height: none; }
   /* Opt-in for boxes that sit in a flexible-height page and should grow instead of scroll (the Tokens page). */
   .page-scroll .glass-shell .grow-scroll { overflow: visible; min-height: auto; max-height: none; }
   .page-scroll .glass-shell .grow-clip { overflow: clip; min-height: auto; }
-  /* Pages whose header card is pinned (TopBar sticky): keep focused fields and anchors clear of the top bar plus the header. */
-  html:has([data-sticky-header]) { scroll-padding-top: calc(var(--sa-topbar-h, 62px) + 130px); }
+  /* Internal-scroll pages (.sa-page, set on the page's root): the app is exactly as tall as the window, so the browser never scrolls.
+     The top bar and the page's title card stay where they are, and the one box marked .sa-scroll under the title card scrolls, with its
+     scrollbar inside the glass shell. Every other scroll box on such a page still grows to its content (the rule above), so there is
+     only ever one scrollbar. dvh: on a phone the window shrinks when the browser's own bars show. */
+  .page-scroll:has(.sa-page) { height: 100dvh; min-height: 0; overflow: hidden; }
+  .page-scroll:has(.sa-page) > main { height: 100dvh; min-height: 0; }
+  .page-scroll:has(.sa-page) .glass-shell { min-height: 0; }
+  /* The column headings of the tenant and ticket tables stay at the top of the scroll box while the rows scroll under them. */
+  /* top is minus the scroll box's own padding (10px, 16px from 640px wide): sticky counts from inside the padding, so 0 would leave a strip of rows above the heading. */
+  .sa-page .tenants-head, .sa-page .tk-head { position: sticky; top: -10px; z-index: 2; }
+  @media (min-width: 640px) { .sa-page .tenants-head, .sa-page .tk-head { top: -16px; } }
+  .sa-page .sa-scroll {
+    flex: 1 1 0%; min-height: 0; overflow-x: hidden; overflow-y: auto;
+    overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    scrollbar-gutter: stable;
+  }
   /* Opt-out for pages that fit the window (Agent Config): no page scrollbar, the card body scrolls instead. */
   .page-scroll:has(.viewport-fit) { height: 100dvh; min-height: 0; overflow: hidden; }
   .page-scroll:has(.viewport-fit) > main { height: 100dvh; min-height: 0; }

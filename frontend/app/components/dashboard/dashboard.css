@@ -227,8 +227,9 @@
 .dashboard-page .rank-val { font-size: 14px; font-variant-numeric: tabular-nums; }
 
 /* ---------- alerts ---------- */
+/* The list grows with its alerts: the page's one scroll box scrolls them, so the card has no scrollbar of its own. */
 .dashboard-page .alerts-card { display: flex; flex-direction: column; min-height: 360px; }
-.dashboard-page .alert-list { list-style: none; margin: 0; padding: 0 4px 0 0; display: flex; flex-direction: column; gap: 14px; flex: 1 1 0; min-height: 200px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(41, 123, 85, 0.3) transparent; }
+.dashboard-page .alert-list { list-style: none; margin: 0; padding: 0 4px 0 0; display: flex; flex-direction: column; gap: 14px; flex: none; min-height: 0; }
 .dashboard-page .alert-list li { display: flex; align-items: flex-start; gap: 11px; }
 .dashboard-page .alert-icon { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; position: relative; border: 1px solid rgba(255, 255, 255, 0.8); }
 .dashboard-page .alert-icon.is-high::after { content: ""; position: absolute; inset: -1px; border-radius: 50%; border: 2px solid var(--red); animation: dash-ping 2.2s ease-out infinite; }
@@ -241,7 +242,7 @@
 
 @media (max-width: 1360px) {
   .dashboard-page .alerts-card { min-height: 0; }
-  .dashboard-page .alert-list { flex: none; overflow: visible; min-height: 0; padding: 0; }
+  .dashboard-page .alert-list { padding: 0; }
   .dashboard-page .grid-3, .dashboard-page .grid-3.bottom { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .dashboard-page .span-chart, .dashboard-page .span-wide { grid-column: 1 / -1; }
 }

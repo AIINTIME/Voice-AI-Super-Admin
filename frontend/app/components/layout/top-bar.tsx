@@ -13,7 +13,6 @@ export function TopBar({
   rightClassName,
   breadcrumb,
   center,
-  sticky = false,
 }: {
   title: string;
   subtitle?: string;
@@ -28,23 +27,9 @@ export function TopBar({
   breadcrumb?: ReactNode;
   /** Optional control shown in the middle of the header, between the title and the actions (e.g. the tenant picker). */
   center?: ReactNode;
-  /** Keep the header pinned under the Super Admin top bar while the page scrolls. Only for pages that scroll as one document
-   *  (not the viewport-fit pages). The offset is --sa-topbar-h, which the Super Admin frame keeps in step with the bar's real height.
-   *  "roomy" pins it only on a window at least 768px wide and 640px tall: on a phone, or a phone turned sideways, a header with a search field and a filter is too tall to keep on screen. */
-  sticky?: boolean | "roomy";
 }) {
   return (
-    <header
-      data-sticky-header={sticky ? "" : undefined}
-      className={cn(
-        "glass-header fade-in relative z-30 shrink-0 px-4 py-4 sm:px-[22px] sm:py-[18px]",
-        // sticky replaces relative (both set the position); z-30 stays below the top bar (z-40) so its menus open over the header.
-        // A pinned header needs an almost solid face, or the cards scrolling under it show through the title. The two colours are the
-        // translucent glass-header as it looks at rest over the page (sampled), so nothing changes at the top of the page.
-        sticky === true && "!sticky top-[var(--sa-topbar-h,62px)] !bg-[linear-gradient(180deg,rgba(244,251,247,0.97),rgba(236,247,241,0.97))]",
-        sticky === "roomy" && "[@media(min-width:768px)_and_(min-height:640px)]:!sticky [@media(min-width:768px)_and_(min-height:640px)]:top-[var(--sa-topbar-h,62px)] [@media(min-width:768px)_and_(min-height:640px)]:!bg-[linear-gradient(180deg,rgba(244,251,247,0.97),rgba(236,247,241,0.97))]"
-      )}
-    >
+    <header className="glass-header fade-in relative z-30 shrink-0 px-4 py-4 sm:px-[22px] sm:py-[18px]">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className={cn("flex min-w-[min(260px,100%)] items-center gap-4", center ? "shrink" : "flex-1")}>
           <span className="glass-tile flex h-11 w-11 shrink-0 sm:h-[52px] sm:w-[52px] items-center justify-center rounded-2xl shadow-[0_10px_24px_rgba(41,123,85,0.18),inset_0_1px_0_#fff]">

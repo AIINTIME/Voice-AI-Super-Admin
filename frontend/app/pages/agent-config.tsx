@@ -435,7 +435,7 @@ export default function AgentConfigPage() {
   const picker = <TenantSwitcher items={tenantItems(tenants, t("superAdmin.tenants.profile.notSet", "Not set"))} value={tenantId} onChange={pickTenant} loading={tenantsLoading} label={t("superAdmin.modules.chooseTenant", "Choose a tenant")} />;
 
   return (
-    <div className="viewport-fit-roomy flex min-h-0 flex-1 flex-col">
+    <div className="sa-page flex min-h-0 flex-1 flex-col">
       <TopBar
         title={t("superAdmin.agentStudio.title", "Studio Controls")}
         subtitle={t("superAdmin.agentStudio.subtitle", "Control what each admin can use in Agent Studio.")}
@@ -453,6 +453,8 @@ export default function AgentConfigPage() {
           />
         }
       />
+      {/* One scroll box for everything under the title card, so the notices and the tabs scroll with the cards. */}
+      <div className="sa-scroll flex min-h-0 flex-1 flex-col">
       {error && (
         <p role="alert" className="mx-2.5 mt-3 rounded-2xl border border-status-danger/30 sm:mx-4 sm:mt-4 bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">
           {error}
@@ -509,6 +511,7 @@ export default function AgentConfigPage() {
           {tenantsLoading ? t("superAdmin.modules.loading", "Loading...") : error ? "" : t("superAdmin.modules.noTenant", "No tenant has signed up yet.")}
         </p>
       )}
+      </div>
       <Modal
         open={!!confirm}
         onClose={() => setConfirm(null)}

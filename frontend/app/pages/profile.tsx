@@ -429,14 +429,13 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="sa-page flex min-h-0 flex-1 flex-col">
       <TopBar
-        sticky="roomy"
         title={t("superAdmin.profile.title", "Profile")}
         subtitle={t("superAdmin.profile.subtitle", "Manage your profile, security, account preferences and organisation details.")}
         icon={<User size={22} strokeWidth={2} />}
       />
-      <section aria-label={t("superAdmin.profile.title", "Profile")} className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-2.5 sm:gap-5 sm:p-5">
+      <section aria-label={t("superAdmin.profile.title", "Profile")} className="sa-scroll scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-2.5 sm:gap-5 sm:p-5">
         <div className="pf-root mx-auto flex w-full max-w-[1760px] shrink-0 flex-col gap-4 sm:gap-5">
         {profileError && (
           <p role="alert" className="rounded-xl bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">

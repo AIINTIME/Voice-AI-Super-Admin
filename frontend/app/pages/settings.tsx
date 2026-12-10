@@ -36,7 +36,7 @@ export default function SettingsPage() {
   ];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="sa-page flex min-h-0 flex-1 flex-col">
       <TopBar
         title={t("sidebar.nav.aiServiceConsole", "AI Service Console")}
         subtitle={t("superAdmin.settings.subtitle", "Platform settings that apply to every tenant.")}
@@ -48,7 +48,8 @@ export default function SettingsPage() {
           </BlueButton>
         }
       />
-      {/* pb-4: the cards scroll under this bar, so the gap below the tabs stays when they are scrolled. */}
+      {/* One scroll box for everything under the title card, so the tabs scroll with the list. */}
+      <div className="sa-scroll flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 px-2.5 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4">
         {/* max-w: on a very wide screen the tabs and the list stay one readable block, centred, and not stretched edge to edge. */}
         <div className="mx-auto w-full max-w-[1760px]">
@@ -63,6 +64,7 @@ export default function SettingsPage() {
           {tab === "tts" && <TtsSettingsTab key="tts" addOpen={adding} onAddClose={() => setAdding(false)} />}
         </div>
       </section>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Building2, Eye, EyeClosed } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Building2, ChevronLeft, ChevronRight, Eye, EyeClosed } from "lucide-react";
 import { AdminAvatar, SearchField } from "@/app/components/agent-studio/controls";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
@@ -23,8 +23,8 @@ import {
 
 type StatusFilter = "all" | TenantDbStatus;
 
-/** Header cell. The header is outside the scroll area. */
-// The list scrolls inside the card and the header row stays pinned. No blur here: a blurred sticky header square-cuts the rounded corners of the card.
+/** Header cell. */
+// The card grows with its rows and the page's one scroll box scrolls them. No blur here: a blurred header square-cuts the rounded corners of the card.
 const TH = "bg-[#f4faf7] py-3.5 font-bold shadow-[inset_0_-1px_0_rgba(19,43,32,0.1)] first:rounded-tl-2xl last:rounded-tr-2xl";
 
 /** Column widths shared by the header table and the row table. */
@@ -39,6 +39,24 @@ function ColGroup() {
     </colgroup>
   );
 }
+
+/** Rows per page the Super Admin can pick. The list is read in one go, so the paging is done here. */
+const PAGE_SIZES = [10, 25, 50, 100];
+const DEFAULT_PAGE_SIZE = 10;
+
+/** The page numbers to show: the first, the last, and the pages around the current one, with a gap marker where numbers are skipped. */
+function pageItems(current: number, count: number): (number | "gap")[] {
+  const pages = [...new Set([1, count, current - 1, current, current + 1].filter((n) => n >= 1 && n <= count))].sort((a, b) => a - b);
+  const items: (number | "gap")[] = [];
+  pages.forEach((n, i) => {
+    if (i > 0 && n - pages[i - 1] > 1) items.push("gap");
+    items.push(n);
+  });
+  return items;
+}
+
+const pageBtn =
+  "inline-flex h-9 min-w-9 items-center justify-center rounded-full border px-3 text-[13px] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11 font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40";
 
 const rowBtn =
   "group flex h-10 items-center gap-2 rounded-xl border px-4 text-[13.5px] [@media(pointer:coarse)]:h-11 font-semibold transition-all duration-200 hover:-translate-y-px focus-visible:-translate-y-px";
@@ -61,6 +79,9 @@ export default function ManageTenantsPage() {
   /** The password just saved, with the tenant it belongs to. Held only until the dialog is closed. */
   const [revealed, setRevealed] = useState<{ issued: IssuedPassword; tenantName: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [page, setPage] = useState(1);
+  const scrollRef = useRef<HTMLElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -89,6 +110,16 @@ export default function ManageTenantsPage() {
   });
   const viewing = tenants.find((x) => x.id === viewId);
 
+  // Paging. The page is kept inside the range, so a list that shrinks (a filter, a reload) never leaves the view on an empty page.
+  const pageCount = Math.max(1, Math.ceil(visible.length / pageSize));
+  const current = Math.min(page, pageCount);
+  const first = (current - 1) * pageSize;
+  const rows = visible.slice(first, first + pageSize);
+  const goTo = (next: number) => {
+    setPage(Math.min(Math.max(1, next), pageCount));
+    scrollRef.current?.scrollTo({ top: 0 });
+  };
+
   const closePanel = () => {
     setViewId(null);
     setSaveError(null);
@@ -111,9 +142,8 @@ export default function ManageTenantsPage() {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="sa-page flex min-h-0 flex-1 flex-col">
       <TopBar
-        sticky="roomy"
         rightClassName="w-full sm:w-auto sm:max-w-full sm:shrink-0"
         title={t("superAdmin.tenants.title", "Manage Tenants")}
         subtitle={t("superAdmin.tenants.subtitle", "Every tenant on the platform. Set its status, view its profile, or create a new tenant.")}
@@ -121,7 +151,10 @@ export default function ManageTenantsPage() {
         center={
           <SearchField
             value={query}
-            onChange={setQuery}
+            onChange={(v) => {
+              setQuery(v);
+              setPage(1);
+            }}
             placeholder={t("superAdmin.tenants.search2", "Search tenant, admin, email or billing ID")}
             className="h-[52px] w-full rounded-2xl"
           />
@@ -131,7 +164,10 @@ export default function ManageTenantsPage() {
             <FilterSelect
               label={t("superAdmin.tenants.filterStatus", "Status")}
               value={status}
-              onChange={(v) => setStatus(v as StatusFilter)}
+              onChange={(v) => {
+                setStatus(v as StatusFilter);
+                setPage(1);
+              }}
               fixedWidth="w-full max-w-full sm:w-[190px]"
               rootClassName="w-full sm:w-auto"
               tall
@@ -143,7 +179,7 @@ export default function ManageTenantsPage() {
           </>
         }
       />
-      <section aria-label={t("superAdmin.tenants.label", "Tenants")} className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-2.5 sm:p-4">
+      <section ref={scrollRef} aria-label={t("superAdmin.tenants.label", "Tenants")} className="sa-scroll scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-2.5 sm:p-4">
         <div className="mx-auto flex w-full max-w-[1760px] shrink-0 flex-col gap-3 sm:gap-4">
         {notice && (
           <div role="status" className="flex shrink-0 items-center justify-between gap-3 rounded-2xl border border-status-success/30 bg-status-success-bg/70 px-4 py-3 text-[13px] text-ink">
@@ -163,10 +199,10 @@ export default function ManageTenantsPage() {
           </div>
         )}
 
-        {/* The card is as tall as its rows, up to a limit. Past the limit the list scrolls up and down inside it with a side scrollbar; the header and the count stay in view. */}
-        <div className="tenants-card isolate flex max-h-[560px] max-sm:max-h-none shrink-0 flex-col overflow-hidden rounded-2xl border border-white bg-white/70 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
+        {/* The card is as tall as the rows of this page. The page's one scroll box scrolls them; the column headings stay at its top and the count and page controls stay in the bar under it. */}
+        <div className="tenants-card isolate flex shrink-0 flex-col overflow-clip rounded-2xl border border-white bg-white/70 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
           {/* The header sits outside the scroll area, so the scrollbar starts just below it. Its own (invisible) scrollbar keeps the columns lined up with the rows. */}
-          <div className="tenants-head scrollbar-visible scrollbar-ghost shrink-0 overflow-y-scroll overflow-x-hidden pr-2">
+          <div className="tenants-head shrink-0 overflow-hidden pr-2">
             <table className="w-full table-fixed border-collapse text-sm">
               <ColGroup />
               <thead>
@@ -180,11 +216,11 @@ export default function ManageTenantsPage() {
               </thead>
             </table>
           </div>
-          <div className="tenants-body scrollbar-visible min-h-0 flex-auto overflow-y-scroll overflow-x-hidden overscroll-contain pb-1 pl-0 pr-2">
+          <div className="tenants-body flex-auto overflow-x-hidden pb-1 pl-0 pr-2">
             <table role="table" className="w-full table-fixed border-collapse text-sm">
               <ColGroup />
               <tbody role="rowgroup">
-                {visible.map((tenant) => (
+                {rows.map((tenant) => (
                   <tr key={tenant.id} role="row" className="border-b border-ink/10 transition-colors duration-150 last:border-b-0 hover:bg-white/80">
                     <td role="cell" className="px-4 py-3">
                       <div className="flex min-w-0 items-center gap-3">
@@ -231,12 +267,80 @@ export default function ManageTenantsPage() {
               </p>
             )}
           </div>
-          <p aria-live="polite" className="shrink-0 border-t border-ink/10 px-4 py-2.5 text-[12.5px] text-ink-muted">
-            {t("superAdmin.support.showing", "Showing")} {visible.length} {t("superAdmin.support.of", "of")} {tenants.length} {t("superAdmin.tenants.tenants", "tenants")}
-          </p>
         </div>
         </div>
       </section>
+
+      {/* Fixed at the bottom of the page: it does not scroll with the rows. The count on the left, the page controls on the right. */}
+      <footer className="shrink-0 border-t border-ink/10 bg-white/60 px-3 py-2.5 sm:px-4">
+        <div className="mx-auto flex w-full max-w-[1760px] flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <p aria-live="polite" className="text-[12.5px] text-ink-muted">
+            {visible.length === 0
+              ? `${t("superAdmin.support.showing", "Showing")} 0 ${t("superAdmin.support.of", "of")} ${tenants.length} ${t("superAdmin.tenants.tenants", "tenants")}`
+              : `${t("superAdmin.support.showing", "Showing")} ${first + 1}-${first + rows.length} ${t("superAdmin.support.of", "of")} ${visible.length} ${t("superAdmin.tenants.tenants", "tenants")}${visible.length !== tenants.length ? ` (${tenants.length} ${t("superAdmin.tenants.inTotal", "in total")})` : ""}`}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <label className="flex items-center gap-2 text-[12.5px] text-ink-muted">
+              {t("superAdmin.tenants.rowsPerPage", "Rows per page")}
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+                className="h-9 rounded-full border border-white bg-white/80 px-3 text-[13px] font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-[#1E9E5A]/40 [@media(pointer:coarse)]:h-11"
+              >
+                {PAGE_SIZES.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <nav aria-label={t("superAdmin.tenants.pagination", "Tenant pages")} className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                onClick={() => goTo(current - 1)}
+                disabled={current <= 1}
+                aria-label={t("superAdmin.tenants.prevPage", "Previous page")}
+                className={cn(pageBtn, "border-white bg-white/70 text-[#345746] hover:bg-white")}
+              >
+                <ChevronLeft size={16} aria-hidden="true" />
+              </button>
+              {pageItems(current, pageCount).map((item, i) =>
+                item === "gap" ? (
+                  <span key={`gap-${i}`} aria-hidden="true" className="px-1 text-[13px] text-ink-muted">
+                    ...
+                  </span>
+                ) : (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => goTo(item)}
+                    aria-label={`${t("superAdmin.tenants.page", "Page")} ${item}`}
+                    aria-current={item === current ? "page" : undefined}
+                    className={cn(
+                      pageBtn,
+                      item === current ? "border-transparent bg-gradient-to-br from-[#297b55] to-[#2db46e] text-white shadow-[0_6px_14px_rgba(41,123,85,0.28)]" : "border-white bg-white/70 text-[#345746] hover:bg-white"
+                    )}
+                  >
+                    {item}
+                  </button>
+                )
+              )}
+              <button
+                type="button"
+                onClick={() => goTo(current + 1)}
+                disabled={current >= pageCount}
+                aria-label={t("superAdmin.tenants.nextPage", "Next page")}
+                className={cn(pageBtn, "border-white bg-white/70 text-[#345746] hover:bg-white")}
+              >
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </nav>
+          </div>
+        </div>
+      </footer>
 
       <TenantProfileDrawer
         tenant={viewing}

@@ -86,7 +86,7 @@ export default function FounderClientPortfolioPage() {
   const healthSegments = Array.from({ length: 7 }, (_, i) => Math.max(0, Math.min(1, (c.health / 100) * 7 - i)));
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="sa-page flex min-h-0 flex-1 flex-col">
       <TopBar
         breadcrumb={<FounderBreadcrumb home={false} current={t(`founder.crumb.${FOUNDER_CLIENT_PORTFOLIO_PATH}`, FOUNDER_CRUMBS[FOUNDER_CLIENT_PORTFOLIO_PATH])} extra={FOUNDER_EXTRA_CRUMB[FOUNDER_CLIENT_PORTFOLIO_PATH]} />}
         title={t("founder.clientPortfolio.title", "Client Portfolio – Tenant View")}
@@ -106,7 +106,7 @@ export default function FounderClientPortfolioPage() {
           </>
         }
       />
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">
+      <div className="sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">
         <div className="flex flex-col gap-4">
           {/* KPI row */}
           <div className="flex flex-wrap gap-3">

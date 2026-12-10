@@ -159,7 +159,7 @@ export default function FounderRevenuePage() {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="sa-page flex min-h-0 flex-1 flex-col">
       <TopBar
         title={t("founder.revenueUsage.title", "Revenue & Usage")}
         subtitle={t("founder.revenueUsage.subtitle", "Track revenue performance, product usage and business growth across all tenants.")}
@@ -181,7 +181,7 @@ export default function FounderRevenuePage() {
         }
       />
 
-      <div className={`dashboard-page scrollbar-thin min-h-0 flex-1 overflow-y-auto p-3 sm:p-[18px]${editing ? " kpi-editing" : ""}`}>
+      <div className={`dashboard-page sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto p-3 sm:p-[18px]${editing ? " kpi-editing" : ""}`}>
         {layoutReady && (
           <KpiBoard
             catalog={REVENUE_CATALOG}

@@ -344,16 +344,15 @@ export default function ModulesPage() {
   const docsUrl = process.env.NEXT_PUBLIC_MODULES_DOCS_URL;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="sa-page flex min-h-0 flex-1 flex-col">
       <TopBar
-        sticky
         title={t("superAdmin.modules.title", "Enable Modules")}
         subtitle={t("superAdmin.modules.subtitle", "Choose which modules the selected tenant can use.")}
         icon={<Blocks size={22} strokeWidth={2} />}
         center={picker}
         actions={<PermissionActions dirty={dirty} atDefaults={atDefaults} savedThisSession={savedOnce && !dirty} onReset={reset} onSave={requestSave} disabled={locked} />}
       />
-      <section ref={area} aria-label={t("superAdmin.modules.label", "Module access")} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4">
+      <section ref={area} aria-label={t("superAdmin.modules.label", "Module access")} className="sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4">
         <div className="flex flex-col gap-3 sm:gap-4">
           {error && (
             <p role="alert" className="rounded-2xl border border-status-danger/30 bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">

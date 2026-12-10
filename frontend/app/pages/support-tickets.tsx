@@ -18,10 +18,6 @@ import {
 } from "@/app/components/support/ticket-api";
 
 const NO_DATE = "Select Date";
-/** Space the layout keeps under the list box: the card padding, the page padding and the shell edge. Any more than this shows as an extra gap under the card, any less makes the page scroll. */
-const BOTTOM_GAP = 40;
-/** Below this the row box would be too small to use, so it grows with its rows and the page scrolls instead. */
-const MIN_LIST_HEIGHT = 300;
 /** New tickets arrive from the tenant app while this page is open, so the list is read again this often. */
 const REFRESH_MS = 60_000;
 
@@ -72,35 +68,7 @@ export default function SupportTicketsPage() {
   const [range, setRange] = useState<string>(NO_DATE);
   const [days, setDays] = useState<{ start: Date; end: Date } | null>(null);
   const [sort, setSort] = useState<"latest" | "oldest">("latest");
-  // On a roomy window (900px wide and 720px tall or more) the row box is as tall as the window allows, so the whole table shows without
-  // scrolling the page, and the rows scroll inside it. On a smaller window the box grows with its rows and the page scrolls instead:
-  // a phone has no room for a second scroll area. null means "grow with the rows", and it is also used when less than 300px would be left for the box.
-  const listRef = useRef<HTMLDivElement>(null);
-  const [listHeight, setListHeight] = useState<number | null>(null);
-  useEffect(() => {
-    const roomy = window.matchMedia("(min-width: 900px) and (min-height: 720px)");
-    const fit = () => {
-      const el = listRef.current;
-      if (!el) return;
-      if (!roomy.matches) {
-        setListHeight(null);
-        return;
-      }
-      const top = el.getBoundingClientRect().top + window.scrollY;
-      const room = Math.floor(window.innerHeight - top - BOTTOM_GAP);
-      setListHeight(room >= MIN_LIST_HEIGHT ? room : null);
-    };
-    // The observer reports once when it starts and again whenever the layout above the list changes size.
-    const observer = new ResizeObserver(fit);
-    observer.observe(document.body);
-    window.addEventListener("resize", fit);
-    roomy.addEventListener("change", fit);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", fit);
-      roomy.removeEventListener("change", fit);
-    };
-  }, []);
+  // The table grows with its rows. The page's one scroll box (under the title card) scrolls them, so there is no second scrollbar.
 
   // The tickets and the tenants. The first read shows its error; a later silent reload keeps what is on screen if it fails.
   const [reloadKey, setReloadKey] = useState(0);
@@ -200,17 +168,15 @@ export default function SupportTicketsPage() {
   };
 
   const list = tickets ?? [];
-  const fitted = listHeight !== null;
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="sa-page flex min-h-0 flex-1 flex-col">
       <TopBar
-        sticky="roomy"
         title={t("support.tickets.title", "Support Tickets")}
         subtitle={t("support.tickets.subtitle", "Manage, track, and resolve support tickets across all tenants.")}
         icon={<Headset size={22} strokeWidth={2} />}
         center={<TenantSwitcher items={tenantOptions} value={tenant} onChange={setTenant} loading={tickets === null && !loadError} label={t("support.tickets.pickTenant", "Choose a tenant")} />}
       />
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-4">
+      <div className="sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-4">
         <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-3 sm:gap-4">
           {/* Headline numbers */}
           <div className="tk-kpiwrap">
@@ -284,7 +250,7 @@ export default function SupportTicketsPage() {
 
               {/* The header sits above the scroll area, so the scrollbar starts just below it. Its own invisible scrollbar keeps the columns lined up with the rows. */}
               <div className="px-2.5 pb-3 sm:px-4 sm:pb-4">
-                <div className={cn("tk-head rounded-xl bg-[#F1F6F3]", fitted ? "scrollbar-visible scrollbar-ghost overflow-y-scroll overflow-x-hidden pr-2" : "overflow-hidden")}>
+                <div className="tk-head overflow-hidden rounded-xl bg-[#F1F6F3]">
                   <table className="w-full table-fixed border-collapse text-[13.5px]">
                     <ColGroup />
                     <thead>
@@ -301,7 +267,7 @@ export default function SupportTicketsPage() {
                     </thead>
                   </table>
                 </div>
-                <div ref={listRef} style={fitted ? { height: listHeight } : undefined} className={cn("tk-body", fitted ? "scrollbar-visible overflow-x-hidden overflow-y-scroll overscroll-contain pr-2" : "overflow-x-hidden")}>
+                <div className="tk-body overflow-x-hidden">
                   <table className="w-full table-fixed border-collapse text-[13.5px]">
                     <ColGroup />
                     <tbody>

@@ -85,14 +85,14 @@ export default function FounderUnitEconomicsPage() {
   const allOnTrack = rows.every((x) => x.g.onTrack);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="sa-page flex min-h-0 flex-1 flex-col">
       <TopBar
         title={t("founder.unitEconomics.title", "Unit Economics & Targets")}
         subtitle={t("founder.unitEconomics.subtitle", "Health of unit economics and progress against business targets.")}
         icon={<Wallet size={22} strokeWidth={2} className="text-[#1E9E5A]" />}
         actions={<DateRangePicker label={t("founder.unitEconomics.range", "Date range")} value={range} onChange={setRange} defaultValue="Last 30 Days" icon={<Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />} />}
       />
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">
+      <div className="sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">
         <div className="flex flex-col gap-4">
           {/* Headline cards */}
           <Section className="sm:grid-cols-2 xl:grid-cols-4">

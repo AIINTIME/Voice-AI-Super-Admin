@@ -168,7 +168,7 @@ export function LlmTokensPage({ tabs, panelId, labelledBy }: { tabs: ReactNode; 
   );
 
   return (
-    <div className="viewport-fit-roomy grow-unless-roomy flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="sa-page flex min-h-0 flex-1 flex-col">
       <TopBar
         title={t("superAdmin.tokens.title", "Credits and Usage")}
         subtitle={t("superAdmin.tokens.subtitle", "Allocate monthly LLM tokens for the selected tenant.")}
@@ -187,7 +187,7 @@ export function LlmTokensPage({ tabs, panelId, labelledBy }: { tabs: ReactNode; 
           />
         }
       />
-      <section aria-label={t("superAdmin.tokens.label", "Token allocation")} className="grow-unless-roomy flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-2.5 sm:gap-5 sm:p-5">
+      <section aria-label={t("superAdmin.tokens.label", "Token allocation")} className="sa-scroll flex flex-col gap-4 p-2.5 sm:gap-5 sm:p-5">
         {error && (
           <p role="alert" className="mx-auto w-full max-w-[1760px] shrink-0 rounded-2xl border border-status-danger/30 bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">
             {error}
