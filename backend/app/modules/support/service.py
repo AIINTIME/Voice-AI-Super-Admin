@@ -73,10 +73,12 @@ def get_ticket(db: Session, ticket_id: str) -> TicketDetail:
     changes = db.execute(
         text(
             "SELECT actor, actor_type, from_value, to_value, created_at FROM support_ticket_events "
-            "WHERE ticket_id = :i AND kind = 'status_changed' AND to_value IS NOT NULL ORDER BY created_at, id"
+            "WHERE ticket_id = :i AND kind IN ('status_changed', 'status') AND to_value IS NOT NULL ORDER BY created_at, id"
         ),
         {"i": tid},
     ).mappings().all()
+    # Two writers, two words for the same thing: this app writes 'status_changed', the tenant app writes 'status' (its own change or the reopen
+    # after a reply). Both are status steps, so both are read. Do not rename either kind: old rows hold both.
     # The ticket being raised is always the first step. It comes from the ticket row, so it does not depend on the tenant app writing an event.
     history = [StatusStep(status="open", previous=None, by=base["reported_by"] or base["tenant_name"], by_type="tenant", at=base["date_created"])]
     history += [StatusStep(status=c["to_value"], previous=c["from_value"], by=c["actor"], by_type=c["actor_type"], at=c["created_at"]) for c in changes]
