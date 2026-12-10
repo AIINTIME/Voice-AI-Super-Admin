@@ -64,7 +64,7 @@ def get_ticket(db: Session, ticket_id: str) -> TicketDetail:
     tid, tenant = base["ticket_uuid"], base["tenant_id"]
     description = db.execute(text("SELECT description FROM support_tickets WHERE id = :i"), {"i": tid}).scalar_one()
     files = db.execute(
-        text("SELECT filename, content_type, size_bytes, storage_key FROM support_ticket_attachments WHERE ticket_id = :i ORDER BY created_at, id"), {"i": tid}
+        text("SELECT tenant_id, filename, content_type, size_bytes, storage_key FROM support_ticket_attachments WHERE ticket_id = :i ORDER BY created_at, id"), {"i": tid}
     ).mappings().all()
     comments = db.execute(
         text("SELECT sender_type, created_at, body FROM support_ticket_comments WHERE ticket_id = :i AND NOT is_internal_note ORDER BY created_at, id"), {"i": tid}
