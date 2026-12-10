@@ -8,7 +8,8 @@ Ticket id on screen: "HH-" plus support_tickets.number with at least four digits
 database. The API takes and returns this text, so the screens never see a uuid.
 
 Files: the admin app stores each file in S3 and keeps its key in support_ticket_attachments.storage_key. The Super Admin only reads. A key is
-used for a link only when it starts with "<tenant_id>_attachments/", so a ticket can never open a file of another tenant.
+used for a link only when it sits in the attachment's own tenant folder: "voiceai-ticket-attachments/<tenant_id>/images/" or ".../files/"
+(or, until the backfill ends, the old "<tenant_id>_attachments/"). The name shown and downloaded is the filename column, never the key.
 Comment text and file keys are plain text in the database today (as the admin app writes them). [TO CONFIRM] whether they get encrypted.
 """
 
@@ -44,12 +45,26 @@ def parse_ticket_id(ticket_id: str) -> int | None:
 
 
 # ------------------------------------------------------------------ files
+ATTACHMENT_ROOT = "voiceai-ticket-attachments"
+# Images go under images/, other files under files/.
+ATTACHMENT_KINDS = ("images", "files")
+
+
 def folder_name(tenant_id: UUID | str) -> str:
+    """The old folder. Kept until the backfill is done and the 7-day hold has ended, then removed with legacy_folder_name."""
     return f"{tenant_id}_attachments"
 
 
 def key_belongs_to(tenant_id: UUID | str, storage_key: str) -> bool:
-    return bool(storage_key) and storage_key.startswith(folder_name(tenant_id) + "/") and ".." not in storage_key
+    """True when the key sits in the tenant's own folder. Two shapes are accepted while the layout moves:
+    new    voiceai-ticket-attachments/<tenant_id>/images/... or .../files/...
+    legacy <tenant_id>_attachments/...   [TO REMOVE] after the backfill and the 7-day hold.
+    The tenant id must be exactly the one given, so the caller must pass the attachment row's own tenant_id."""
+    if not storage_key or not tenant_id or ".." in storage_key or "\\" in storage_key:
+        return False
+    if storage_key.startswith(folder_name(tenant_id) + "/"):
+        return True
+    return any(storage_key.startswith(f"{ATTACHMENT_ROOT}/{tenant_id}/{kind}/") for kind in ATTACHMENT_KINDS)
 
 
 def file_kind(content_type: str | None) -> str:
@@ -62,7 +77,8 @@ def read_files(ticket_id: str, tenant_id: UUID | str, rows: list[dict]) -> list[
     out = []
     for row in rows:
         item = {"kind": file_kind(row["content_type"]), "file_name": row["filename"], "content_type": row["content_type"], "size": row["size_bytes"], "url": None}
-        if key_belongs_to(tenant_id, row["storage_key"]):
+        # The key must match the attachment's own tenant_id column and the ticket's tenant. The key alone is never trusted.
+        if str(row["tenant_id"]) == str(tenant_id) and key_belongs_to(row["tenant_id"], row["storage_key"]):
             try:
                 item["url"] = s3.presigned_get_url(row["storage_key"], filename=row["filename"])
             except s3.StorageError:
