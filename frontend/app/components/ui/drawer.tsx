@@ -81,11 +81,11 @@ export function Drawer({
       >
         <div className="flex shrink-0 items-start justify-between border-b border-ink/10 px-6 py-4">
           <div>
-            <h2 className="font-display text-lg font-bold leading-[1.4] tracking-tight text-ink">
+            <h2 className="font-display text-lg font-bold leading-[1.4] max-sm:text-xl tracking-tight text-ink">
               {shown.title}
             </h2>
             {shown.subtitle && (
-              <p className="text-xs text-ink-muted">
+              <p className="text-xs text-ink-muted max-sm:text-[13.5px]">
                 {shown.subtitle}
               </p>
             )}

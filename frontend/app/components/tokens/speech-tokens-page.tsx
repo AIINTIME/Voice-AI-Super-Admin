@@ -213,6 +213,7 @@ export function SpeechTokensPage({ kind, tabs, panelId, labelledBy }: { kind: Ki
         subtitle={t(`superAdmin.tokens.${kind}.subtitle`, copy.subtitle)}
         icon={<Coins size={22} strokeWidth={2} />}
         center={picker}
+        rightClassName="w-full sm:w-auto sm:max-w-full sm:shrink-0"
         actions={
           <PermissionActions
             dirty={dirty}

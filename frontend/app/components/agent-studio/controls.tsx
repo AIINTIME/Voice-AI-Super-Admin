@@ -86,7 +86,7 @@ export function Tag({ tone, children, size }: { tone: keyof typeof TAG_TONES; ch
     <span
       className={cn(
         "inline-flex items-center whitespace-nowrap rounded-full font-semibold",
-        size === "lg" ? cn("border px-4 py-1.5 text-[13px]", TAG_BORDERS[tone]) : "px-2 py-[2px] text-[11px]",
+        size === "lg" ? cn("border px-4 py-1.5 text-[13px]", TAG_BORDERS[tone]) : "px-2 py-[2px] text-[11px] max-sm:text-[12.5px]",
         TAG_TONES[tone]
       )}
     >
@@ -111,7 +111,7 @@ function StepButton({ direction, label, disabled, onStep }: { direction: "up" | 
       disabled={disabled}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onStep}
-      className="flex h-[18px] w-6 items-center justify-center max-sm:h-7 max-sm:w-9 [@media(pointer:coarse)]:h-7 [@media(pointer:coarse)]:w-9 rounded-md text-ink-muted transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-600 active:bg-accent-violet-500/20 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink-muted"
+      className="flex h-[18px] w-6 items-center justify-center max-sm:h-6 max-sm:w-8 [@media(pointer:coarse)]:h-6 [@media(pointer:coarse)]:w-8 rounded-md text-ink-muted transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-600 active:bg-accent-violet-500/20 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink-muted"
     >
       <Icon size={14} strokeWidth={2.5} aria-hidden="true" />
     </button>
@@ -159,13 +159,14 @@ export function LimitControl({
   };
 
   return (
-    <div className={cn("flex min-w-0 flex-col gap-3 rounded-2xl border border-white bg-white/60 p-3 transition-opacity sm:p-4", disabled && "opacity-55")}>
+    <div className={cn("flex min-w-0 flex-col gap-2.5 rounded-2xl border border-white bg-white/60 p-3 transition-opacity sm:gap-3 sm:p-4", disabled && "opacity-55")}>
       <div>
         <p className="text-[14px] font-semibold text-ink">{label}</p>
         <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted">{hint}</p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
+      {/* The slider and the number box share one row, also on a phone; the slider gives way first, and the row wraps only on a very narrow card. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <input
           type="range"
           min={min}
@@ -175,11 +176,11 @@ export function LimitControl({
           aria-label={label}
           disabled={disabled}
           onChange={(e) => onChange(clamp(Number(e.target.value), min, max))}
-          className="h-2 min-w-0 flex-[1_1_9rem] cursor-pointer accent-[#297b55] disabled:cursor-not-allowed"
+          className="h-2 min-w-0 flex-[1_1_5rem] cursor-pointer accent-[#297b55] disabled:cursor-not-allowed"
         />
         <div
           className={cn(
-            "glass-pill flex h-10 w-[148px] shrink-0 items-center [@media(pointer:coarse)]:h-[52px] max-[379px]:w-full rounded-xl border border-accent-violet-500/35 pl-3 pr-1.5 transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]",
+            "glass-pill flex h-10 w-[132px] shrink-0 items-center sm:w-[148px] [@media(pointer:coarse)]:h-12 max-[239px]:w-full rounded-xl border border-accent-violet-500/35 pl-3 pr-1.5 transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]",
             disabled && "pointer-events-none"
           )}
         >
@@ -222,6 +223,7 @@ export function LimitControl({
         </div>
       </div>
 
+      {/* On a phone the chips share the row evenly. With four or more of them the unit is left off the chip (it is in the box above), so they stay on one row. */}
       <div className="flex flex-wrap gap-[5px]">
         {presets.map((p) => (
           <button
@@ -234,13 +236,14 @@ export function LimitControl({
             aria-pressed={value === p}
             disabled={disabled}
             className={cn(
-              "rounded-full border px-[10px] py-[4px] text-xs max-sm:py-[7px] transition-all duration-200 hover:-translate-y-px disabled:cursor-not-allowed disabled:hover:translate-y-0",
+              "rounded-full border px-[10px] py-[4px] text-xs max-sm:min-w-[2.75rem] max-sm:flex-1 max-sm:py-[6px] max-sm:text-center transition-all duration-200 hover:-translate-y-px disabled:cursor-not-allowed disabled:hover:translate-y-0",
               value === p
                 ? "border-accent-violet-500 bg-accent-violet-500/10 font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.16)]"
                 : "border-accent-violet-500/25 bg-white/60 text-[#345746] hover:border-accent-violet-500"
             )}
           >
-            {p} {unit}
+            {p}
+            <span className={presets.length > 3 ? "max-[479px]:hidden" : undefined}> {unit}</span>
           </button>
         ))}
       </div>

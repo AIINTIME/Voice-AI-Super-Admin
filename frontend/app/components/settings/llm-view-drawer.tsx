@@ -82,29 +82,29 @@ export function LlmViewDrawer({
         <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
           {facts.map((f) => (
             <div key={f.label} className="flex min-w-0 flex-col gap-1">
-              <dt className="text-[12px] font-medium text-ink-muted">{f.label}</dt>
-              <dd className="min-w-0 break-words text-[13.5px] font-medium text-ink">{f.value}</dd>
+              <dt className="text-[12px] max-sm:text-[13.5px] font-medium text-ink-muted">{f.label}</dt>
+              <dd className="min-w-0 break-words text-[13.5px] max-sm:text-[15px] font-medium text-ink">{f.value}</dd>
             </div>
           ))}
         </dl>
         <div className="flex flex-col gap-3">
-          <h3 className="text-[13px] font-semibold text-ink">{t("superAdmin.llms.form.models", "Models")}</h3>
+          <h3 className="text-[13px] max-sm:text-[14.5px] font-semibold text-ink">{t("superAdmin.llms.form.models", "Models")}</h3>
           {failed ? (
-            <p role="alert" className="text-sm text-status-danger-text">{t("superAdmin.llms.loadFailed", "Could not load the providers.")}</p>
+            <p role="alert" className="text-sm max-sm:text-[15px] text-status-danger-text">{t("superAdmin.llms.loadFailed", "Could not load the providers.")}</p>
           ) : models === null ? (
-            <p className="py-4 text-center text-sm text-ink-muted">{t("superAdmin.llms.form.loading", "Loading models...")}</p>
+            <p className="py-4 text-center text-sm max-sm:text-[15px] text-ink-muted">{t("superAdmin.llms.form.loading", "Loading models...")}</p>
           ) : models.length === 0 ? (
-            <p className="text-sm text-ink-muted">-</p>
+            <p className="text-sm max-sm:text-[15px] text-ink-muted">-</p>
           ) : (
             <ul className="flex flex-col gap-2.5">
               {models.map((m) => (
                 <li key={m.id} className="flex flex-col gap-1 rounded-2xl border border-white bg-white/60 p-3">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="min-w-0 truncate font-mono text-[13px] font-semibold text-ink">{m.model_code}</span>
+                    <span className="min-w-0 truncate font-mono text-[13px] max-sm:text-[14.5px] font-semibold text-ink">{m.model_code}</span>
                     <Tag tone={m.is_active ? "success" : "muted"}>{m.is_active ? t("common.on", "On") : t("common.off", "Off")}</Tag>
                   </div>
-                  {m.display_name && m.display_name !== m.model_code && <span className="text-[12.5px] text-ink">{m.display_name}</span>}
-                  <span className="break-all font-mono text-[12px] text-ink-muted">{m.api_base_url}</span>
+                  {m.display_name && m.display_name !== m.model_code && <span className="text-[12.5px] max-sm:text-[14px] text-ink">{m.display_name}</span>}
+                  <span className="break-all font-mono text-[12px] max-sm:text-[13.5px] text-ink-muted">{m.api_base_url}</span>
                 </li>
               ))}
             </ul>

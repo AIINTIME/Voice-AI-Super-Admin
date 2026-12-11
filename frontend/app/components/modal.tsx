@@ -117,13 +117,13 @@ export function Modal({
             width
           )}
         >
-          <div className="flex shrink-0 items-start justify-between gap-4 border-b border-ink/10 px-6 py-3.5">
+          <div className="flex shrink-0 items-start justify-between gap-4 border-b border-ink/10 px-6 py-3.5 max-sm:px-4 max-sm:py-4">
             <div className="min-w-0">
-              <h2 id={titleId} className="text-[18px] font-bold tracking-[-0.015em] text-ink">
+              <h2 id={titleId} className="text-[18px] max-sm:text-[21px] font-bold tracking-[-0.015em] text-ink">
                 {title}
               </h2>
               {description && (
-                <p id={descId} className="mt-0.5 text-[13px] leading-snug text-ink-muted">
+                <p id={descId} className="mt-0.5 text-[13px] max-sm:text-[14.5px] leading-snug text-ink-muted">
                   {description}
                 </p>
               )}
@@ -132,13 +132,13 @@ export function Modal({
               type="button"
               onClick={onClose}
               aria-label={t("ui.drawer.close", "Close")}
-              className="shrink-0 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
+              className="shrink-0 rounded-lg p-1.5 max-sm:p-2 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
             >
-              <X size={18} />
+              <X size={18} className="max-sm:h-5 max-sm:w-5" />
             </button>
           </div>
-          <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 py-4">{children}</div>
-          {footer && <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-ink/10 px-6 py-3">{footer}</div>}
+          <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 py-4 max-sm:px-4">{children}</div>
+          {footer && <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-ink/10 px-6 py-3 max-sm:px-4 max-sm:py-3.5">{footer}</div>}
         </div>
       </div>
     </Portal>

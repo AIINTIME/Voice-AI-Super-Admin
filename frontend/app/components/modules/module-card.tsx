@@ -158,8 +158,12 @@ export function ModuleCard({
           </div>
         </div>
         <div className="flex min-h-[2.125rem] w-full min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <StatePill on={checked} />
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2.5">
+          {/* Phone: the state on the left and the Edit or View level and the switch on the right, the same on every card. The "N available"
+              button of a module with sub-pages drops to its own line below, so it never pushes those controls onto a second line. */}
+          <span className="max-sm:order-1 max-sm:mr-auto">
+            <StatePill on={checked} />
+          </span>
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2.5 max-sm:contents">
             {expandable && (
               <button
                 type="button"
@@ -167,14 +171,17 @@ export function ModuleCard({
                 aria-controls={panelId}
                 aria-label={`${name}: ${available} ${t("superAdmin.modules.available", "available")}`}
                 onClick={onExpand}
-                className="inline-flex items-center gap-1.5 rounded-full bg-accent-orange-100 px-2.5 py-1 text-[12px] font-semibold text-accent-orange-700 transition-colors hover:bg-accent-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-orange-500/50"
+                className="inline-flex items-center gap-1.5 max-sm:order-4 rounded-full bg-accent-orange-100 px-2.5 py-1 text-[12px] font-semibold text-accent-orange-700 transition-colors hover:bg-accent-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-orange-500/50"
               >
                 {available} {t("superAdmin.modules.available", "available")}
                 <ChevronDown size={14} aria-hidden="true" className={cn("transition-transform motion-reduce:transition-none", isOpen && "rotate-180")} />
               </button>
             )}
-            {level}
-            <ToggleSwitch checked={checked} onChange={onChange} label={name} disabled={disabled} title={disabled ? lockedHint : undefined} />
+            {expandable && <span aria-hidden="true" className="hidden h-0 basis-full max-sm:order-3 max-sm:block" />}
+            <span className="contents max-sm:order-2 max-sm:flex max-sm:items-center max-sm:gap-2.5">
+              {level}
+              <ToggleSwitch checked={checked} onChange={onChange} label={name} disabled={disabled} title={disabled ? lockedHint : undefined} />
+            </span>
           </div>
         </div>
       </div>

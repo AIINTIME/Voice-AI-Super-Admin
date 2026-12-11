@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import type { LucideIcon } from "lucide-react";
+import { useId, useMemo, useRef, useState } from "react";
+import { ChevronDown, type LucideIcon } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
 import { Tag, ToggleSwitch } from "@/app/components/agent-studio/controls";
@@ -71,6 +71,9 @@ export function ModelProviders({
 
   const [pickedName, setPickedName] = useState(providers[0]?.name ?? "");
   const modelListRef = useRef<HTMLUListElement>(null);
+  // Phones: each provider is a row that opens in place to show its models. One open at a time, all closed to start.
+  const [openName, setOpenName] = useState<string | null>(null);
+  const panelId = useId();
   const active = providers.find((p) => p.name === pickedName) ?? providers[0];
 
   const isOn = (id: string) => enabled[id] ?? false;
@@ -92,8 +95,110 @@ export function ModelProviders({
 
   // As tall as the picked provider's models need, up to a limit (and at least 11rem), so a provider with two models does not leave a tall empty box.
   // The provider list takes its height from that box and scrolls inside it.
+  // One provider switch, for the phone list below. On gives the tenant the provider only; Off also switches all of its models off.
+  const setProviderOn = (provider: Provider, next: boolean) => {
+    providerSwitch?.onChange(provider.name, next);
+    if (!next) onChange({ ...enabled, ...Object.fromEntries(provider.models.map((m) => [m.id, false])) });
+  };
+
   return (
-    <div className="grid min-w-0 gap-4 md:min-h-[11rem] md:max-h-[clamp(14rem,36dvh,20rem)] md:grid-cols-[300px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
+    <>
+    {/* Phones and small tablets: the providers as a list; a tap opens one in place and shows its models. */}
+    <ul aria-label={t("superAdmin.agentStudio.providers.label", "Providers")} className="flex min-w-0 flex-col gap-2 md:hidden">
+      {providers.map((provider, index) => {
+        const on = countOn(provider.models);
+        const total = provider.models.length;
+        const open = openName === provider.name;
+        const providerOn = providerSwitch?.checked(provider.name) ?? false;
+        const blockedAll = !allowNone && totalOn - on === 0;
+        const tone = on === total ? "success" : on === 0 ? "danger" : "warning";
+        const id = `${panelId}-${index}`;
+        return (
+          <li key={provider.name} className={cn("min-w-0 overflow-hidden rounded-2xl border transition-[border-color,box-shadow,background-color] duration-200", open ? "border-accent-violet-500/50 bg-white shadow-[0_8px_20px_rgba(41,123,85,0.12)]" : "border-white bg-white/60")}>
+            <div className="flex items-center gap-2 pr-1">
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={id}
+                onClick={() => setOpenName(open ? null : provider.name)}
+                className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-violet-500"
+              >
+                <ProviderMark name={provider.name} faded={on === 0} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold text-ink">{provider.name}</span>
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-ink-muted">
+                    {total} {total === 1 ? t("superAdmin.agentStudio.providers.model", "model") : t("superAdmin.agentStudio.providers.models", "models")}
+                    {/* With a provider switch the count sits beside the model count; without one it keeps the badge on the right. */}
+                    {providerSwitch && <Tag tone={tone}>{on}/{total}</Tag>}
+                  </span>
+                </span>
+              </button>
+              {providerSwitch ? (
+                <ToggleSwitch
+                  checked={providerOn}
+                  disabled={locked || (!providerOn && providerSwitch.disabled(provider.name))}
+                  title={locked ? lockedHint : providerSwitch.hint(provider.name)}
+                  label={`${provider.name}: ${switchText(providerOn)}`}
+                  onChange={(next) => setProviderOn(provider, next)}
+                />
+              ) : (
+                <Tag size="lg" tone={tone}>
+                  {on}/{total}
+                </Tag>
+              )}
+              <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => setOpenName(open ? null : provider.name)} className="flex h-10 w-9 shrink-0 items-center justify-center rounded-full text-ink-muted">
+                <ChevronDown size={18} strokeWidth={2.2} className={cn("transition-transform duration-200", open && "rotate-180")} />
+              </button>
+            </div>
+            {open && (
+              <div id={id} className="flex flex-col gap-2 border-t border-ink/10 px-2.5 pb-2.5 pt-2.5">
+                {providerSwitch ? (
+                  !locked && !providerOn && providerSwitch.hint(provider.name) && <p className="px-1 text-[13px] leading-snug text-ink-muted">{providerSwitch.hint(provider.name)}</p>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" className={cn(smallBtn, "py-2 text-[13.5px]")} disabled={locked || provider.models.every((m) => isOn(m.id) || m.unavailable)} onClick={() => setMany(provider.models, true)}>
+                      {t("superAdmin.agentStudio.providers.enableAll", "Enable all")}
+                    </button>
+                    <button
+                      type="button"
+                      className={cn(smallBtn, "py-2 text-[13.5px]")}
+                      disabled={locked || on === 0 || blockedAll}
+                      title={locked ? lockedHint : blockedAll ? lastOne : undefined}
+                      onClick={() => setMany(provider.models, false)}
+                    >
+                      {t("superAdmin.agentStudio.providers.disableAll", "Disable all")}
+                    </button>
+                  </div>
+                )}
+                <ul aria-label={`${provider.name} ${t("superAdmin.agentStudio.providers.models", "models")}`} className="flex flex-col gap-1.5">
+                  {provider.models.map((model) => {
+                    const modelOn = isOn(model.id);
+                    const blocked = !!model.unavailable && !modelOn;
+                    return (
+                      <SwitchRow
+                        key={model.id}
+                        tile
+                        nested
+                        oneLine
+                        icon={rowIcon}
+                        name={model.name}
+                        checked={modelOn}
+                        disabled={locked || blocked || (!allowNone && modelOn && totalOn === 1)}
+                        lockedHint={locked ? lockedHint : blocked ? model.unavailableHint : lastOne}
+                        onChange={(next) => onChange({ ...enabled, [model.id]: next })}
+                      />
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+
+    {/* From md up: providers on the left, the picked provider's models on the right. */}
+    <div className="hidden min-w-0 gap-4 md:grid md:min-h-[11rem] md:max-h-[clamp(14rem,36dvh,20rem)] md:grid-cols-[300px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
       {/* Providers */}
       <nav
         aria-label={t("superAdmin.agentStudio.providers.label", "Providers")}
@@ -222,5 +327,6 @@ export function ModelProviders({
         </ul>
       </div>
     </div>
+    </>
   );
 }

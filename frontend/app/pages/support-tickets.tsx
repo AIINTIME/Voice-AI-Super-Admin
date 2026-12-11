@@ -1,24 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpDown, Calendar, Eye, EyeClosed, Headset, Search } from "lucide-react";
+import { Eye, EyeClosed, Headset } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
-import { DateRangePicker } from "@/app/components/founder/date-range-picker";
-import { FilterSelect } from "@/app/components/founder/ui";
 import { TopBar } from "@/app/components/layout/top-bar";
 import { DEFAULT_PAGE_SIZE, PaginationBar } from "@/app/components/ui/pagination-bar";
 import { TENANT_DB_STATUS_LABEL, listTenants, type Tenant, type TenantDbStatus } from "@/app/components/tenants/tenant-api";
 import { TenantSwitcher, type SwitcherItem } from "@/app/components/tenants/tenant-switcher";
 import { InProgressCard, PriorityCard, ResolvedCard, TotalCard } from "@/app/components/support/ticket-kpis";
 import { TicketDrawer } from "@/app/components/support/ticket-drawer";
+import { NO_DATE, TicketFilterBar } from "@/app/components/support/ticket-filters";
 import { CategoryPill, PriorityPill, StatusPill } from "@/app/components/support/ticket-pills";
 import {
-  CATEGORIES, CATEGORY_LABEL, PRIORITIES, PRIORITY_LABEL, STATUSES, STATUS_LABEL, categoryKey, categoryLabel, changeTicket, formatWhen, getTicket, isoDay, listTickets, sendChat,
+  categoryKey, categoryLabel, changeTicket, formatWhen, getTicket, isoDay, listTickets, sendChat,
   type TicketDetail, type TicketPriority, type TicketRow, type TicketStatus,
 } from "@/app/components/support/ticket-api";
 
-const NO_DATE = "Select Date";
 /** New tickets arrive from the tenant app while this page is open, so the list is read again this often. */
 const REFRESH_MS = 60_000;
 
@@ -69,6 +67,18 @@ export default function SupportTicketsPage() {
   const [range, setRange] = useState<string>(NO_DATE);
   const [days, setDays] = useState<{ start: Date; end: Date } | null>(null);
   const [sort, setSort] = useState<"latest" | "oldest">("latest");
+  // How many filters are on (shown on the Filters button on a phone). The sort order is a choice, not a filter. rangeKey restarts the date picker, which keeps its own selection.
+  const [rangeKey, setRangeKey] = useState(0);
+  const activeFilters = [query.trim() !== "", status !== "all", priority !== "all", category !== "all", days !== null].filter(Boolean).length;
+  const clearFilters = () => {
+    setQuery("");
+    setStatus("all");
+    setPriority("all");
+    setCategory("all");
+    setRange(NO_DATE);
+    setDays(null);
+    setRangeKey((k) => k + 1);
+  };
   // The table grows with its rows. The page's one scroll box (under the title card) scrolls them, so there is no second scrollbar.
 
   // The tickets and the tenants. The first read shows its error; a later silent reload keeps what is on screen if it fails.
@@ -169,7 +179,7 @@ export default function SupportTicketsPage() {
   };
 
   // Paging is done here: the list is read in one go. The page goes back to 1 whenever a filter, the search or the sort changes, because the saved page belongs to one set of filters.
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const pageSize = DEFAULT_PAGE_SIZE;
   const [paging, setPaging] = useState({ sig: "", page: 1 });
   const cardRef = useRef<HTMLElement | null>(null);
   const filterSig = [query, tenant, priority, category, status, range, sort, pageSize].join("|");
@@ -213,62 +223,17 @@ export default function SupportTicketsPage() {
           <div>
             {/* List */}
             <section ref={cardRef} aria-label={t("support.tickets.list", "Tickets")} className="tk-card flex min-w-0 flex-col overflow-clip rounded-[22px] bg-[#FAFDFB] shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]">
-              {/* Fixed: the filters stay at the top of the card. On a phone or a short window they get their own scroll so they never fill the screen. */}
-              <div className="scrollbar-thin flex shrink-0 flex-wrap items-center gap-2.5 px-3 py-3 max-sm:max-h-[24dvh] max-sm:overflow-y-auto sm:gap-3 sm:px-5 sm:py-4 [@media(max-height:640px)]:max-h-[34dvh] [@media(max-height:640px)]:overflow-y-auto">
-                <label className="flex h-11 min-w-[min(100%,12.5rem)] flex-1 items-center gap-2.5 rounded-xl border border-[#BFD9CA] bg-white px-3.5 text-ink-muted transition-shadow focus-within:border-[#1E9E5A] focus-within:shadow-[0_0_0_4px_rgba(30,158,90,0.12)]">
-                  <Search size={17} aria-hidden="true" className="shrink-0" />
-                  <input
-                    type="search"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    aria-label={t("support.tickets.search", "Search tickets")}
-                    placeholder={t("support.tickets.searchPlaceholder", "Search tickets...")}
-                    className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-muted"
-                  />
-                </label>
-                <FilterSelect
-                  label={t("support.tickets.status", "Status")}
-                  value={status}
-                  onChange={setStatus}
-                  options={[{ value: "all", label: "Status: All" }, ...STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))]}
-                  fixedWidth="w-full sm:w-[160px]"
-                  rootClassName="min-w-[9.5rem] flex-1 sm:flex-none"
-                  toneClass="border-[#BFD9CA] bg-white text-ink"
+              {/* Fixed: the filters stay at the top of the card, laid out like Audit Logs. On a phone only the search shows, and the Filters button opens the rest. */}
+              <div className="scrollbar-thin shrink-0 border-b border-ink/10 pb-1.5 max-sm:max-h-[28dvh] max-sm:overflow-y-auto [@media(max-height:640px)]:max-h-[40dvh] [@media(max-height:640px)]:overflow-y-auto">
+                <TicketFilterBar
+                  query={query} onQuery={setQuery}
+                  status={status} onStatus={setStatus}
+                  priority={priority} onPriority={setPriority}
+                  category={category} onCategory={setCategory}
+                  sort={sort} onSort={setSort}
+                  range={range} onRange={setRange} onDays={setDays} rangeKey={rangeKey}
+                  count={activeFilters} onClear={clearFilters}
                 />
-                <FilterSelect
-                  label={t("support.tickets.priority", "Priority")}
-                  value={priority}
-                  onChange={setPriority}
-                  options={[{ value: "all", label: "Priority: All" }, ...PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABEL[p] }))]}
-                  fixedWidth="w-full sm:w-[160px]"
-                  rootClassName="min-w-[9.5rem] flex-1 sm:flex-none"
-                  toneClass="border-[#BFD9CA] bg-white text-ink"
-                />
-                <FilterSelect
-                  label={t("support.tickets.category", "Category")}
-                  value={category}
-                  onChange={setCategory}
-                  options={[{ value: "all", label: "Category: All" }, ...CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))]}
-                  fixedWidth="w-full sm:w-[190px]"
-                  rootClassName="min-w-[9.5rem] flex-1 sm:flex-none"
-                  toneClass="border-[#BFD9CA] bg-white text-ink"
-                />
-                <FilterSelect
-                  label={t("support.tickets.sort", "Sort by date")}
-                  value={sort}
-                  onChange={(v) => {
-                    setSort(v as "latest" | "oldest");
-                  }}
-                  options={[
-                    { value: "latest", label: t("support.tickets.sort.latest", "Latest to Oldest") },
-                    { value: "oldest", label: t("support.tickets.sort.oldest", "Oldest to Latest") },
-                  ]}
-                  icon={<ArrowUpDown size={16} className="text-[#1E9E5A]" aria-hidden="true" />}
-                  fixedWidth="w-full sm:w-[205px]"
-                  rootClassName="min-w-[9.5rem] flex-1 sm:flex-none"
-                  toneClass="border-[#BFD9CA] bg-white text-ink"
-                />
-                <DateRangePicker label={t("support.tickets.range", "Date range")} value={range} onChange={setRange} onRange={setDays} defaultValue={NO_DATE} className="!border-[#BFD9CA] w-full min-w-0 sm:w-fit sm:min-w-[240px]" rootClassName="w-full sm:w-auto sm:flex-none" icon={<Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />} />
               </div>
 
               {/* The rows scroll here, inside the card. The column headings stay at the top of this box, so they line up with the rows. */}
@@ -308,7 +273,7 @@ export default function SupportTicketsPage() {
                           <td className="px-3 py-3.5"><PriorityPill priority={x.priority} /></td>
                           <td className="px-3 py-3.5 text-ink-muted"><span className="block truncate" title={formatWhen(x.date_created)}>{formatWhen(x.date_created)}</span></td>
                           <td className="px-3 py-2.5 text-center">
-                            {/* Same button as View on Manage Tenants: the eye stays closed until the pointer or keyboard focus reaches it. */}
+                            {/* Same button as View on Manage Tenants: the eye stays closed until the pointer or keyboard focus reaches it (open at all times on a touch screen). In the stacked card layout it is a compact green pill (see styles.css). */}
                             <button
                               type="button"
                               onClick={() => void openTicket(x.ticket_id)}
@@ -316,8 +281,8 @@ export default function SupportTicketsPage() {
                               className="group inline-flex h-10 items-center gap-2 rounded-xl border border-accent-violet-500/25 bg-white/60 px-4 text-[13.5px] font-semibold text-[#345746] transition-all duration-200 hover:-translate-y-px hover:border-accent-violet-500 focus-visible:-translate-y-px [@media(pointer:coarse)]:h-11"
                             >
                               <span className="relative h-4 w-4 shrink-0" aria-hidden="true">
-                                <EyeClosed size={16} className="absolute inset-0 transition-opacity duration-200 group-hover:opacity-0 group-focus-visible:opacity-0" />
-                                <Eye size={16} className="absolute inset-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100" />
+                                <EyeClosed size={16} className="absolute inset-0 transition-opacity duration-200 group-hover:opacity-0 group-focus-visible:opacity-0 [@media(pointer:coarse)]:hidden" />
+                                <Eye size={16} className="absolute inset-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100" />
                               </span>
                               {t("support.tickets.view", "View")}
                             </button>
@@ -350,9 +315,6 @@ export default function SupportTicketsPage() {
                     page={current}
                     pageSize={pageSize}
                     onPage={goTo}
-                    onPageSize={(n) => {
-                      setPageSize(n);
-                    }}
                     noun={t("support.tickets.tickets", "tickets")}
                     label={t("support.tickets.pagination", "Ticket pages")}
                   />

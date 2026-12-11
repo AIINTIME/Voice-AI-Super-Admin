@@ -47,7 +47,7 @@ export function PermissionActions({
       </span>
       <BlueButton
         variant="outline"
-        className="h-[52px] rounded-2xl px-5 max-sm:min-w-0 max-sm:justify-center max-sm:gap-1.5 max-sm:whitespace-nowrap max-sm:px-2 max-sm:text-[12.5px]"
+        className="h-[52px] rounded-2xl px-5 max-sm:rounded-xl max-sm:min-w-0 max-sm:justify-center max-sm:gap-1.5 max-sm:whitespace-nowrap max-sm:px-2 max-sm:text-[12.5px]"
         onClick={onReset}
         disabled={disabled || atDefaults}
         title={resetHint ?? t("superAdmin.permissions.resetHint", "Put every setting back to the platform default")}
@@ -55,7 +55,7 @@ export function PermissionActions({
         <RotateCcw size={15} className="shrink-0 max-[359px]:hidden" />
         {resetLabel ?? t("superAdmin.permissions.reset", "Reset to defaults")}
       </BlueButton>
-      <BlueButton onClick={onSave} disabled={disabled || !dirty} className="h-[52px] rounded-2xl px-5 max-sm:min-w-0 max-sm:justify-center max-sm:gap-1.5 max-sm:whitespace-nowrap max-sm:px-2 max-sm:text-[12.5px]">
+      <BlueButton onClick={onSave} disabled={disabled || !dirty} className="h-[52px] rounded-2xl px-5 max-sm:rounded-xl max-sm:min-w-0 max-sm:justify-center max-sm:gap-1.5 max-sm:whitespace-nowrap max-sm:px-2 max-sm:text-[12.5px]">
         <Save size={15} className="shrink-0 max-[359px]:hidden" />
         {t("superAdmin.permissions.save", "Save changes")}
       </BlueButton>

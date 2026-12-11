@@ -80,17 +80,17 @@ export function LlmDeleteDialog({
       }
     >
       <div className="flex flex-col gap-4">
-        <p className="flex items-start gap-2.5 rounded-xl bg-status-danger-bg px-3.5 py-3 text-[13px] leading-snug text-status-danger-text">
+        <p className="flex items-start gap-2.5 rounded-xl bg-status-danger-bg px-3.5 py-3 text-[13px] max-sm:text-[16px] leading-snug text-status-danger-text">
           <AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
           <span>
             {t("superAdmin.llms.delete.warning", "This cannot be undone. It deletes the provider, its API key, all its models and every tenant's access to them. To get any of it back you must add and allocate it again.")}
           </span>
         </p>
 
-        {!impact && !problem && <p className="text-sm text-ink-muted">{t("superAdmin.llms.delete.loading", "Working out what this removes...")}</p>}
+        {!impact && !problem && <p className="text-sm max-sm:text-[16px] text-ink-muted">{t("superAdmin.llms.delete.loading", "Working out what this removes...")}</p>}
 
         {impact && (
-          <div className="flex flex-col gap-3 text-[13px] leading-snug text-ink">
+          <div className="flex flex-col gap-3 text-[13px] max-sm:text-[16px] leading-snug text-ink">
             <p>
               <span className="font-semibold">{impact.has_credential ? t("superAdmin.llms.delete.key", "The stored API key") : t("superAdmin.llms.delete.noKey", "No API key is stored")}</span>
               {impact.has_credential ? ` ${t("superAdmin.llms.delete.keyGone", "is deleted.")}` : "."}
@@ -102,7 +102,7 @@ export function LlmDeleteDialog({
               {impact.model_codes.length > 0 && (
                 <ul className="mt-1.5 flex flex-wrap gap-1.5">
                   {impact.model_codes.map((code) => (
-                    <li key={code} className="rounded-full bg-ink/10 px-2.5 py-0.5 font-mono text-[11.5px] text-ink">
+                    <li key={code} className="rounded-full bg-ink/10 px-2.5 py-0.5 font-mono text-[11.5px] max-sm:text-[14px] text-ink">
                       {code}
                     </li>
                   ))}
@@ -118,7 +118,7 @@ export function LlmDeleteDialog({
               {impact.tenants.length > 0 && (
                 <ul className="mt-1.5 flex flex-wrap gap-1.5">
                   {impact.tenants.map((tenant) => (
-                    <li key={tenant.id} className="rounded-full bg-status-warning-bg px-2.5 py-0.5 text-[11.5px] font-medium text-status-warning-text">
+                    <li key={tenant.id} className="rounded-full bg-status-warning-bg px-2.5 py-0.5 text-[11.5px] max-sm:text-[14px] font-medium text-status-warning-text">
                       {tenant.name}
                     </li>
                   ))}
@@ -126,7 +126,7 @@ export function LlmDeleteDialog({
               )}
             </div>
             {impact.tenants.length > 0 && !blocked && (
-              <p className="rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px]">
+              <p className="rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px] max-sm:text-[15px]">
                 {t("superAdmin.llms.delete.agents", "Agents of these tenants that use these models will stop working until they are given another model.")}
               </p>
             )}
@@ -134,13 +134,13 @@ export function LlmDeleteDialog({
         )}
 
         {blocked && (
-          <p role="alert" className="rounded-xl bg-status-danger-bg px-3 py-2 text-[12.5px] leading-snug text-status-danger-text">
+          <p role="alert" className="rounded-xl bg-status-danger-bg px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug text-status-danger-text">
             {t("superAdmin.llms.delete.blocked", "This cannot be deleted while tenants still have its models. Remove the models from those tenants first in Studio Controls, or switch the provider off instead.")}
           </p>
         )}
 
         <label className="flex flex-col gap-1.5">
-          <span className="text-[12.5px] font-medium text-ink">
+          <span className="text-[12.5px] max-sm:text-[15px] font-medium text-ink">
             {t("superAdmin.llms.delete.type", "To confirm, type the provider name:")} <span className="font-mono font-semibold">{name}</span>
           </span>
           <input
@@ -151,12 +151,12 @@ export function LlmDeleteDialog({
             autoComplete="off"
             spellCheck={false}
             aria-label={`${t("superAdmin.llms.delete.type", "To confirm, type the provider name:")} ${name}`}
-            className="glass-pill h-10 w-full rounded-xl px-3 text-[13px] text-ink outline-none disabled:opacity-60"
+            className="glass-pill h-10 max-sm:h-12 w-full rounded-xl px-3 text-[13px] max-sm:text-[16px] text-ink outline-none disabled:opacity-60"
           />
         </label>
 
         {problem && (
-          <p role="alert" className="rounded-xl bg-status-danger-bg px-3 py-2 text-[12.5px] leading-snug text-status-danger-text">
+          <p role="alert" className="rounded-xl bg-status-danger-bg px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug text-status-danger-text">
             {problem}
           </p>
         )}

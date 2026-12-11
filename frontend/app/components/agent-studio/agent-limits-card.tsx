@@ -44,7 +44,7 @@ export function AgentLimitsCard({
       )}
       {!config && !error && <LimitsSkeleton label={t("superAdmin.modules.loading", "Loading...")} />}
       {config && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2">
           <LimitControl
             label={t("superAdmin.agentStudio.agentConfig.agents", "Maximum number of agents")}
             hint={`${t("superAdmin.agentStudio.agentConfig.agentsHint", "Most agents this admin can create.")} ${platformMax} ${config.limits.agents.max}.`}

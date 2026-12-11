@@ -85,13 +85,13 @@ export function LlmProviderRow({
 
   return (
     <li className="px-3 py-3.5 sm:px-4">
-      <div className={`flex flex-wrap items-center gap-x-4 gap-y-2.5 ${LLM_LIST_COLUMNS}`}>
+      <div className={`relative flex flex-wrap items-center gap-x-4 gap-y-2.5 ${LLM_LIST_COLUMNS}`}>
         {/* Provider */}
-        <div className="flex min-w-0 items-center gap-3 max-[1399px]:basis-full">
+        <div className="flex min-w-0 items-center gap-3 max-[1399px]:basis-full max-[1399px]:pr-14">
           <ProviderMark name={name} faded={!provider.is_active} />
           <div className="min-w-0">
-            <p className="truncate text-[14.5px] font-semibold text-ink">{name}</p>
-            <p className="truncate text-[12px] text-ink-muted" title={provider.model_urls.join(", ")}>
+            <p className="truncate text-[14.5px] max-sm:text-[15.5px] font-semibold text-ink">{name}</p>
+            <p className="truncate text-[12px] max-sm:text-[13.5px] text-ink-muted" title={provider.model_urls.join(", ")}>
               {provider.model_urls.length === 0
                 ? t("superAdmin.llms.noUrlYet", "No URL yet")
                 : provider.model_urls.length === 1
@@ -102,7 +102,7 @@ export function LlmProviderRow({
         </div>
 
         {/* Models */}
-        <p className="text-center text-[13px] text-ink">
+        <p className="text-center text-[13px] max-sm:text-[14.5px] text-ink">
           <span className="min-[1400px]:hidden text-ink-muted">{t("superAdmin.llms.col.models", "Models")}: </span>
           {modelCount}
         </p>
@@ -121,7 +121,7 @@ export function LlmProviderRow({
         </div>
 
         {/* Last checked */}
-        <p className="min-w-0 truncate text-[12.5px] text-ink-muted">
+        <p className="min-w-0 truncate text-[12.5px] max-sm:text-[14px] text-ink-muted max-sm:basis-full">
           {provider.has_credential
             ? provider.last_validated_at
               ? `${t("superAdmin.llms.validatedAt", "Last checked")} ${when(provider.last_validated_at)}`
@@ -130,7 +130,8 @@ export function LlmProviderRow({
         </p>
 
         {/* On or off. Needs a key to go on. Off is always allowed. */}
-        <div className="flex items-center justify-center">
+        {/* Stacked layout: the switch sits in the top-right corner of the card, level with the provider name. */}
+        <div className="flex items-center justify-center max-[1399px]:absolute max-[1399px]:right-0 max-[1399px]:top-1.5">
           <ToggleSwitch
             checked={provider.is_active}
             onChange={(next) => (next ? void setStatus(true) : setConfirmOff(true))}
@@ -141,12 +142,12 @@ export function LlmProviderRow({
         </div>
 
         {/* Edit the provider, its models and its key */}
-        <div className="flex flex-wrap items-center justify-end gap-2 max-[1399px]:ml-auto">
+        <div className="flex flex-wrap items-center justify-end gap-2 max-[1399px]:ml-auto max-sm:ml-0 max-sm:grid max-sm:basis-full max-sm:grid-cols-2 max-sm:border-t max-sm:border-ink/10 max-sm:pt-3">
           <button
             type="button"
             onClick={onView}
             aria-label={`${t("superAdmin.tenants.view", "View")} ${name}`}
-            className="group flex h-9 items-center gap-2 [@media(pointer:coarse)]:h-11 rounded-xl border border-accent-violet-500/25 bg-white/60 px-3.5 max-sm:px-3 text-[13px] font-semibold text-[#345746] transition-all duration-200 hover:-translate-y-px hover:border-accent-violet-500 focus-visible:-translate-y-px"
+            className="group flex h-9 items-center gap-2 max-sm:justify-center [@media(pointer:coarse)]:h-11 rounded-xl border border-accent-violet-500/25 bg-white/60 px-3.5 max-sm:px-3 text-[13px] max-sm:text-[14.5px] font-semibold text-[#345746] transition-all duration-200 hover:-translate-y-px hover:border-accent-violet-500 focus-visible:-translate-y-px"
           >
             {/* Eye stays closed until the pointer or keyboard focus reaches the button. */}
             <span className="relative h-4 w-4 shrink-0" aria-hidden="true">
@@ -155,7 +156,7 @@ export function LlmProviderRow({
             </span>
             {t("superAdmin.tenants.view", "View")}
           </button>
-          <BlueButton variant="danger" onClick={onDelete} className="h-9 px-3.5 text-[13px] max-sm:px-3 [@media(pointer:coarse)]:h-11" title={t("superAdmin.llms.deleteHint", "Delete the provider, its key and its models for good")}>
+          <BlueButton variant="danger" onClick={onDelete} className="h-9 px-3.5 text-[13px] max-sm:text-[14.5px] max-sm:justify-center max-sm:px-3 [@media(pointer:coarse)]:h-11" title={t("superAdmin.llms.deleteHint", "Delete the provider, its key and its models for good")}>
             <Trash2 size={14} aria-hidden="true" />
             {t("superAdmin.llms.deleteButton", "Delete")}
           </BlueButton>
@@ -184,7 +185,7 @@ export function LlmProviderRow({
           </>
         }
       >
-        <p className="text-[13.5px] leading-snug text-ink">
+        <p className="text-[13.5px] max-sm:text-[15px] leading-snug text-ink">
           {t("superAdmin.llms.offBody", "Every model of this provider becomes unavailable to every tenant at once. The key, the models and the tenant choices are kept, and come back when you switch it on again.")}
         </p>
       </Modal>

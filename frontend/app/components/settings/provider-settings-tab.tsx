@@ -91,7 +91,7 @@ export function ProviderSettingsTab({
   return (
     <div className="flex flex-col gap-4">
       {sample && (
-        <p role="note" className="flex items-start gap-2.5 rounded-2xl border border-status-warning/30 bg-status-warning-bg/70 px-4 py-3 text-[13px] leading-snug text-ink">
+        <p role="note" className="flex items-start gap-2.5 rounded-2xl border border-status-warning/30 bg-status-warning-bg/70 px-4 py-3 text-[13px] max-sm:text-[14.5px] leading-snug text-ink">
           <FlaskConical size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-status-warning-text" />
           <span>
             {t(
@@ -102,20 +102,20 @@ export function ProviderSettingsTab({
         </p>
       )}
       {error && (
-        <p role="alert" className="rounded-2xl border border-status-danger/30 bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">
+        <p role="alert" className="rounded-2xl border border-status-danger/30 bg-status-danger-bg px-4 py-3 text-[13px] max-sm:text-[14.5px] text-status-danger-text">
           {error}
         </p>
       )}
       {providers === null ? (
-        !error && <p className="py-12 text-center text-sm text-ink-muted">{t("superAdmin.modules.loading", "Loading...")}</p>
+        !error && <p className="py-12 text-center text-sm max-sm:text-[15px] text-ink-muted">{t("superAdmin.modules.loading", "Loading...")}</p>
       ) : providers.length === 0 ? (
-        <p className="py-12 text-center text-sm text-ink-muted">{t(`superAdmin.llms.none.${kind}`, copy.empty)}</p>
+        <p className="py-12 text-center text-sm max-sm:text-[15px] text-ink-muted">{t(`superAdmin.llms.none.${kind}`, copy.empty)}</p>
       ) : (
         <div ref={cardRef} style={{ "--card-h": `${cardHeight}px` } as CSSProperties} className="flex flex-col min-[1400px]:h-[var(--card-h)] overflow-hidden rounded-2xl border border-white bg-white/70 shadow-[0_6px_18px_rgba(41,123,85,0.07)]">
           {/* Column labels, above the scroll area so the scrollbar starts below them. Shown from 1400px up (see LLM_LIST_COLUMNS); below that each row labels itself.
               The wrapper has an invisible twin of the list's scrollbar (scrollbar-ghost), so both have the same width for their columns. */}
           <div className="scrollbar-visible scrollbar-ghost hidden shrink-0 overflow-y-scroll overflow-x-hidden border-b border-ink/10 bg-white/50 min-[1400px]:block">
-            <div aria-hidden="true" className={cn("px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted", LLM_LIST_COLUMNS)}>
+            <div aria-hidden="true" className={cn("px-4 py-2.5 text-[11px] max-sm:text-[12.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted", LLM_LIST_COLUMNS)}>
               <span>{t("superAdmin.llms.col.provider", "Provider")}</span>
               <span className="text-center">{t("superAdmin.llms.col.models", "Models")}</span>
               <span className="text-center">{t("superAdmin.llms.col.key", "API key")}</span>

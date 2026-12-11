@@ -99,9 +99,10 @@ export function SuperAdminSidebar() {
       className={cn(
         "glass-sidebar flex shrink-0 flex-col px-3 pb-3 pt-4",
         drawerMode
-          ? // Drawer: fixed over the page, never in the layout. 100dvh so the browser bars of a phone do not hide its bottom.
-            "fixed bottom-3 left-3 top-3 z-[60] w-[min(280px,calc(100vw-24px))] !bg-[rgba(246,251,248,0.97)] shadow-glass-lg transition-[transform,visibility] duration-300 ease-soft " +
-            (drawerOpen ? "visible translate-x-0" : "invisible -translate-x-[calc(100%+24px)]")
+          ? // Drawer: a full-height panel fixed to the left edge, rounded on the right only, over the page and never in the layout.
+            // Top and bottom follow the phone safe areas so the logo and the last item are not hidden by a notch or the home bar.
+            "fixed inset-y-0 left-0 z-[60] w-[min(288px,calc(100vw-48px))] !rounded-l-none !rounded-r-[28px] !border-l-0 !bg-[linear-gradient(172deg,rgba(255,255,255,0.99),rgba(240,249,244,0.97))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pt-[max(1rem,env(safe-area-inset-top))] shadow-[0_0_48px_rgba(15,42,29,0.22)] transition-[transform,visibility] duration-300 ease-soft " +
+            (drawerOpen ? "visible translate-x-0" : "invisible -translate-x-[calc(100%+48px)]")
           : cn("sticky top-3 z-20 my-3 ml-3 h-[calc(100vh-24px)] self-start transition-[width] duration-300 ease-soft", collapsed ? "w-[76px]" : "w-[252px]")
       )}
     >
@@ -128,7 +129,7 @@ export function SuperAdminSidebar() {
         {sections.map((group) => (
           <div key={group.title} className="flex flex-col gap-0.5">
             {!collapsed && (
-              <p className="px-3 pb-1 pt-3 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">{group.title}</p>
+              <p className={cn("px-3 pb-1 pt-3 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted", drawerMode && "pt-3.5 text-[10px] tracking-[0.14em] text-[#2f7f5b]")}>{group.title}</p>
             )}
             <ul className="flex flex-col gap-0.5">
               {group.items.map(({ label, href, icon: Icon }) => {
@@ -140,9 +141,9 @@ export function SuperAdminSidebar() {
                       title={collapsed ? label : undefined}
                       aria-label={label}
                       aria-current={active ? "page" : undefined}
-                      className={cn("nav-item", collapsed && "justify-center !px-0 !py-[11px]", drawerMode && "!py-[11px]", active && "is-active")}
+                      className={cn("nav-item", collapsed && "justify-center !px-0 !py-[11px]", drawerMode && "!rounded-xl !py-[10px] !text-[13.5px]", drawerMode && active && "!shadow-[0_4px_12px_rgba(41,123,85,0.14),inset_0_1px_0_#fff]", active && "is-active")}
                     >
-                      <Icon size={19} strokeWidth={1.9} className={cn(active && "text-accent-violet-500")} />
+                      <Icon size={drawerMode ? 18 : 19} strokeWidth={1.9} className={cn(active && "text-accent-violet-500")} />
                       {!collapsed && <span className="flex-1 truncate">{label}</span>}
                     </Link>
                   </li>

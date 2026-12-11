@@ -55,7 +55,7 @@ export function TokenAllocationControl({
   return (
     <div
       className={cn(
-        "flex h-10 max-sm:h-[60px] [@media(pointer:coarse)]:h-[60px] sm:[@media(pointer:coarse)]:h-[52px] items-stretch overflow-hidden rounded-xl border shadow-[0_4px_14px_rgba(41,123,85,0.08)] transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]",
+        "flex h-10 max-sm:h-10 [@media(pointer:coarse)]:h-11 sm:[@media(pointer:coarse)]:h-[52px] items-stretch overflow-hidden rounded-xl border shadow-[0_4px_14px_rgba(41,123,85,0.08)] transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]",
         unlimited ? "border-accent-violet-500/30 bg-accent-violet-50" : canEdit ? "border-accent-violet-500/45 bg-white" : "border-ink/10 bg-white"
       )}
     >
@@ -94,7 +94,7 @@ export function TokenAllocationControl({
         <span className="text-[12px] text-ink-muted max-[379px]:hidden">{unit ?? t("superAdmin.tokens.unit", "tokens")}</span>
       </div>
       {/* Keyboard users step with ArrowUp and ArrowDown on the number, so the buttons stay out of the tab order. */}
-      <div className="flex w-9 shrink-0 flex-col max-sm:w-10 divide-y divide-ink/10 border-l border-ink/10">
+      <div className="flex w-9 shrink-0 flex-col divide-y divide-ink/10 border-l border-ink/10">
         <button
           type="button"
           tabIndex={-1}

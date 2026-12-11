@@ -7,10 +7,11 @@ import { AuditDrawer } from "@/app/components/audit/audit-drawer";
 import { AuditFilterBar } from "@/app/components/audit/audit-filters";
 import { AuditTable } from "@/app/components/audit/audit-table";
 import { exportAuditLog, getAuditMeta, listAuditLogs, verifyAuditLog, type AuditMeta, type AuditRow, type AuditVerify } from "@/app/components/audit/audit-api";
-import { EMPTY_FILTERS, filtersQuery, pageRange, verifyMessage, type AuditFilters } from "@/app/components/audit/audit-view";
+import { EMPTY_FILTERS, filtersQuery, verifyMessage, type AuditFilters } from "@/app/components/audit/audit-view";
 import { TopBar } from "@/app/components/layout/top-bar";
 import { listTenants, type Tenant } from "@/app/components/tenants/tenant-api";
 import { BlueButton } from "@/app/components/ui/blue-button";
+import { DEFAULT_PAGE_SIZE, PaginationBar } from "@/app/components/ui/pagination-bar";
 
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 const SEARCH_PAUSE_MS = 350;
@@ -46,6 +47,9 @@ export default function AuditLogsPage() {
   const [exporting, setExporting] = useState<"csv" | "json" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  /** The page being looked at, with the question it belongs to: a new question (a filter, a refresh) starts again at page 1. */
+  const [pageAt, setPageAt] = useState<{ key: string; page: number }>({ key: "", page: 1 });
 
   const key = `${filtersQuery(applied)}#${reload}`;
   const loading = result === null || result.key !== key;
@@ -82,14 +86,22 @@ export default function AuditLogsPage() {
     timer.current = window.setTimeout(() => setApplied((a) => ({ ...a, q })), SEARCH_PAUSE_MS);
   };
 
+  const goTo = (next: number) => {
+    setPageAt({ key, page: next });
+    scrollRef.current?.scrollTo({ top: 0 });
+  };
+
+  // The log is read 50 rows at a time and shown 10 to a page. Next on the last page reads the next 50.
   const loadMore = async () => {
     if (!result || !result.hasMore || result.next === null) return;
     const from = result;
+    const nextPage = (pageAt.key === key ? pageAt.page : 1) + 1;
     setLoadingMore(true);
     setNotice(null);
     try {
       const page = await listAuditLogs(applied, from.next);
       setResult((r) => (r && r.key === from.key ? { ...r, items: [...r.items, ...page.items], hasMore: page.has_more, next: page.next_before_seq } : r));
+      if (page.items.length > 0) goTo(nextPage);
     } catch (e) {
       setNotice(messageOf(e, t("superAdmin.audit.loadFailed", "Could not load the audit log.")));
     } finally {
@@ -134,6 +146,9 @@ export default function AuditLogsPage() {
   };
 
   const rows = loading ? [] : (result?.items ?? []);
+  const pageCount = Math.max(1, Math.ceil(rows.length / DEFAULT_PAGE_SIZE));
+  const current = Math.min(pageAt.key === key ? pageAt.page : 1, pageCount);
+  const pageRows = rows.slice((current - 1) * DEFAULT_PAGE_SIZE, current * DEFAULT_PAGE_SIZE);
   const error = !loading && result?.error ? result.error : null;
 
   return (
@@ -196,26 +211,30 @@ export default function AuditLogsPage() {
             </div>
 
             {/* The one scroll box: only the rows move. */}
-            <div className="sa-scroll flex flex-col">
+            <div ref={scrollRef} className="sa-scroll flex flex-col">
             {loading && <p role="status" className="px-5 py-12 text-center text-[14px] text-ink-muted">{t("superAdmin.audit.loading", "Loading the audit log...")}</p>}
             {error && <p role="alert" className="px-5 py-12 text-center text-[14px] font-semibold text-status-danger-text">{error}</p>}
             {!loading && !error && rows.length === 0 && (
               <p className="px-5 py-12 text-center text-[14px] font-semibold text-ink">{t("superAdmin.audit.empty", "No rows match these filters.")}</p>
             )}
-            {rows.length > 0 && <AuditTable rows={rows} meta={meta} onView={setSelected} />}
+            {rows.length > 0 && <AuditTable rows={pageRows} meta={meta} onView={setSelected} />}
             </div>
 
-            {/* Fixed: the row count and "Load older rows" stay at the bottom of the card while the rows scroll. */}
+            {/* Fixed: the count and the page controls stay at the bottom of the card while the rows scroll. Same bar as Support Tickets. */}
             {rows.length > 0 && (
-              <div className="flex shrink-0 items-center justify-between gap-2 rounded-b-[22px] border-t border-ink/10 bg-white/70 px-3 py-2.5 sm:gap-3 text-[13px] text-ink-muted sm:px-5 sm:py-3.5">
-                <span className="min-w-0">
-                  {t("superAdmin.audit.showing", "Showing")} {rows.length} {rows.length === 1 ? t("superAdmin.audit.row", "row") : t("superAdmin.audit.rows", "rows")}, {pageRange(rows)}
-                </span>
-                {result?.hasMore && (
-                  <BlueButton variant="outline" onClick={loadMore} disabled={loadingMore}>
-                    {loadingMore ? t("superAdmin.audit.loadingMore", "Loading...") : t("superAdmin.audit.loadMore", "Load older rows")}
-                  </BlueButton>
-                )}
+              <div className="shrink-0 rounded-b-[22px] border-t border-ink/10 bg-white/70 px-3 py-2.5 sm:px-5 sm:py-3">
+                <PaginationBar
+                  total={rows.length}
+                  totalAll={rows.length}
+                  page={current}
+                  pageSize={DEFAULT_PAGE_SIZE}
+                  onPage={goTo}
+                  more={!!result?.hasMore}
+                  onMore={() => void loadMore()}
+                  busy={loadingMore}
+                  noun={t("superAdmin.audit.rowsNoun", "rows")}
+                  label={t("superAdmin.audit.pagination", "Audit log pages")}
+                />
               </div>
             )}
           </section>

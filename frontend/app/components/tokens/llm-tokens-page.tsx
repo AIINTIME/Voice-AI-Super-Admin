@@ -174,6 +174,7 @@ export function LlmTokensPage({ tabs, panelId, labelledBy }: { tabs: ReactNode; 
         subtitle={t("superAdmin.tokens.subtitle", "Allocate monthly LLM tokens for the selected tenant.")}
         icon={<Coins size={22} strokeWidth={2} />}
         center={picker}
+        rightClassName="w-full sm:w-auto sm:max-w-full sm:shrink-0"
         actions={
           <PermissionActions
             dirty={dirty}

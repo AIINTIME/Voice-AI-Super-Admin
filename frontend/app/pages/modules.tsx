@@ -355,6 +355,7 @@ export default function ModulesPage() {
         subtitle={t("superAdmin.modules.subtitle", "Choose which modules the selected tenant can use.")}
         icon={<Blocks size={22} strokeWidth={2} />}
         center={picker}
+        rightClassName="w-full sm:w-auto sm:max-w-full sm:shrink-0"
         actions={<PermissionActions dirty={dirty} atDefaults={atDefaults} savedThisSession={savedOnce && !dirty} onReset={reset} onSave={requestSave} disabled={locked} />}
       />
       <section ref={area} aria-label={t("superAdmin.modules.label", "Module access")} className="sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4">

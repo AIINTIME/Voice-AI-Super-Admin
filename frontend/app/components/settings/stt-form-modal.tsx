@@ -39,7 +39,7 @@ import {
 import { balanceBodyOf, balanceChanged, balanceDraftOf, balanceProblem, type BalanceDraft } from "@/app/components/settings/provider-balance";
 import { BalanceFields } from "@/app/components/settings/provider-balance-fields";
 
-const INPUT = "glass-pill h-10 w-full rounded-xl px-3 text-[13px] text-ink outline-none disabled:opacity-60";
+const INPUT = "glass-pill h-10 max-sm:h-12 w-full rounded-xl px-3 text-[13px] max-sm:text-[16px] text-ink outline-none disabled:opacity-60";
 
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -47,9 +47,9 @@ const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.mess
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-[12.5px] font-medium text-ink">{label}</span>
+      <span className="text-[12.5px] max-sm:text-[15px] font-medium text-ink">{label}</span>
       {children}
-      {hint && <span className="text-[12px] leading-snug text-ink-muted">{hint}</span>}
+      {hint && <span className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">{hint}</span>}
     </label>
   );
 }
@@ -315,7 +315,7 @@ export function SttFormModal({
                 />
               </Field>
               {reasons[row.key] && (
-                <p role="alert" className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-snug text-status-danger-text">
+                <p role="alert" className="mt-1.5 flex items-start gap-1.5 text-[12px] max-sm:text-[14.5px] leading-snug text-status-danger-text">
                   <AlertTriangle size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
                   <span>{reasons[row.key]}</span>
                 </p>
@@ -336,7 +336,7 @@ export function SttFormModal({
         ))}
       </ul>
       <div>
-        <BlueButton variant="outline" onClick={() => addRow(card)} className="h-9 px-3.5 text-[13px]">
+        <BlueButton variant="outline" onClick={() => addRow(card)} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:w-full max-sm:justify-center">
           <Plus size={14} aria-hidden="true" />
           {t("superAdmin.llms.form.addModel", "Add model")}
         </BlueButton>
@@ -352,7 +352,7 @@ export function SttFormModal({
     return (
       <li key={m.id} className={`flex flex-col gap-3 rounded-2xl border bg-white/50 p-3 ${changed ? "border-status-warning/50" : "border-white"}`}>
         <div className="flex flex-wrap items-center gap-2">
-          <span className={`text-[13px] font-semibold text-ink ${m.model_code === NO_MODEL ? "" : "font-mono"} ${struck ? "line-through opacity-60" : ""}`}>{modelLabel(m)}</span>
+          <span className={`text-[13px] max-sm:text-[16px] font-semibold text-ink ${m.model_code === NO_MODEL ? "" : "font-mono"} ${struck ? "line-through opacity-60" : ""}`}>{modelLabel(m)}</span>
           {d.deleted && !versionGone ? (
             <Tag tone="warning">{t("superAdmin.stt.form.willDelete", "Will be deleted on Save")}</Tag>
           ) : (
@@ -361,7 +361,7 @@ export function SttFormModal({
               {changed && <Tag tone="warning">{t("superAdmin.stt.form.notSaved", "Not saved yet")}</Tag>}
             </>
           )}
-          <span className="ml-auto flex items-center gap-2 text-[12.5px] text-ink-muted">
+          <span className="ml-auto flex items-center gap-2 text-[12.5px] max-sm:text-[15px] text-ink-muted">
             {t("superAdmin.llms.form.enabledLabel", "Enabled")}
             <ToggleSwitch
               checked={d.is_active}
@@ -373,18 +373,18 @@ export function SttFormModal({
           </span>
         </div>
         {!versionGone && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">
             {d.deleted ? (
-              <BlueButton variant="outline" onClick={() => setDraft(m, { ...d, deleted: false })} disabled={busy} className="h-8 px-3 text-[12.5px]">
+              <BlueButton variant="outline" onClick={() => setDraft(m, { ...d, deleted: false })} disabled={busy} className="h-8 px-3 text-[12.5px] max-sm:text-[15px] max-sm:h-10 max-sm:justify-center">
                 <Undo2 size={13} aria-hidden="true" />
                 {t("superAdmin.stt.form.undoDelete", "Keep this model")}
               </BlueButton>
             ) : (
               <>
-                <BlueButton variant="outline" onClick={() => setDraft(m, draftToggleDeprecated(m, d))} disabled={busy} className="h-8 px-3 text-[12.5px]">
+                <BlueButton variant="outline" onClick={() => setDraft(m, draftToggleDeprecated(m, d))} disabled={busy} className="h-8 px-3 text-[12.5px] max-sm:text-[15px] max-sm:h-10 max-sm:justify-center">
                   {d.is_deprecated ? t("superAdmin.stt.form.undeprecate", "Undo deprecate") : t("superAdmin.stt.form.deprecate", "Deprecate")}
                 </BlueButton>
-                <BlueButton variant="danger" onClick={() => setDraft(m, { ...d, deleted: true })} disabled={busy} className="h-8 px-3 text-[12.5px]">
+                <BlueButton variant="danger" onClick={() => setDraft(m, { ...d, deleted: true })} disabled={busy} className="h-8 px-3 text-[12.5px] max-sm:text-[15px] max-sm:h-10 max-sm:justify-center">
                   <Trash2 size={13} aria-hidden="true" />
                   {t("superAdmin.llms.deleteButton", "Delete")}
                 </BlueButton>
@@ -405,18 +405,18 @@ export function SttFormModal({
     return (
       <li key={v.id} className={`flex flex-col gap-4 rounded-2xl border p-4 ${d.deleted ? "border-status-warning/50 bg-white/30" : changed ? "border-status-warning/50 bg-white/40" : "border-white bg-white/40"}`}>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[12.5px] font-semibold text-ink">
+          <span className="text-[12.5px] max-sm:text-[15px] font-semibold text-ink">
             {t("superAdmin.stt.form.versionN", "Version")} {index + 1}
           </span>
           {d.deleted ? <Tag tone="warning">{t("superAdmin.stt.form.versionWillDelete", "Will be deleted on Save, with its models")}</Tag> : changed && <Tag tone="warning">{t("superAdmin.stt.form.notSaved", "Not saved yet")}</Tag>}
           <span className="ml-auto">
             {d.deleted ? (
-              <BlueButton variant="outline" onClick={() => setVersionDraft(v, { ...d, deleted: false })} disabled={busy} className="h-8 px-3 text-[12.5px]">
+              <BlueButton variant="outline" onClick={() => setVersionDraft(v, { ...d, deleted: false })} disabled={busy} className="h-8 px-3 text-[12.5px] max-sm:text-[15px] max-sm:h-10 max-sm:justify-center">
                 <Undo2 size={13} aria-hidden="true" />
                 {t("superAdmin.stt.form.keepVersion", "Keep this version")}
               </BlueButton>
             ) : (
-              <BlueButton variant="danger" onClick={() => setVersionDraft(v, { ...d, deleted: true })} disabled={busy} className="h-8 px-3 text-[12.5px]">
+              <BlueButton variant="danger" onClick={() => setVersionDraft(v, { ...d, deleted: true })} disabled={busy} className="h-8 px-3 text-[12.5px] max-sm:text-[15px] max-sm:h-10 max-sm:justify-center">
                 <Trash2 size={13} aria-hidden="true" />
                 {t("superAdmin.stt.form.deleteVersion", "Delete version")}
               </BlueButton>
@@ -440,14 +440,14 @@ export function SttFormModal({
           </Field>
         </div>
         {codeChanges && !d.deleted && (
-          <p role="status" className="rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px] leading-snug text-ink">
+          <p role="status" className="rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug text-ink">
             {t("superAdmin.stt.form.codeWillChange", "The code changes from")} <span className="font-mono font-semibold">{v.version_code}</span> {t("superAdmin.stt.form.codeTo", "to")}{" "}
             <span className="font-mono font-semibold">{normalizeCode(d.code)}</span> {t("superAdmin.stt.form.codeOnSave", "when you press Save.")}{" "}
             {t("superAdmin.stt.form.codeWarn", "Anything that calls a model by the old code must be told.")}
           </p>
         )}
         {d.deleted ? (
-          <p className="text-[12.5px] leading-snug text-ink-muted">
+          <p className="text-[12.5px] max-sm:text-[15px] leading-snug text-ink-muted">
             {own.length} {own.length === 1 ? t("superAdmin.agentStudio.providers.model", "model") : t("superAdmin.agentStudio.providers.models", "models")}{" "}
             {t("superAdmin.stt.form.goWithVersion", "of this version are deleted with it. A model that a tenant has blocks the delete.")}
           </p>
@@ -455,7 +455,7 @@ export function SttFormModal({
           <>
             {own.length > 0 && (
               <div className="flex flex-col gap-2">
-                <p className="text-[12.5px] font-medium text-ink">{t("superAdmin.stt.form.modelsOfVersion", "Models of this version")}</p>
+                <p className="text-[12.5px] max-sm:text-[15px] font-medium text-ink">{t("superAdmin.stt.form.modelsOfVersion", "Models of this version")}</p>
                 <ul className="flex flex-col gap-3">{own.map((m) => renderModel(m, false))}</ul>
               </div>
             )}
@@ -474,7 +474,7 @@ export function SttFormModal({
     return (
       <li key={card.key} className="flex flex-col gap-4 rounded-2xl border border-white bg-white/40 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[12.5px] font-semibold text-ink">{typedName ? t("superAdmin.stt.form.newVersion", "New version") : t("superAdmin.stt.form.noVersionCard", "Models with no version")}</span>
+          <span className="text-[12.5px] max-sm:text-[15px] font-semibold text-ink">{typedName ? t("superAdmin.stt.form.newVersion", "New version") : t("superAdmin.stt.form.noVersionCard", "Models with no version")}</span>
           <button
             type="button"
             onClick={() => setNewCards((all) => all.filter((c) => c.key !== card.key))}
@@ -542,10 +542,10 @@ export function SttFormModal({
       }
       footer={
         <>
-          <BlueButton variant="outline" onClick={close} disabled={busy}>
+          <BlueButton variant="outline" onClick={close} disabled={busy} className="max-sm:h-11 max-sm:px-5 max-sm:text-[15px]">
             {dirty ? t("superAdmin.llms.form.done", "Done") : t("common.cancel", "Cancel")}
           </BlueButton>
-          <BlueButton onClick={() => void submit()} disabled={busy || loadingModels || !versionsReady}>
+          <BlueButton onClick={() => void submit()} disabled={busy || loadingModels || !versionsReady} className="max-sm:h-11 max-sm:px-5 max-sm:text-[15px]">
             {busy ? t("superAdmin.stt.form.saving", "Saving...") : t("superAdmin.stt.form.save", "Save")}
           </BlueButton>
         </>
@@ -554,7 +554,7 @@ export function SttFormModal({
       <div className="flex flex-col gap-5 px-6 py-5">
         {/* Provider */}
         <fieldset className="flex flex-col gap-3" disabled={busy}>
-          {!(mode === "add" && !saved) && <legend className="mb-1 text-[13px] font-semibold text-ink">{t("superAdmin.llms.form.provider", "Provider")}</legend>}
+          {!(mode === "add" && !saved) && <legend className="mb-1 text-[13px] max-sm:text-[16px] font-semibold text-ink">{t("superAdmin.llms.form.provider", "Provider")}</legend>}
           {mode === "add" && !saved ? (
             <Field label={t("superAdmin.llms.form.name", "Provider name")} hint={t("superAdmin.stt.form.nameHint", "Shown on screen, for example in Settings and Studio Controls.")}>
               <input className={INPUT} value={name} maxLength={100} placeholder="e.g. OpenAI" onChange={(e) => setName(e.target.value)} data-autofocus />
@@ -562,12 +562,12 @@ export function SttFormModal({
           ) : (
             <div className="flex items-center gap-3">
               <ProviderMark name={existing?.display_name ?? name} faded={!existing?.is_active} />
-              <p className="text-[14.5px] font-semibold text-ink">{existing?.display_name ?? name}</p>
+              <p className="text-[14.5px] max-sm:text-[16.5px] font-semibold text-ink">{existing?.display_name ?? name}</p>
               {badge && <Tag tone={badge.tone}>{t(badge.id, badge.text)}</Tag>}
             </div>
           )}
           {matched && (
-            <p role="status" className="rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px] leading-snug text-ink">
+            <p role="status" className="rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug text-ink">
               <span className="font-semibold">{matched.display_name}</span>{" "}
               {t("superAdmin.stt.form.matched", "already exists. Saving adds the key, the versions and the model names to it.")}
             </p>
@@ -576,7 +576,7 @@ export function SttFormModal({
 
         {/* API key */}
         <fieldset className="flex flex-col gap-3" disabled={busy}>
-          {hasKey && <legend className="mb-1 text-[13px] font-semibold text-ink">{t("superAdmin.stt.form.credential", "API key")}</legend>}
+          {hasKey && <legend className="mb-1 text-[13px] max-sm:text-[16px] font-semibold text-ink">{t("superAdmin.stt.form.credential", "API key")}</legend>}
           {!hasKey ? (
             <Field
               label={t("superAdmin.llms.form.keyField", "API key")}
@@ -595,16 +595,16 @@ export function SttFormModal({
             </Field>
           ) : (
             <>
-              <p className="flex items-center gap-2 text-[12.5px] leading-snug text-ink-muted">
-                <KeyRound size={14} aria-hidden="true" />
+              <p className="flex items-start gap-2 text-[12.5px] max-sm:text-[15px] leading-snug text-ink-muted">
+                <KeyRound size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
                 {t("superAdmin.stt.form.keyKept", "A key is saved. It is never shown again. Use Update key to replace it.")}
               </p>
               {removeKeyDraft ? (
-                <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px] leading-snug text-ink">
+                <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug text-ink">
                   <span className="min-w-0 flex-1">
                     {t("superAdmin.stt.form.willRemoveKey", "The key will be deleted and the provider switched off when you press Save. Its models stop working for tenants.")}
                   </span>
-                  <BlueButton variant="outline" onClick={toggleRemoveKey} disabled={busy} className="h-9 px-3.5 text-[13px]">
+                  <BlueButton variant="outline" onClick={toggleRemoveKey} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center">
                     <Undo2 size={14} aria-hidden="true" />
                     {t("superAdmin.stt.form.keepKey", "Keep the key")}
                   </BlueButton>
@@ -625,18 +625,18 @@ export function SttFormModal({
                     />
                   </Field>
                   <div>
-                    <BlueButton variant="outline" onClick={cancelUpdateKey} disabled={busy} className="h-9 px-3.5 text-[13px]">
+                    <BlueButton variant="outline" onClick={cancelUpdateKey} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:w-full max-sm:justify-center">
                       {t("superAdmin.stt.form.keepSavedKey", "Do not change the key")}
                     </BlueButton>
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <BlueButton variant="outline" onClick={startUpdateKey} disabled={busy} className="h-9 px-3.5 text-[13px]">
+                <div className="flex flex-wrap items-center gap-2.5 max-sm:grid max-sm:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">
+                  <BlueButton variant="outline" onClick={startUpdateKey} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center">
                     <KeyRound size={14} aria-hidden="true" />
                     {t("superAdmin.stt.form.updateKey", "Update key")}
                   </BlueButton>
-                  <BlueButton variant="danger" onClick={toggleRemoveKey} disabled={busy} className="h-9 px-3.5 text-[13px]">
+                  <BlueButton variant="danger" onClick={toggleRemoveKey} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center">
                     <Trash2 size={14} aria-hidden="true" />
                     {t("superAdmin.llms.removeKey", "Remove key")}
                   </BlueButton>
@@ -651,23 +651,23 @@ export function SttFormModal({
 
         {/* Provider versions, each with its models */}
         <fieldset className="flex flex-col gap-3" disabled={busy}>
-          <legend className="mb-1 text-[13px] font-semibold text-ink">{t("superAdmin.stt.form.versions", "Provider versions")}</legend>
-          <p className="text-[12px] leading-snug text-ink-muted">
+          <legend className="mb-1 text-[13px] max-sm:text-[16px] font-semibold text-ink">{t("superAdmin.stt.form.versions", "Provider versions")}</legend>
+          <p className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">
             {t("superAdmin.stt.form.versionsHint", "A provider can have many versions, for example GPT-4o Transcribe. Each version has its own models. The version code is the id used when a model is called.")}
           </p>
           {loadingModels || !versionsReady ? (
-            <p className="py-4 text-center text-sm text-ink-muted">{t("superAdmin.llms.form.loading", "Loading models...")}</p>
+            <p className="py-4 text-center text-sm max-sm:text-[16px] text-ink-muted">{t("superAdmin.llms.form.loading", "Loading models...")}</p>
           ) : (
             <>
               {versions.length > 0 && <ul className="flex flex-col gap-4">{versions.map((v, i) => renderExistingVersion(v, i))}</ul>}
               <ul className="flex flex-col gap-4">{newCards.map((c) => renderNewCard(c))}</ul>
               <div>
-                <BlueButton variant="outline" onClick={() => setNewCards((all) => [...all, newCard()])} className="h-9 px-3.5 text-[13px]">
+                <BlueButton variant="outline" onClick={() => setNewCards((all) => [...all, newCard()])} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:w-full max-sm:justify-center">
                   <Plus size={14} aria-hidden="true" />
                   {t("superAdmin.stt.form.addVersion", "Add version")}
                 </BlueButton>
               </div>
-              <p className="text-[12px] leading-snug text-ink-muted">
+              <p className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">
                 {pending > 0
                   ? `${pending} ${t("superAdmin.stt.form.pending", "change(s) to existing versions and models will be saved when you press Save. Cancel throws them away.")}`
                   : versions.length > 0
@@ -681,14 +681,14 @@ export function SttFormModal({
         {outcome && (
           <p
             role="status"
-            className={`flex items-start gap-2 rounded-xl px-3 py-2 text-[12.5px] leading-snug ${outcome.ok ? "bg-status-success-bg text-status-success-text" : "bg-status-warning-bg/70 text-ink"}`}
+            className={`flex items-start gap-2 rounded-xl px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug ${outcome.ok ? "bg-status-success-bg text-status-success-text" : "bg-status-warning-bg/70 text-ink"}`}
           >
             {outcome.ok ? <CheckCircle2 size={15} aria-hidden="true" className="mt-0.5 shrink-0" /> : <AlertTriangle size={15} aria-hidden="true" className="mt-0.5 shrink-0" />}
             <span>{outcome.text}</span>
           </p>
         )}
         {problem && (
-          <p role="alert" className="rounded-xl bg-status-danger-bg px-3 py-2 text-[12.5px] leading-snug text-status-danger-text">
+          <p role="alert" className="rounded-xl bg-status-danger-bg px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug text-status-danger-text">
             {problem}
           </p>
         )}

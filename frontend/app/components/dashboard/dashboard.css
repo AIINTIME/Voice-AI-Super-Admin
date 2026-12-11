@@ -135,6 +135,8 @@
 .dashboard-page .kpi { padding: 16px 0 0; overflow: hidden; display: flex; flex-direction: column; min-height: 168px; }
 .dashboard-page .kpi-label, .dashboard-page .kpi-value, .dashboard-page .kpi-delta { padding: 0 18px; }
 .dashboard-page .kpi-label { display: flex; align-items: center; gap: 10px; color: var(--text-2); font-size: 13px; font-weight: 500; }
+/* The title may wrap to a second line on a narrow card; it is never clipped or pushed past the card edge. */
+.dashboard-page .kpi-label > span:not(.kpi-icon) { min-width: 0; overflow-wrap: break-word; line-height: 1.25; }
 .dashboard-page .kpi-icon { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex-shrink: 0; border: 1px solid rgba(255, 255, 255, 0.8); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7); }
 .dashboard-page .kpi-value { font-size: 29px; font-weight: 700; letter-spacing: -0.03em; margin: 10px 0 6px; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .dashboard-page .kpi-delta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
@@ -171,15 +173,31 @@
 .dashboard-page .chart-tip i { width: 8px; height: 8px; border-radius: 50%; }
 
 /* ---------- funnel ---------- */
-.dashboard-page .funnel { flex: 1; display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 1fr); gap: 14px; align-items: center; align-content: center; }
-.dashboard-page .funnel-svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 10px 14px rgba(41, 123, 85, 0.22)); }
+/* The box answers to its own width: narrow (a phone) stacks the funnel above its list, wide puts them side by side. In the side-by-side layout each
+   row is positioned from --top and --h (its segment's share of the graphic), so a row is always level with its segment. */
+.dashboard-page .funnel-box { flex: 1; display: flex; flex-direction: column; justify-content: center; container: funnel / inline-size; }
+.dashboard-page .funnel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.dashboard-page .funnel-svg { width: min(100%, 150px); height: auto; display: block; margin: 0 auto; filter: drop-shadow(0 10px 14px rgba(41, 123, 85, 0.22)); }
 .dashboard-page .funnel-seg { transform-box: fill-box; transform-origin: center; animation: dash-seg-in 0.7s var(--ease) both; }
-.dashboard-page .funnel-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.dashboard-page .funnel-list li { display: flex; align-items: center; gap: 9px; }
-.dashboard-page .funnel-list i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.7); }
-.dashboard-page .funnel-list div { display: flex; flex-direction: column; line-height: 1.2; }
-.dashboard-page .funnel-list strong { font-size: 14.5px; }
-.dashboard-page .funnel-list span { color: var(--muted); font-size: 12px; }
+.dashboard-page .funnel-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dashboard-page .funnel-list li {
+  display: flex; align-items: center; gap: 9px; min-height: 34px; padding: 0 12px; min-width: 0; border-radius: 11px;
+  background: color-mix(in srgb, var(--c) 8%, #fff); border: 1px solid color-mix(in srgb, var(--c) 18%, #fff);
+}
+.dashboard-page .funnel-list i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--c); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.7); }
+.dashboard-page .funnel-list span { flex: 1; min-width: 0; color: var(--text-2); font-size: 12.5px; line-height: 1.15; overflow-wrap: break-word; }
+.dashboard-page .funnel-list strong { flex-shrink: 0; color: var(--c); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+@container funnel (min-width: 260px) {
+  .dashboard-page .funnel { grid-template-columns: minmax(110px, min(46%, 240px)) minmax(0, 1fr); gap: 16px; }
+  .dashboard-page .funnel-svg { width: 100%; margin: 0; }
+  .dashboard-page .funnel-list { position: relative; display: block; }
+  .dashboard-page .funnel-list li { position: absolute; left: 0; right: 0; top: var(--top); height: var(--h); min-height: 0; padding: 0 10px; }
+}
+@container funnel (min-width: 260px) and (max-width: 360px) {
+  .dashboard-page .funnel-list li { gap: 7px; padding: 0 8px; }
+  .dashboard-page .funnel-list span { font-size: 11.5px; line-height: 1.1; }
+  .dashboard-page .funnel-list strong { font-size: 14px; }
+}
 
 /* ---------- bars ---------- */
 .dashboard-page .bar-track { height: 8px; background: rgba(72, 131, 102, 0.16); border-radius: 999px; overflow: hidden; flex: 1; box-shadow: inset 0 1px 2px rgba(41, 123, 85, 0.1); }
@@ -267,8 +285,8 @@
   .dashboard-page .kpi-icon { width: 30px; height: 30px; border-radius: 10px; }
   .dashboard-page .kpi-value { font-size: 23px; margin: 8px 0 5px; }
   .dashboard-page .kpi-delta { flex-wrap: wrap; gap: 4px 6px; font-size: 11px; }
+  .dashboard-page .kpi--donut .kpi-pad { padding: 0 13px; } /* line the ring and legend up with the title above */
   .dashboard-page .grid-3 { gap: 12px; margin-bottom: 12px; }
-  .dashboard-page .funnel { grid-template-columns: minmax(96px, 0.8fr) minmax(0, 1fr); gap: 10px; }
   .dashboard-page .card-head { flex-wrap: wrap; }
   /* Titles may wrap on a narrow card instead of running past its edge. */
   .dashboard-page .card-head-main .card-title, .dashboard-page .card-head > .card-title { white-space: normal; overflow-wrap: anywhere; }
@@ -668,6 +686,21 @@ body.kpi-dragging, body.kpi-dragging * { user-select: none !important; -webkit-u
   .dashboard-page .ticket-card { grid-template-columns: 40px minmax(0, 1fr); }
   .dashboard-page .ticket-badges { grid-column: 2; }
 }
+/* Header: the title takes the room it needs and the small dropdown sits in the top-right corner beside it, so a phone does not spend a whole row on the
+   filter. The title may wrap to a second line. Only when the card is too narrow for both (under about 250px) does the dropdown drop under the title,
+   still compact. Follows the card's own width, so it holds on a phone and in the Add KPI preview. */
+.dashboard-page .tenants-card { container: tenants / inline-size; }
+.dashboard-page .tenants-card .card-head { flex-wrap: wrap; align-items: flex-start; gap: 8px 10px; }
+.dashboard-page .tenants-card .card-head > .card-title { flex: 1 1 112px; min-width: 0; white-space: normal; overflow-wrap: break-word; line-height: 1.25; }
+.dashboard-page .tenants-card .card-head > .select { flex: none; width: auto; max-width: 100%; height: 32px; font-size: 12px; border-radius: 10px; padding: 0 26px 0 10px; background-position: right 8px center; }
+@container tenants (max-width: 359px) {
+  .dashboard-page .tenants-card .card-head { margin-bottom: 12px; }
+  .dashboard-page .tenants-card .tenant-legend { gap: 18px; padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+}
+@container tenants (max-width: 239px) {
+  .dashboard-page .tenants-card .tenant-line { align-items: flex-start; }
+  .dashboard-page .tenants-card .tenant-line b { white-space: normal; overflow-wrap: anywhere; }
+}
 .dashboard-page .tenant-legend { display: flex; gap: 14px; margin: 0 0 12px; font-size: 11.5px; color: var(--muted); }
 .dashboard-page .tenant-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .dashboard-page .tenant-legend b { width: 8px; height: 8px; border-radius: 50%; }
@@ -733,16 +766,30 @@ body.kpi-dragging, body.kpi-dragging * { user-select: none !important; -webkit-u
 .dashboard-page .kpi-columns span { font-size: 10px; color: var(--muted); line-height: 1.1; white-space: nowrap; }
 
 /* donut: ring with the number inside, legend beside it */
-.dashboard-page .kpi-donut { display: flex; align-items: center; gap: 12px; width: 100%; }
-.dashboard-page .kpi-donut-ring { position: relative; flex: 0 1 92px; min-width: 64px; aspect-ratio: 1; }
+/* The layout follows the card's own width (not the window): a card in a 2-up phone grid and one in a 6-up desktop row are equally narrow.
+   Wide card: ring beside the legend. Narrow card: ring above the legend. A legend label wraps at a word break; it is never cut to "A…". */
+.dashboard-page .kpi--donut { container: kdonut / inline-size; }
+.dashboard-page .kpi-donut { --ring: 92px; display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; }
+.dashboard-page .kpi-donut-ring { position: relative; flex: 0 0 var(--ring); width: var(--ring); aspect-ratio: 1; }
 .dashboard-page .kpi-donut-ring svg { width: 100%; height: 100%; display: block; }
-.dashboard-page .kpi-donut-center { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(12px, 1.1vw, 16px); font-weight: 800; letter-spacing: -0.02em; color: var(--text); font-variant-numeric: tabular-nums; }
-.dashboard-page .kpi-donut-legend { flex: 1; min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: var(--muted); }
-.dashboard-page .kpi-donut-legend li { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.dashboard-page .kpi-donut-legend li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dashboard-page .kpi-donut-legend b { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.dashboard-page .kpi-donut-legend em { font-style: normal; font-weight: 700; color: var(--text); white-space: nowrap; }
+/* The number scales with the ring so it always sits inside the hole. */
+.dashboard-page .kpi-donut-center { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--ring) * 0.19); line-height: 1; white-space: nowrap; font-weight: 800; letter-spacing: -0.02em; color: var(--text); font-variant-numeric: tabular-nums; }
+.dashboard-page .kpi-donut-legend { flex: 1 1 0; min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 11px; line-height: 1.25; color: var(--muted); }
+.dashboard-page .kpi-donut-legend li { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: start; column-gap: 6px; min-width: 0; }
+.dashboard-page .kpi-donut-legend li span { min-width: 0; overflow-wrap: break-word; }
+.dashboard-page .kpi-donut-legend b { width: 8px; height: 8px; border-radius: 50%; margin-top: calc((1.25em - 8px) / 2); }
+.dashboard-page .kpi-donut-legend em { font-style: normal; font-weight: 700; color: var(--text); white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
 .dashboard-page .kpi--donut .kpi-delta { padding-bottom: 14px; padding-top: 4px; }
+.dashboard-page .kpi--donut .kpi-pad-grow { padding-bottom: 14px; }
+@container kdonut (max-width: 249px) { .dashboard-page .kpi-donut { --ring: 72px; gap: 10px; } }
+@container kdonut (max-width: 209px) {
+  .dashboard-page .kpi-donut { --ring: 84px; flex-direction: column; gap: 10px; }
+  .dashboard-page .kpi-donut-legend { flex: none; width: 100%; }
+}
+@container kdonut (max-width: 159px) {
+  .dashboard-page .kpi-donut { --ring: 76px; }
+  .dashboard-page .kpi-donut-legend { font-size: 10.5px; gap: 5px; }
+}
 
 /* zero state for the Revenue & Usage designs */
 .dashboard-page .kpi-split-bar i.is-empty { flex: 1; background: rgba(41, 123, 85, 0.12); }

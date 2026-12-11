@@ -10,7 +10,7 @@ import type { KeyCheck, LlmProvider, ProviderSettingsApi, SetupInput } from "@/a
 import { KIND_COPY, type SettingsKind } from "@/app/components/settings/provider-kinds";
 import { formatLimit, limitText, tokenLimitForEdit, tokenLimitForNew, tokenLimitProblem, type TokenLimitProblem } from "@/app/components/settings/llm-token-limit";
 
-const INPUT = "glass-pill h-10 w-full rounded-xl px-3 text-[13px] text-ink outline-none disabled:opacity-60";
+const INPUT = "glass-pill h-10 max-sm:h-12 w-full rounded-xl px-3 text-[13px] max-sm:text-[16px] text-ink outline-none disabled:opacity-60";
 const CODE_PATTERN = /^[a-z0-9][a-z0-9_-]{1,49}$/;
 const MIN_KEY = 8;
 const ADD_URL = "__add_url__";
@@ -47,9 +47,9 @@ const slug = (name: string) =>
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-[12.5px] font-medium text-ink">{label}</span>
+      <span className="text-[12.5px] max-sm:text-[15px] font-medium text-ink">{label}</span>
       {children}
-      {hint && <span className="text-[12px] leading-snug text-ink-muted">{hint}</span>}
+      {hint && <span className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">{hint}</span>}
     </label>
   );
 }
@@ -317,10 +317,10 @@ export function LlmFormModal({
       }
       footer={
         <>
-          <BlueButton variant="outline" onClick={close} disabled={busy}>
+          <BlueButton variant="outline" onClick={close} disabled={busy} className="max-sm:h-11 max-sm:px-5 max-sm:text-[15px]">
             {dirty ? t("superAdmin.llms.form.done", "Done") : t("common.cancel", "Cancel")}
           </BlueButton>
-          <BlueButton onClick={() => void submit()} disabled={busy || loadingRows}>
+          <BlueButton onClick={() => void submit()} disabled={busy || loadingRows} className="max-sm:h-11 max-sm:px-5 max-sm:text-[15px]">
             {busy ? t("superAdmin.llms.form.checking", "Checking and saving...") : t("superAdmin.llms.form.save", "Check and save")}
           </BlueButton>
         </>
@@ -331,7 +331,7 @@ export function LlmFormModal({
         <fieldset className="flex flex-col gap-3" disabled={busy}>
           <div className="grid gap-3 md:grid-cols-2">
             <label className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-[12.5px] font-medium text-ink">{t("superAdmin.llms.form.name", "Provider name")}</span>
+              <span className="text-[12.5px] max-sm:text-[15px] font-medium text-ink">{t("superAdmin.llms.form.name", "Provider name")}</span>
               <input
                 className={INPUT}
                 value={name}
@@ -342,11 +342,11 @@ export function LlmFormModal({
                   if (!editing && !codeTouched.current) setCode(slug(e.target.value));
                 }}
               />
-              <span className="text-[12px] leading-snug text-ink-muted">{t("superAdmin.llms.form.nameHelp", "Shown on screen, for example in Settings and Studio Controls. You can change it later.")}</span>
+              <span className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">{t("superAdmin.llms.form.nameHelp", "Shown on screen, for example in Settings and Studio Controls. You can change it later.")}</span>
             </label>
             {!editing && (
               <label className="flex min-w-0 flex-col gap-1.5">
-                <span className="text-[12.5px] font-medium text-ink">{t("superAdmin.llms.form.code", "Provider code")}</span>
+                <span className="text-[12.5px] max-sm:text-[15px] font-medium text-ink">{t("superAdmin.llms.form.code", "Provider code")}</span>
                 <input
                   className={INPUT}
                   value={code}
@@ -357,7 +357,7 @@ export function LlmFormModal({
                     setCode(e.target.value.toLowerCase());
                   }}
                 />
-                <span className="text-[12px] leading-snug text-ink-muted">
+                <span className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">
                   {t("superAdmin.llms.form.codeHelp", "A short internal id: lower case letters, numbers, - and _. It cannot be changed later.")}
                 </span>
               </label>
@@ -406,29 +406,29 @@ export function LlmFormModal({
           >
             <input className={INPUT} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={100} placeholder={t("superAdmin.llms.labelExample", "e.g. Production")} />
           </Field>
-          <p className="text-[12px] leading-snug text-ink-muted">
+          <p className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">
             {hasKey
               ? t("superAdmin.llms.form.keyKept", "This provider has one key for all its URLs. It is used to check the models unless you paste a new one.")
               : t("superAdmin.llms.form.keyNew", "One key for all of this provider's URLs. It is encrypted, never shown again, and used now to ask each URL which models it has. The first key switches the provider on.")}
           </p>
           {hasKey && editing && (
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <BlueButton variant="outline" onClick={() => void checkKey()} disabled={busy} className="h-9 px-3.5 text-[13px]">
+            <div className="flex flex-wrap items-center gap-2.5 pt-1 max-sm:grid max-sm:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">
+              <BlueButton variant="outline" onClick={() => void checkKey()} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center">
                 <ShieldCheck size={14} aria-hidden="true" />
                 {t("superAdmin.llms.validate", "Check key now")}
               </BlueButton>
               {confirmRemove ? (
-                <span className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink">
+                <span className="flex flex-wrap items-center gap-2 text-[12.5px] max-sm:text-[15px] text-ink max-sm:col-span-full">
                   {t("superAdmin.llms.form.removeAsk", "Delete the key and switch the provider off?")}
-                  <BlueButton variant="danger" onClick={() => void removeKey()} disabled={busy} className="h-9 px-3.5 text-[13px]">
+                  <BlueButton variant="danger" onClick={() => void removeKey()} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center">
                     {t("superAdmin.llms.removeConfirm", "Remove key")}
                   </BlueButton>
-                  <BlueButton variant="outline" onClick={() => setConfirmRemove(false)} disabled={busy} className="h-9 px-3.5 text-[13px]">
+                  <BlueButton variant="outline" onClick={() => setConfirmRemove(false)} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center">
                     {t("superAdmin.llms.form.keep", "Keep")}
                   </BlueButton>
                 </span>
               ) : (
-                <BlueButton variant="danger" onClick={() => setConfirmRemove(true)} disabled={busy} className="h-9 px-3.5 text-[13px]">
+                <BlueButton variant="danger" onClick={() => setConfirmRemove(true)} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center">
                   <Trash2 size={14} aria-hidden="true" />
                   {t("superAdmin.llms.removeKey", "Remove key")}
                 </BlueButton>
@@ -438,7 +438,7 @@ export function LlmFormModal({
           {keyCheck && (
             <p
               role="status"
-              className={`flex items-start gap-2 rounded-xl px-3 py-2 text-[12.5px] leading-snug ${keyCheck.valid ? "bg-status-success-bg text-status-success-text" : "bg-status-danger-bg text-status-danger-text"}`}
+              className={`flex items-start gap-2 rounded-xl px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug ${keyCheck.valid ? "bg-status-success-bg text-status-success-text" : "bg-status-danger-bg text-status-danger-text"}`}
             >
               {keyCheck.valid ? <CheckCircle2 size={15} aria-hidden="true" className="mt-0.5 shrink-0" /> : <XCircle size={15} aria-hidden="true" className="mt-0.5 shrink-0" />}
               <span>{keyCheck.detail}</span>
@@ -448,9 +448,9 @@ export function LlmFormModal({
 
         {/* Models */}
         <fieldset className="flex flex-col gap-3" disabled={busy}>
-          <legend className="mb-1 text-[13px] font-semibold text-ink">{t("superAdmin.llms.form.models", "Models")}</legend>
+          <legend className="mb-1 text-[13px] max-sm:text-[16px] font-semibold text-ink">{t("superAdmin.llms.form.models", "Models")}</legend>
           {loadingRows ? (
-            <p className="py-4 text-center text-sm text-ink-muted">{t("superAdmin.llms.form.loading", "Loading models...")}</p>
+            <p className="py-4 text-center text-sm max-sm:text-[16px] text-ink-muted">{t("superAdmin.llms.form.loading", "Loading models...")}</p>
           ) : (
             <ul className="flex flex-col gap-3">
               {rows.map((row) => {
@@ -481,7 +481,7 @@ export function LlmFormModal({
                         />
                       </Field>
                       <div className="flex flex-col items-end gap-1.5">
-                        <span className="text-[12.5px] font-medium text-ink">{row.modelId ? t("superAdmin.llms.form.enabledLabel", "Enabled") : t("superAdmin.llms.form.removeLabel", "Remove")}</span>
+                        <span className="text-[12.5px] max-sm:text-[15px] font-medium text-ink">{row.modelId ? t("superAdmin.llms.form.enabledLabel", "Enabled") : t("superAdmin.llms.form.removeLabel", "Remove")}</span>
                         <span className="flex h-10 items-center">
                           {row.modelId ? (
                             <ToggleSwitch checked={row.active} onChange={(next) => setRow(row.key, { active: next })} label={`${row.code} ${t("superAdmin.llms.form.modelOn", "enabled")}`} />
@@ -502,7 +502,7 @@ export function LlmFormModal({
 
                     {/* The URL of this model */}
                     <div className="flex flex-col gap-1.5">
-                      <span className="text-[12.5px] font-medium text-ink">{t("superAdmin.llms.form.urlLabel", "API URL")}</span>
+                      <span className="text-[12.5px] max-sm:text-[15px] font-medium text-ink">{t("superAdmin.llms.form.urlLabel", "API URL")}</span>
                       {showList ? (
                         <FieldSelect
                           label={t("superAdmin.llms.form.urlLabel", "API URL")}
@@ -525,17 +525,17 @@ export function LlmFormModal({
                             <button
                               type="button"
                               onClick={() => setRow(row.key, { typingUrl: false, url: knownUrls[0] ?? "" })}
-                              className="shrink-0 rounded-full border border-accent-violet-500/25 bg-white/70 px-3 py-1.5 text-xs font-medium text-[#345746] transition-all duration-200 hover:border-accent-violet-500"
+                              className="shrink-0 rounded-full border border-accent-violet-500/25 bg-white/70 px-3 py-1.5 text-xs max-sm:text-[14.5px] font-medium text-[#345746] transition-all duration-200 hover:border-accent-violet-500"
                             >
                               {t("superAdmin.llms.form.pickUrl", "Pick a URL")}
                             </button>
                           )}
                         </div>
                       )}
-                      <span className="text-[12px] leading-snug text-ink-muted">{t("superAdmin.llms.form.urlHint", "Where this model is called. Starts with https://")}</span>
+                      <span className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">{t("superAdmin.llms.form.urlHint", "Where this model is called. Starts with https://")}</span>
                     </div>
                     {row.reason && (
-                      <p role="alert" className="flex items-start gap-1.5 text-[12px] leading-snug text-status-danger-text">
+                      <p role="alert" className="flex items-start gap-1.5 text-[12px] max-sm:text-[14.5px] leading-snug text-status-danger-text">
                         <AlertTriangle size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
                         <span>{row.reason}</span>
                       </p>
@@ -546,13 +546,13 @@ export function LlmFormModal({
             </ul>
           )}
           <div>
-            <BlueButton variant="outline" onClick={addRow} className="h-9 px-3.5 text-[13px]">
+            <BlueButton variant="outline" onClick={addRow} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:w-full max-sm:justify-center">
               <Plus size={14} aria-hidden="true" />
               {t("superAdmin.llms.form.addModel", "Add model")}
             </BlueButton>
           </div>
           {changedRows.length > 0 && (
-            <p className="rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px] leading-snug text-ink">
+            <p className="rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug text-ink">
               {t(
                 "superAdmin.llms.form.codeChange",
                 "You are changing the code or URL of an existing model. Tenants keep their allocation, but anything that refers to the old code or URL must use the new one."
@@ -564,7 +564,7 @@ export function LlmFormModal({
         {outcome && (
           <p
             role="status"
-            className={`flex items-start gap-2 rounded-xl px-3 py-2 text-[12.5px] leading-snug ${outcome.saved && rejectedCount === 0 ? "bg-status-success-bg text-status-success-text" : "bg-status-warning-bg/70 text-ink"}`}
+            className={`flex items-start gap-2 rounded-xl px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug ${outcome.saved && rejectedCount === 0 ? "bg-status-success-bg text-status-success-text" : "bg-status-warning-bg/70 text-ink"}`}
           >
             {outcome.saved && rejectedCount === 0 ? <CheckCircle2 size={15} aria-hidden="true" className="mt-0.5 shrink-0" /> : <AlertTriangle size={15} aria-hidden="true" className="mt-0.5 shrink-0" />}
             <span>
@@ -575,7 +575,7 @@ export function LlmFormModal({
           </p>
         )}
         {problem && (
-          <p role="alert" className="rounded-xl bg-status-danger-bg px-3 py-2 text-[12.5px] leading-snug text-status-danger-text">
+          <p role="alert" className="rounded-xl bg-status-danger-bg px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug text-status-danger-text">
             {problem}
           </p>
         )}

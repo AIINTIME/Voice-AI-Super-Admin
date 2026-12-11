@@ -217,6 +217,7 @@ export function Funnel({ t, stages, labels }: { t: TFn; stages: FunnelStage[]; l
   const widthAt = (i: number) => W * (1 - (i / n) * 0.78);
 
   return (
+    <div className="funnel-box">
     <div className="funnel">
       <svg viewBox={`0 0 ${W} ${H}`} className="funnel-svg" aria-hidden="true">
         <defs>
@@ -246,17 +247,17 @@ export function Funnel({ t, stages, labels }: { t: TFn; stages: FunnelStage[]; l
           );
         })}
       </svg>
-      <ul className="funnel-list" style={{ gap: `${gap}px` }}>
+      {/* Each row sits exactly beside its funnel segment: top and height are the segment's share of the graphic, so they stay level at any width. */}
+      <ul className="funnel-list">
         {stages.map((s, i) => (
-          <li key={s.label} style={{ height: rowH }}>
-            <i style={{ background: s.color, color: s.color }} />
-            <div>
-              <strong style={{ color: s.color }}>{s.value.toLocaleString("en-IN")}</strong>
-              <span>{t(labels[i].key, labels[i].fallback)}</span>
-            </div>
+          <li key={s.label} style={{ "--c": s.color, "--top": `${((i * (rowH + gap)) / H) * 100}%`, "--h": `${(rowH / H) * 100}%` } as CSSProperties}>
+            <i />
+            <span>{t(labels[i].key, labels[i].fallback)}</span>
+            <strong>{s.value.toLocaleString("en-IN")}</strong>
           </li>
         ))}
       </ul>
+    </div>
     </div>
   );
 }
@@ -322,7 +323,7 @@ export function TopTenants({ items, t }: { items: TenantRank[] | null; t: TFn })
   const ranked = [...(items ?? [])].sort((a, b) => valueOf(b) - valueOf(a) || b.tickets - a.tickets).filter((a) => a.tickets > 0).slice(0, 6);
   const max = Math.max(1, ...ranked.map((a) => a.tickets));
   return (
-    <div className="card card-pad lift">
+    <div className="card card-pad lift tenants-card">
       <div className="card-head">
         <h2 className="card-title">{t("sadash.top.title", "Tenants by Ticket Volume")}</h2>
         <select className="select select-sm" value={metric} onChange={(e) => setMetric(e.target.value as "tickets" | "open")} aria-label={t("sadash.top.title", "Tenants by Ticket Volume")}>
