@@ -113,6 +113,11 @@ export default function ModulesPage() {
   const itemByKey = useMemo(() => Object.fromEntries((server?.pages ?? []).flatMap((p) => p.items).map((i) => [i.key, i])) as Record<string, TenantItem>, [server]);
   const parentOf = useMemo(() => Object.fromEntries(Object.values(itemByKey).map((i) => [i.key, i.parent])) as Record<string, string>, [itemByKey]);
   const labelOf = (key: string) => itemByKey[key]?.name ?? nameOf[key] ?? key;
+  /** The name for the confirm list. A tab or button shows its sub-page first ("Agents > Tools"), because a tab can share its name with a sub-page. */
+  const confirmLabelOf = (key: string) => {
+    const item = itemByKey[key];
+    return item && item.kind !== "sub_page" ? `${labelOf(item.parent)} > ${item.name}` : labelOf(key);
+  };
   /** Page keys whose draft differs from what is saved. */
   const changed = Object.keys(saved).filter((key) => (draft[key] ?? false) !== saved[key]);
   /**
@@ -195,7 +200,7 @@ export default function ModulesPage() {
   };
 
   const turningOff = changed.filter((key) => !draft[key]).map((key) => nameOf[key] ?? key);
-  const lowered = changedLevels.filter((key) => (levelDraft[key] ?? "edit") === "view").map(labelOf);
+  const lowered = changedLevels.filter((key) => (levelDraft[key] ?? "edit") === "view").map(confirmLabelOf);
   const raised = changedLevels.filter((key) => (levelDraft[key] ?? "edit") === "edit").map(labelOf);
 
   /** Save changes. Switching a page off or lowering to View takes access away, so that asks first. Everything else saves at once. */
@@ -432,8 +437,8 @@ export default function ModulesPage() {
         <p className="text-[13.5px] leading-snug text-ink">{confirm?.body}</p>
         {confirm?.items && (
           <ul className="mt-3 flex flex-wrap gap-2">
-            {confirm.items.map((name) => (
-              <li key={name} className="rounded-full bg-status-danger-bg px-3 py-1 text-xs font-medium text-status-danger-text">
+            {confirm.items.map((name, index) => (
+              <li key={`${index}-${name}`} className="rounded-full bg-status-danger-bg px-3 py-1 text-xs font-medium text-status-danger-text">
                 {name}
               </li>
             ))}
