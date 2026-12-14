@@ -18,11 +18,11 @@ class TenantConfig(Base):
     __tablename__ = "sa_tenant_agent_config"
     __table_args__ = (
         CheckConstraint("max_agents BETWEEN 1 AND 100", name="ck_sa_tenant_agent_config_max_agents"),
-        CheckConstraint("max_versions_per_agent BETWEEN 1 AND 50", name="ck_sa_tenant_agent_config_max_versions_per_agent"),
+        CheckConstraint("max_versions_per_agent BETWEEN 1 AND 100", name="ck_sa_tenant_agent_config_max_versions_per_agent"),
     )
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
-    max_agents: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("10"))
-    max_versions_per_agent: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("5"))
+    max_agents: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("50"))
+    max_versions_per_agent: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("50"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))

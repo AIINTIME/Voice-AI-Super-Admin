@@ -60,6 +60,8 @@ LATER_MIGRATIONS = [
     # Needs the pages and sub_pages stand-ins in PRE_STATE (it seeds items under 'agent_studio.agents').
     VERSIONS / "y9f5b1d3e607_sa_access_items_and_caps.py",
     VERSIONS / "z0a6c2e4f718_sa_access_items_agent_studio.py",
+    # Agent Config: versions up to 100, defaults 50 and 50. Needs the t5b1d7f9a263 table above.
+    VERSIONS / "g7b3d9e1c580_sa_tenant_agent_config_limits_100.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (
