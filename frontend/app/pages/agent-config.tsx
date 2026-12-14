@@ -552,7 +552,7 @@ export default function AgentConfigPage() {
             <span className="block font-semibold">{toast.tone === "error" ? t("superAdmin.modules.notSaved", "Not saved") : t("superAdmin.modules.savedTitle", "Saved")}</span>
             <span className="block">{toast.text}</span>
           </span>
-          <button type="button" onClick={() => setToast(null)} aria-label={t("common.dismiss", "Dismiss")} className="shrink-0 rounded-full p-1 opacity-70 transition-opacity hover:opacity-100">
+          <button type="button" onClick={() => setToast(null)} aria-label={t("common.dismiss", "Dismiss")} className="shrink-0 rounded-full p-1 opacity-70 max-sm:text-[#dc2626] max-sm:opacity-100 transition-opacity hover:opacity-100">
             <X size={14} aria-hidden="true" />
           </button>
         </div>

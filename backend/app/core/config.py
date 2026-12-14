@@ -66,6 +66,12 @@ class Settings:
     mailtrap_from_email: str = os.getenv("MAILTRAP_FROM_EMAIL", "")
     mailtrap_from_name: str = os.getenv("MAILTRAP_FROM_NAME", "Hi and Hello")
     mailtrap_inbox_id: str = os.getenv("MAILTRAP_INBOX_ID", "")
+    # Firebase service-account credential, used only to force-set a tenant admin's Firebase password when the Super Admin resets it.
+    # Give the JSON inline or a file path. Secret: never commit it, never log it. Empty means the sync is skipped.
+    firebase_credentials_json: str = os.getenv("FIREBASE_CREDENTIALS_JSON", "")
+    firebase_credentials_file: str = os.getenv("FIREBASE_CREDENTIALS_FILE", "")
+    # Same Firebase project as the Voice AI backend (its FIREBASE_PROJECT_ID). Empty means the project named in the credential.
+    firebase_project_id: str = os.getenv("FIREBASE_PROJECT_ID", "")
 
 
 settings = Settings()

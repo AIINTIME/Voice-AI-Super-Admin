@@ -75,14 +75,16 @@ test("the item fields the screen reads are the ones the backend sends", () => {
 });
 
 test("the screen locks a child under a View parent and asks before lowering", () => {
-  const group = read("app/components/modules/subpage-group.tsx");
-  assert.ok(group.includes("locked={lockedByParent}"), "a button or tab under a View sub-page must be locked");
-  assert.ok(group.includes('effectiveOf(item.parent) === "view"'));
-  assert.ok(group.includes("locked={subPageLocked}"), "a sub-page under a View module must be locked");
+  const card = read("app/components/modules/module-card.tsx");
+  const page = read("app/pages", "modules.tsx");
+  // A tab or button is locked by its sub-page (the page decides), a sub-page by its module (the sub-page card decides).
+  assert.ok(page.includes("locked={lockedByParent}"), "a button or tab under a View sub-page must be locked");
+  assert.ok(page.includes('effectiveOf(item.parent) === "view"'));
+  assert.ok(card.includes("locked={subPageLocked}"), "a sub-page under a View module must be locked");
+  assert.ok(card.includes('effectiveOf(subPage.parent) === "view"'));
   const picker = read("app/components/modules/level-picker.tsx");
   assert.match(picker, /const off = disabled \|\| locked;/);
   assert.match(picker, /disabled=\{off\}/);
-  const page = read("app/pages", "modules.tsx");
   assert.ok(page.includes("lowered.length === 0") || page.includes("lowered.length > 0"), "lowering must still ask first");
 });
 
@@ -134,17 +136,16 @@ test("a View sub-page applies View to its own buttons and to no other sub-page's
   assert.strictEqual(api.effectiveLevel("agent_studio.agents.action.publish", own, parentOf), "edit");
 });
 
-test("the collapsible row shows the count, starts closed, and lists Tabs and Buttons only when it has them", () => {
-  const group = read("app/components/modules/subpage-group.tsx");
+test("the sub-page card shows the count, starts closed, and counts Tabs and Buttons only when it has them", () => {
+  const card = read("app/components/modules/module-card.tsx");
   const page = read("app/pages", "modules.tsx");
-  // The page owns which row is open: none at the start, and opening one closes the other, so the page never grows by more than one panel.
-  assert.match(page, /useState<string \| null>\(null\)/, "no sub-page row may be open at the start");
-  assert.match(page, /current === subPage\.key \? null : subPage\.key/, "opening a row must replace the one that is open");
-  assert.match(group, /aria-expanded=\{open\}/);
-  assert.ok(group.includes('"at View"'), "the closed row must show how many are at View");
-  const panel = read("app/components/modules/option-panel.tsx");
-  assert.ok(panel.includes("group.items.length > 0"), "an empty group must not be drawn");
-  assert.ok(group.includes("expandable"), "a sub-page with nothing under it has nothing to open");
+  assert.match(page, /const \[openSubPage, setOpenSubPage\] = useState<string \| null>\(null\)/, "no sub-page may start open");
+  assert.ok(card.includes("onOpen"), "the sub-page card must open its own tabs and buttons");
+  assert.ok(card.includes('aria-label={`${t("superAdmin.modules.open", "Open")} ${subPage.name}`}'), "the arrow must be a labelled control");
+  assert.ok(card.includes('"at View"'), "the card must show how many are at View");
+  assert.ok(card.includes("tabs.length > 0 ?") && card.includes("actions.length > 0 ?"), "Tabs and Buttons are counted only when there are some");
+  assert.ok(card.includes("const expandable = children.length > 0;"), "a sub-page with nothing under it has nothing to open");
+  assert.ok(card.includes("expandable && ("), "a sub-page with nothing under it has no arrow");
 });
 
 test("every item key the backend catalogue holds is a literal the screen never hard-codes", () => {

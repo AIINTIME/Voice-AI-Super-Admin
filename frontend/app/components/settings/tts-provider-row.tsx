@@ -115,8 +115,8 @@ export function TtsProviderRow({
           >
             {/* Eye stays closed until the pointer or keyboard focus reaches the button. */}
             <span className="relative h-4 w-4 shrink-0" aria-hidden="true">
-              <EyeClosed size={16} className="absolute inset-0 transition-opacity duration-200 group-hover:opacity-0 group-focus-visible:opacity-0" />
-              <Eye size={16} className="absolute inset-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100" />
+              <EyeClosed size={16} className="absolute inset-0 transition-opacity duration-200 group-hover:opacity-0 group-focus-visible:opacity-0 max-sm:hidden [@media(pointer:coarse)]:hidden" />
+              <Eye size={16} className="absolute inset-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 max-sm:opacity-100 [@media(pointer:coarse)]:opacity-100" />
             </span>
             {t("superAdmin.tenants.view", "View")}
           </button>

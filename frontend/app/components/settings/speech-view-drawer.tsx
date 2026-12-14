@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Pencil } from "lucide-react";
+import { Building2, Layers, Pencil, Settings } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { Tag } from "@/app/components/agent-studio/controls";
 import { BlueButton } from "@/app/components/ui/blue-button";
 import { Drawer } from "@/app/components/ui/drawer";
+import { FormCard } from "@/app/components/settings/form-card";
+import { CodePill, DetailRow, StatTile, ViewCard } from "@/app/components/settings/view-parts";
 import type { ProviderBalance } from "@/app/components/settings/provider-balance";
 
 /** The parts of a speech provider this panel reads. Speech to text and text to speech both fit it. */
@@ -67,21 +69,11 @@ export function SpeechViewDrawer({
     : "-";
   const saved = provider.balance_updated_at ? new Date(provider.balance_updated_at).toLocaleString("en-IN") : "-";
 
-  const facts: { label: string; value: React.ReactNode }[] = [
-    { label: t("superAdmin.llms.col.provider", "Provider"), value: provider.display_name },
-    { label: t("superAdmin.llms.col.enabled", "Enabled"), value: provider.is_active ? t("common.on", "On") : t("common.off", "Off") },
-    {
-      label: t("superAdmin.llms.col.key", "API key"),
-      value: <Tag tone={provider.has_credential ? "success" : "warning"}>{provider.has_credential ? t("superAdmin.stt.key.saved", "Key saved") : t("superAdmin.stt.key.none", "No key")}</Tag>,
-    },
-    { label: t("superAdmin.llms.form.labelField", "Key label (optional)"), value: provider.credential_name || "-" },
-    { label: t("superAdmin.balance.title", "Account balance"), value: balance },
-    { label: t("superAdmin.balance.updated", "Balance saved"), value: saved },
-  ];
-
   return (
     <Drawer
       open
+      glass
+      icon={<Settings size={22} strokeWidth={2} aria-hidden="true" />}
       onClose={onClose}
       width="w-[640px] max-w-full"
       title={provider.display_name}
@@ -98,40 +90,58 @@ export function SpeechViewDrawer({
         </>
       }
     >
-      <div className="flex flex-col gap-5 px-6 py-5">
-        <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-          {facts.map((f) => (
-            <div key={f.label} className="flex min-w-0 flex-col gap-1">
-              <dt className="text-[12px] max-sm:text-[13.5px] font-medium text-ink-muted">{f.label}</dt>
-              <dd className="min-w-0 break-words text-[13.5px] max-sm:text-[15px] font-medium text-ink">{f.value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="flex flex-col gap-3">
-          <h3 className="text-[13px] max-sm:text-[14.5px] font-semibold text-ink">{t("superAdmin.llms.form.models", "Models")}</h3>
+      <div className="flex flex-col gap-4 px-6 py-5 max-sm:px-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <StatTile label={t("superAdmin.llms.col.enabled", "Enabled")}>
+            <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${provider.is_active ? "bg-[#1E9E5A] shadow-[0_0_0_4px_rgba(30,158,90,0.18)]" : "bg-ink-muted/50"}`} />
+            {provider.is_active ? t("common.on", "On") : t("common.off", "Off")}
+          </StatTile>
+          <StatTile label={t("superAdmin.llms.col.key", "API key")}>
+            <Tag tone={provider.has_credential ? "success" : "warning"}>{provider.has_credential ? t("superAdmin.stt.key.saved", "Key saved") : t("superAdmin.stt.key.none", "No key")}</Tag>
+          </StatTile>
+          <div className="col-span-2 sm:col-span-1">
+            <StatTile label={t("superAdmin.balance.title", "Account balance")}>{balance}</StatTile>
+          </div>
+        </div>
+
+        <FormCard icon={<Building2 size={16} strokeWidth={2.2} />} title={t("superAdmin.llms.form.providerCard", "Provider details")}>
+          <dl>
+            <DetailRow label={t("superAdmin.llms.col.provider", "Provider")}>{provider.display_name}</DetailRow>
+            <DetailRow label={t("superAdmin.llms.form.labelField", "Key label (optional)")}>{provider.credential_name || "-"}</DetailRow>
+            <DetailRow label={t("superAdmin.balance.updated", "Balance saved")}>{saved}</DetailRow>
+          </dl>
+        </FormCard>
+
+        <section aria-label={t("superAdmin.llms.form.models", "Models")} className="flex flex-col gap-3">
+          <div className="flex items-center gap-2 px-1">
+            <h3 className="text-[13px] max-sm:text-[16px] font-bold text-ink">{t("superAdmin.llms.form.models", "Models")}</h3>
+            {data !== null && <span className="rounded-full bg-[#dff4e8] px-2 py-0.5 text-[11.5px] max-sm:text-[13.5px] font-bold leading-none text-[#1B7A47]">{data.models.length}</span>}
+          </div>
           {failed ? (
-            <p role="alert" className="text-sm max-sm:text-[15px] text-status-danger-text">{t("superAdmin.llms.loadFailed", "Could not load the providers.")}</p>
+            <p role="alert" className="text-sm max-sm:text-[16px] text-status-danger-text">{t("superAdmin.llms.loadFailed", "Could not load the providers.")}</p>
           ) : data === null ? (
-            <p className="py-4 text-center text-sm max-sm:text-[15px] text-ink-muted">{t("superAdmin.llms.form.loading", "Loading models...")}</p>
+            <p className="py-4 text-center text-sm max-sm:text-[16px] text-ink-muted">{t("superAdmin.llms.form.loading", "Loading models...")}</p>
           ) : data.versions.length === 0 ? (
-            <p className="text-sm max-sm:text-[15px] text-ink-muted">-</p>
+            <p className="text-sm max-sm:text-[16px] text-ink-muted">-</p>
           ) : (
-            <ul className="flex flex-col gap-2.5">
+            <ul className="flex flex-col gap-3.5">
               {data.versions.map((v) => {
                 const models = data.models.filter((m) => m.version_id === v.id);
                 return (
-                  <li key={v.id} className="flex flex-col gap-2 rounded-2xl border border-white bg-white/60 p-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="min-w-0 truncate text-[13px] max-sm:text-[14.5px] font-semibold text-ink">{v.display_name}</span>
-                      <span className="shrink-0 font-mono text-[12px] max-sm:text-[13.5px] text-ink-muted">{v.version_code}</span>
-                    </div>
+                  <ViewCard
+                    key={v.id}
+                    icon={<Layers size={15} strokeWidth={2.2} />}
+                    title={v.display_name}
+                    // The code is shown beside the name only when it says something else.
+                    aside={v.version_code.trim().toLowerCase() === v.display_name.trim().toLowerCase() ? undefined : <CodePill>{v.version_code}</CodePill>}
+                  >
                     {models.length === 0 ? (
-                      <span className="text-[12.5px] max-sm:text-[14px] text-ink-muted">-</span>
+                      <span className="text-[13px] max-sm:text-[15px] text-ink-muted">-</span>
                     ) : (
                       <ul className="flex flex-col gap-1.5">
                         {models.map((m) => (
-                          <li key={m.id} className="flex items-center justify-between gap-3">
-                            <span className="min-w-0 truncate font-mono text-[12.5px] max-sm:text-[14px] text-ink">{m.model_code}</span>
+                          <li key={m.id} className="flex items-center justify-between gap-3 rounded-xl bg-[#f4faf7] px-3 py-2">
+                            <span className="min-w-0 truncate font-mono text-[13px] max-sm:text-[15px] text-ink">{m.model_code}</span>
                             <Tag tone={m.is_deprecated ? "warning" : m.is_active ? "success" : "muted"}>
                               {m.is_deprecated ? t("superAdmin.stt.deprecated", "Deprecated") : m.is_active ? t("common.on", "On") : t("common.off", "Off")}
                             </Tag>
@@ -139,12 +149,12 @@ export function SpeechViewDrawer({
                         ))}
                       </ul>
                     )}
-                  </li>
+                  </ViewCard>
                 );
               })}
             </ul>
           )}
-        </div>
+        </section>
       </div>
     </Drawer>
   );

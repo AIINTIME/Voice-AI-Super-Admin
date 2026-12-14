@@ -12,7 +12,7 @@ const TH = "bg-[#F1F6F3] px-3 py-3.5 [.au-wide_&]:sticky [.au-wide_&]:top-0 [.au
 /** Narrow (the table's own box is under about 1010px: the sidebar takes room as well as the screen) a row is a small card (same cells, regrouped in a grid): the number, the time and the result on top, then what
  *  happened, who, and the area with the View button. Wider, it is a table row. Row 1: seq, when, result. Row 2: what. Row 3: who. Row 4: area, view. */
 const CELL = {
-  seq: "whitespace-nowrap py-3.5 pl-4 pr-3 font-medium text-ink-muted [.au-narrow_&]:col-start-1 [.au-narrow_&]:row-start-1 [.au-narrow_&]:p-0 [.au-narrow_&]:text-[13px] [.au-narrow_&]:font-semibold",
+  seq: "whitespace-nowrap py-3.5 pl-4 pr-3 font-medium text-ink-muted [.au-narrow_&]:col-start-1 [.au-narrow_&]:row-start-1 [.au-narrow_&]:p-0 [.au-narrow_&]:text-[14.5px] [.au-narrow_&]:font-semibold",
   when: "px-3 py-3.5 [.au-narrow_&]:col-start-2 [.au-narrow_&]:row-start-1 [.au-narrow_&]:p-0",
   who: "px-3 py-3.5 [.au-narrow_&]:col-span-3 [.au-narrow_&]:row-start-3 [.au-narrow_&]:min-w-0 [.au-narrow_&]:p-0",
   what: "px-3 py-3.5 [.au-narrow_&]:col-span-3 [.au-narrow_&]:row-start-2 [.au-narrow_&]:min-w-0 [.au-narrow_&]:p-0",
@@ -91,17 +91,17 @@ export function AuditTable({ rows, meta, onView }: { rows: AuditRow[]; meta: Aud
             <tr key={row.id} role="row" className="border-b border-[#EDF3EF] align-top text-ink transition-colors last:border-b-0 hover:bg-[#F4FAF7] [.au-narrow_&]:grid [.au-narrow_&]:grid-cols-[auto_minmax(0,1fr)_auto] [.au-narrow_&]:items-start [.au-narrow_&]:gap-x-3 [.au-narrow_&]:gap-y-1.5 [.au-narrow_&]:px-2 [.au-narrow_&]:py-3.5">
               <td role="cell" className={CELL.seq}><span className="[.au-wide_&]:hidden" aria-hidden="true">#</span>{row.seq}</td>
               <td role="cell" className={CELL.when}>
-                <time dateTime={row.occurred_at} title={formatUtc(row.occurred_at)} className="block text-[13px]">
+                <time dateTime={row.occurred_at} title={formatUtc(row.occurred_at)} className="block text-[13px] [.au-narrow_&]:text-[14.5px]">
                   {formatLocal(row.occurred_at, locale)}
                 </time>
               </td>
               <td role="cell" className={CELL.who}>
-                <span className="block truncate" title={row.actor_email}>{row.actor_email}</span>
-                {row.is_legacy && <span className="text-[11.5px] text-ink-muted">{t("superAdmin.audit.legacy", "Written before the audit upgrade")}</span>}
+                <span className="block truncate [.au-narrow_&]:text-[15px]" title={row.actor_email}>{row.actor_email}</span>
+                {row.is_legacy && <span className="text-[11.5px] [.au-narrow_&]:text-[13px] text-ink-muted">{t("superAdmin.audit.legacy", "Written before the audit upgrade")}</span>}
               </td>
               <td role="cell" className={CELL.what}>
-                <span className="line-clamp-3" title={row.summary}>{row.summary}</span>
-                {row.tenant_name && <span className="mt-0.5 block text-[12px] text-ink-muted">{t("superAdmin.audit.tenant", "Tenant")}: {row.tenant_name}</span>}
+                <span className="line-clamp-3 [.au-narrow_&]:text-[15.5px] [.au-narrow_&]:leading-snug [.au-narrow_&]:font-medium" title={row.summary}>{row.summary}</span>
+                {row.tenant_name && <span className="mt-0.5 block text-[12px] [.au-narrow_&]:text-[13.5px] text-ink-muted">{t("superAdmin.audit.tenant", "Tenant")}: {row.tenant_name}</span>}
               </td>
               <td role="cell" className={CELL.area}><Tag tone="muted">{(row.category && categoryLabel.get(row.category)) || row.category || "-"}</Tag></td>
               <td role="cell" className={CELL.result}><Tag tone={outcomeTone(row.outcome)}>{outcomeLabel(row.outcome)}</Tag></td>
@@ -111,11 +111,11 @@ export function AuditTable({ rows, meta, onView }: { rows: AuditRow[]; meta: Aud
                   type="button"
                   onClick={() => onView(row)}
                   aria-label={`${t("superAdmin.audit.view", "View")} #${row.seq}`}
-                  className="group inline-flex h-10 items-center [@media(pointer:coarse)]:h-11 gap-2 rounded-xl border border-accent-violet-500/25 bg-white/60 px-4 text-[13.5px] font-semibold text-[#345746] transition-all duration-200 hover:-translate-y-px hover:border-accent-violet-500 focus-visible:-translate-y-px"
+                  className="group inline-flex h-10 items-center [@media(pointer:coarse)]:h-11 gap-2 rounded-xl border border-accent-violet-500/25 bg-white/60 px-4 text-[13.5px] max-sm:text-[15px] font-semibold text-[#345746] transition-all duration-200 hover:-translate-y-px hover:border-accent-violet-500 focus-visible:-translate-y-px"
                 >
                   <span className="relative h-4 w-4 shrink-0" aria-hidden="true">
-                    <EyeClosed size={16} className="absolute inset-0 transition-opacity duration-200 group-hover:opacity-0 group-focus-visible:opacity-0" />
-                    <Eye size={16} className="absolute inset-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100" />
+                    <EyeClosed size={16} className="absolute inset-0 transition-opacity duration-200 group-hover:opacity-0 group-focus-visible:opacity-0 max-sm:hidden [@media(pointer:coarse)]:hidden" />
+                    <Eye size={16} className="absolute inset-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 max-sm:opacity-100 [@media(pointer:coarse)]:opacity-100" />
                   </span>
                   {t("superAdmin.audit.view", "View")}
                 </button>

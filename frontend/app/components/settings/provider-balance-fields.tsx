@@ -1,19 +1,21 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Wallet } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
+import { FormCard } from "@/app/components/settings/form-card";
 import { cn } from "@/app/common/lib/utils";
 import { BALANCE_CURRENCIES, BALANCE_UNITS, type BalanceCurrency, type BalanceDraft, type BalanceUnit } from "@/app/components/settings/provider-balance";
 
-const BASE = "glass-pill h-10 max-sm:h-12 rounded-xl px-3 text-[13px] max-sm:text-[16px] text-ink outline-none disabled:opacity-60";
+const BASE = "glass-pill h-10 max-sm:h-12 rounded-xl px-3 text-[13px] max-sm:text-[17px] text-ink outline-none disabled:opacity-60";
 const INPUT = `${BASE} w-full`;
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-[12.5px] max-sm:text-[15px] font-medium text-ink">{label}</span>
+      <span className="text-[12.5px] max-sm:text-[16px] font-medium text-ink">{label}</span>
       {children}
-      {hint && <span className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">{hint}</span>}
+      {hint && <span className="text-[12px] max-sm:text-[15.5px] leading-snug text-ink-muted">{hint}</span>}
     </label>
   );
 }
@@ -43,9 +45,8 @@ export function BalanceFields({
   const t = useT();
   const unitWord = value.unit === "minutes" ? t("superAdmin.balance.minutes", "Minutes") : value.unit === "credits" ? t("superAdmin.balance.credits", "Credits") : "";
   return (
-    <fieldset className="flex flex-col gap-3" disabled={disabled}>
-      <legend className="mb-1 text-[13px] max-sm:text-[16px] font-semibold text-ink">{t("superAdmin.balance.title", "Account balance")}</legend>
-      <p className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">
+    <FormCard icon={<Wallet size={16} strokeWidth={2.2} />} title={t("superAdmin.balance.title", "Account balance")} disabled={disabled}>
+      <p className="text-[12px] max-sm:text-[15.5px] leading-snug text-ink-muted">
         {t(
           "superAdmin.balance.hint",
           "What you added to this provider's account and what it bought. You type it. It is not checked with the provider. The value is the pool that tenants share: all tenants together cannot be given more than this, and a change of unit here updates the unit for every tenant."
@@ -63,7 +64,7 @@ export function BalanceFields({
               disabled={disabled}
               onClick={() => onChange({ ...value, unit: u.value as BalanceUnit })}
               className={cn(
-                "h-9 min-w-28 rounded-[14px] border px-4 text-[13px] max-sm:text-[16px] font-semibold transition-all duration-200 ease-soft disabled:cursor-not-allowed disabled:opacity-55",
+                "h-9 min-w-28 rounded-[14px] border px-4 text-[13px] max-sm:text-[17px] font-semibold transition-all duration-200 ease-soft disabled:cursor-not-allowed disabled:opacity-55",
                 on
                   ? "border-white/35 bg-gradient-accent text-white shadow-[0_8px_18px_rgba(41,123,85,0.3),inset_0_1px_0_rgba(255,255,255,0.45)]"
                   : "border-accent-violet-500/55 bg-white/70 text-accent-violet-600 hover:bg-white"
@@ -118,11 +119,11 @@ export function BalanceFields({
         </Field>
       </div>
 
-      <p className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">
+      <p className="text-[12px] max-sm:text-[15.5px] leading-snug text-ink-muted">
         {updatedAt
           ? `${t("superAdmin.balance.updated", "Last saved")}: ${formatDate(updatedAt)}`
           : t("superAdmin.balance.none", "No balance saved yet. It is needed before this provider can be saved.")}
       </p>
-    </fieldset>
+    </FormCard>
   );
 }

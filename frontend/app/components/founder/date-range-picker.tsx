@@ -366,7 +366,7 @@ export function DateRangePicker({ value, onChange, onRange, label, icon, classNa
         title="Clear filter (current month)"
         onClick={clear}
         disabled={value === defaultLabel}
-        className={cn("group glass-pill flex shrink-0 items-center justify-center rounded-full border-2 border-transparent text-ink transition-[border-color,box-shadow,opacity] duration-200 enabled:hover:border-red-500 enabled:hover:text-red-600 enabled:focus-visible:border-red-500 disabled:cursor-default disabled:opacity-40", clearClassName ?? "h-11 w-11")}
+        className={cn("group glass-pill flex shrink-0 items-center justify-center rounded-full border-2 border-transparent text-ink max-sm:border-[#ef4444]/45 max-sm:text-[#dc2626] transition-[border-color,box-shadow,opacity] duration-200 enabled:hover:border-red-500 enabled:hover:text-red-600 enabled:focus-visible:border-red-500 disabled:cursor-default disabled:opacity-40", clearClassName ?? "h-11 w-11")}
       >
         <X size={18} strokeWidth={2.4} aria-hidden="true" className="transition-transform duration-300 ease-out group-enabled:group-hover:rotate-90 group-enabled:group-focus-visible:rotate-90 motion-reduce:transition-none" />
       </button>

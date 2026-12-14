@@ -12,6 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.audit import write_audit
+from app.core import firebase_sync
 from app.core.email import EmailError, send_email
 from app.modules.tenants.emails import password_email
 from app.modules.tenants.passwords import generate_password, hash_password
@@ -109,15 +110,55 @@ def save_tenant(db: Session, tenant_id: UUID, new_status: str | None, issue_pass
 
     tenant = get_tenant(db, tenant_id)
     if issued:
-        _email_password(db, tenant, issued, actor)
+        firebase_outcome = _sync_firebase(db, tenant, issued)
+        _email_password(db, tenant, issued, actor, firebase_outcome)
     return SaveResult(tenant=tenant, password=issued)
 
 
-def _email_password(db: Session, tenant: TenantOut, issued: PasswordIssued, actor: str) -> None:
+def _sync_firebase(db: Session, tenant: TenantOut, issued: PasswordIssued) -> str:
+    """Give the new password to Firebase too, when the admin's account is linked to it. Runs after the save is committed.
+
+    The Voice AI product mirrors an account into Firebase at its first login and keeps the link in auth_identities. A reset here
+    changes only users.password_hash, so Firebase would keep the old password. This sets the new one with the Firebase Admin SDK.
+
+    Best effort: nothing here may fail or undo the reset. The product falls back to the local hash when Firebase rejects a
+    password, so a failed sync never locks the admin out. Returns the outcome, which goes into the audit details:
+    synced, not_linked (no Firebase account yet, the product mirrors it at the next login), skipped (no credential set) or failed.
+    The password is never logged.
+    """
+    if not firebase_sync.is_configured():
+        logger.warning("Firebase credential is not set: the password reset of tenant %s was not mirrored to Firebase", tenant.id)
+        return "skipped"
+    try:
+        uid = db.execute(
+            text(
+                "SELECT ai.provider_subject FROM auth_identities ai JOIN users u ON u.id = ai.user_id "
+                "WHERE ai.provider = 'firebase' AND u.tenant_id = :tid AND u.email = :email"
+            ),
+            {"tid": tenant.id, "email": issued.admin_email},
+        ).scalar_one_or_none()
+    except Exception as exc:
+        # Most likely sa_app has no SELECT on auth_identities (see docs/db-grants.sql). The failed statement leaves the session unusable.
+        db.rollback()
+        logger.error("Firebase link lookup for tenant %s failed: %s", tenant.id, type(exc).__name__)
+        return "failed"
+    if not uid:
+        return "not_linked"
+    try:
+        firebase_sync.set_password(uid, issued.password)
+    except firebase_sync.FirebaseSyncError as exc:
+        logger.warning("Firebase password sync for tenant %s failed: %s", tenant.id, exc)
+        return "failed"
+    return "synced"
+
+
+def _email_password(db: Session, tenant: TenantOut, issued: PasswordIssued, actor: str, firebase_sync_outcome: str | None = None) -> None:
     """Hand the new password to the admin by email. Runs after the save is committed.
 
     The password is already stored, so a failed email must not fail the request: the Super Admin still sees the
     password on screen and can pass it on. The outcome is written to the audit log. The password never is.
+
+    The same audit row also carries the outcome of the Firebase sync (details.firebase_sync), so no new audit action is needed.
     """
     subject, text_body, html_body = password_email(
         tenant.name, issued.admin_email, issued.password, reset=issued.action == "password_regenerated"
@@ -131,7 +172,9 @@ def _email_password(db: Session, tenant: TenantOut, issued: PasswordIssued, acto
         logger.error("Password email to the admin of tenant %s failed: %s", tenant.id, exc)
         outcome = "password_email_failed"
     try:
-        _audit(db, actor, outcome, UUID(tenant.id), details={"password_action": issued.action})
+        _audit(
+            db, actor, outcome, UUID(tenant.id), details={"password_action": issued.action, "firebase_sync": firebase_sync_outcome}
+        )
         db.commit()
     except Exception:
         db.rollback()

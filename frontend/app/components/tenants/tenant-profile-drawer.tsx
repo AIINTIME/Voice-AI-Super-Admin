@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { KeyRound, Undo2 } from "lucide-react";
+import { Building2, KeyRound, Undo2, UserCog, Users } from "lucide-react";
 import { Drawer } from "@/app/components/ui/drawer";
 import { AdminAvatar } from "@/app/components/agent-studio/controls";
 import { FilterSelect } from "@/app/components/founder/ui";
 import { STATUS_CLASS } from "@/app/components/tenants/tenant-status-pill";
 import { BlueButton } from "@/app/components/ui/blue-button";
-import { PanelSection } from "@/app/components/panel-section";
+import { FormCard } from "@/app/components/settings/form-card";
+import { FormFooter } from "@/app/components/settings/form-footer";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import {
   TENANT_DB_STATUSES,
@@ -21,8 +22,8 @@ import {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[150px_minmax(0,1fr)] gap-3 py-2 max-[420px]:grid-cols-1 max-[420px]:gap-0.5 first:pt-0 last:pb-0">
-      <dt className="text-[12.5px] text-ink-muted">{label}</dt>
-      <dd className="min-w-0 break-words text-[13.5px] text-ink">{children}</dd>
+      <dt className="text-[12.5px] max-sm:text-[14.5px] text-ink-muted">{label}</dt>
+      <dd className="min-w-0 break-words text-[13.5px] max-sm:text-[16px] text-ink">{children}</dd>
     </div>
   );
 }
@@ -79,7 +80,30 @@ export function TenantProfileDrawer({
   };
 
   return (
-    <Drawer open={!!tenant} onClose={onClose} title={t("superAdmin.tenants.profile.title", "Tenant profile")} subtitle={tenant?.name} width="w-full sm:w-[660px]">
+    <Drawer
+      open={!!tenant}
+      glass
+      icon={<Users size={22} strokeWidth={2} aria-hidden="true" />}
+      onClose={onClose}
+      title={t("superAdmin.tenants.profile.title", "Tenant profile")}
+      subtitle={tenant?.name}
+      width="w-full sm:w-[660px]"
+      footer={
+        tenant ? (
+          <FormFooter
+            unsaved={dirty}
+            busy={saving}
+            cancelLabel={t("ui.drawer.close", "Close")}
+            resetLabel={t("superAdmin.tenants.discard", "Discard")}
+            saveLabel={saving ? t("superAdmin.tenants.saving", "Saving...") : t("superAdmin.tenants.save", "Save changes")}
+            onCancel={onClose}
+            onReset={discard}
+            onSave={save}
+            saveDisabled={!dirty}
+          />
+        ) : undefined
+      }
+    >
       {tenant && (
         <div className="flex flex-col gap-4 p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-3">
@@ -98,7 +122,7 @@ export function TenantProfileDrawer({
             />
           </div>
 
-          <PanelSection title={t("superAdmin.tenants.profile.details", "Tenant details")}>
+          <FormCard icon={<Building2 size={16} strokeWidth={2.2} />} title={t("superAdmin.tenants.profile.details", "Tenant details")}>
             <dl className="divide-y divide-ink/10">
               <Row label={t("superAdmin.tenants.form.billingId", "Billing ID")}>
                 <span className="font-mono text-[12.5px]">{tenant.id}</span>
@@ -108,9 +132,9 @@ export function TenantProfileDrawer({
               <Row label={t("superAdmin.tenants.form.taxId", "GSTIN")}>{tenant.gstin ?? none}</Row>
               <Row label={t("superAdmin.tenants.profile.created", "Created")}>{fmtDate(tenant.created_at) ?? none}</Row>
             </dl>
-          </PanelSection>
+          </FormCard>
 
-          <PanelSection title={t("superAdmin.tenants.profile.admin", "Tenant admin")}>
+          <FormCard icon={<UserCog size={16} strokeWidth={2.2} />} title={t("superAdmin.tenants.profile.admin", "Tenant admin")}>
             <dl className="divide-y divide-ink/10">
               <Row label={t("superAdmin.tenants.col.admin", "Admin")}>{tenant.admin_name ?? none}</Row>
               <Row label={t("superAdmin.tenants.col.email", "Email")}>{tenant.admin_email ?? none}</Row>
@@ -151,25 +175,13 @@ export function TenantProfileDrawer({
                 </BlueButton>
               )}
             </div>
-          </PanelSection>
+          </FormCard>
 
           {error && (
             <p role="alert" className="text-[12.5px] font-medium text-status-danger-text">
               {error}
             </p>
           )}
-
-          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-ink/10 pt-4">
-            <span aria-live="polite" className="mr-auto min-w-0 basis-full text-[12px] text-ink-muted empty:hidden sm:basis-auto">
-              {dirty ? t("superAdmin.tenants.unsaved", "Unsaved changes. Nothing is applied until you save.") : ""}
-            </span>
-            <BlueButton variant="outline" onClick={discard} disabled={!dirty || saving}>
-              {t("superAdmin.tenants.discard", "Discard")}
-            </BlueButton>
-            <BlueButton onClick={save} disabled={!dirty || saving}>
-              {saving ? t("superAdmin.tenants.saving", "Saving...") : t("superAdmin.tenants.save", "Save changes")}
-            </BlueButton>
-          </div>
         </div>
       )}
     </Drawer>

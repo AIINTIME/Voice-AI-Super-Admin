@@ -30,7 +30,7 @@ export const CATEGORY_STYLE: Record<string, { tone: string; icon: LucideIcon }> 
 /** The API returns plain text, so a word this screen does not know yet is shown as it is, in a neutral colour. */
 const NEUTRAL_TONE = "bg-[#ECEEF1] text-[#5B6470]";
 
-const PILL = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[12.5px] font-semibold";
+const PILL = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[12.5px] max-sm:text-[14px] font-semibold";
 
 function Dot() {
   return <span className="h-2 w-2 shrink-0 rounded-full bg-current" aria-hidden="true" />;
@@ -73,7 +73,7 @@ export function Initials({ name, size = 30 }: { name: string; size?: number }) {
   const letters = name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   const tone = AVATAR_TONE[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_TONE.length];
   return (
-    <span className={cn("flex shrink-0 items-center justify-center rounded-full text-[11px] font-bold", tone)} style={{ width: size, height: size }} aria-hidden="true">
+    <span className={cn("flex shrink-0 items-center justify-center rounded-full text-[11px] max-sm:text-[13px] font-bold", tone)} style={{ width: size, height: size }} aria-hidden="true">
       {letters}
     </span>
   );

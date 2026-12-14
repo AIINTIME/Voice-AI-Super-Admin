@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { Portal } from "@/app/components/ui/portal";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
+import { FOOTER_BUTTONS_MOBILE } from "@/app/components/ui/footer-layout";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -132,13 +133,13 @@ export function Modal({
               type="button"
               onClick={onClose}
               aria-label={t("ui.drawer.close", "Close")}
-              className="shrink-0 rounded-lg p-1.5 max-sm:p-2 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
+              className="shrink-0 rounded-lg border-2 border-transparent p-1.5 max-sm:p-2 text-ink-muted max-sm:border-[#ef4444]/45 max-sm:text-[#dc2626] transition-colors hover:bg-ink/5 hover:text-ink"
             >
               <X size={18} className="max-sm:h-5 max-sm:w-5" />
             </button>
           </div>
           <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 py-4 max-sm:px-4">{children}</div>
-          {footer && <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-ink/10 px-6 py-3 max-sm:px-4 max-sm:py-3.5">{footer}</div>}
+          {footer && <div className={cn("flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-ink/10 px-6 py-3 max-sm:px-4 max-sm:py-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:pb-[max(1.1rem,calc(env(safe-area-inset-bottom)+0.5rem))]", FOOTER_BUTTONS_MOBILE)}>{footer}</div>}
         </div>
       </div>
     </Portal>

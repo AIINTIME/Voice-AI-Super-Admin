@@ -1,11 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, CheckCircle2, KeyRound, Plus, Trash2, Undo2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AlertTriangle, Building2, CheckCircle2, KeyRound, Plus, Settings, Trash2, Undo2, Volume2 } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { Tag, ToggleSwitch } from "@/app/components/agent-studio/controls";
 import { ProviderMark } from "@/app/components/agent-studio/provider-icon";
 import { Drawer } from "@/app/components/ui/drawer";
+import { canAutoFocus, scrollWithinPanel } from "@/app/components/settings/scroll-in-panel";
+import { DeleteIconButton } from "@/app/components/ui/delete-icon-button";
+import { FormCard } from "@/app/components/settings/form-card";
+import { FormFooter } from "@/app/components/settings/form-footer";
 import { BlueButton } from "@/app/components/ui/blue-button";
 import { listTtsModels, listTtsVersions, setupTts, type TtsModel, type TtsProvider, type TtsVersion } from "@/app/components/settings/tts-api";
 import {
@@ -39,7 +43,7 @@ import {
 import { balanceBodyOf, balanceChanged, balanceDraftOf, balanceProblem, type BalanceDraft } from "@/app/components/settings/provider-balance";
 import { BalanceFields } from "@/app/components/settings/provider-balance-fields";
 
-const INPUT = "glass-pill h-10 max-sm:h-12 w-full rounded-xl px-3 text-[13px] max-sm:text-[16px] text-ink outline-none disabled:opacity-60";
+const INPUT = "glass-pill h-10 max-sm:h-12 w-full rounded-xl px-3 text-[13px] max-sm:text-[17px] text-ink outline-none disabled:opacity-60";
 
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -47,9 +51,9 @@ const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.mess
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-[12.5px] max-sm:text-[15px] font-medium text-ink">{label}</span>
+      <span className="text-[12.5px] max-sm:text-[16px] font-medium text-ink">{label}</span>
       {children}
-      {hint && <span className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">{hint}</span>}
+      {hint && <span className="text-[12px] max-sm:text-[15.5px] leading-snug text-ink-muted">{hint}</span>}
     </label>
   );
 }
@@ -206,7 +210,28 @@ export function TtsFormModal({
     updateRows(card, (rows) => rows.map((r) => (r.key === rowKey ? { ...r, code } : r)));
     setReasons({});
   };
-  const addRow = (card: VersionCard) => updateRows(card, (rows) => [...rows, newRow()]);
+  // After Add model or Add version, bring the new block to the top of the panel and put the cursor in it.
+  const scrollTarget = useRef<string | null>(null);
+  useEffect(() => {
+    const key = scrollTarget.current;
+    if (!key) return;
+    scrollTarget.current = null;
+    const el = document.querySelector<HTMLElement>(`[data-scroll-key="${key}"]`);
+    if (!el) return;
+    scrollWithinPanel(el);
+    if (canAutoFocus()) el.querySelector<HTMLElement>("input")?.focus({ preventScroll: true });
+  });
+
+  const addRow = (card: VersionCard) => {
+    const row = newRow();
+    scrollTarget.current = row.key;
+    updateRows(card, (rows) => [...rows, row]);
+  };
+  const addCard = () => {
+    const card = newCard();
+    scrollTarget.current = card.key;
+    setNewCards((all) => [...all, card]);
+  };
   const removeRow = (card: VersionCard, rowKey: string) => updateRows(card, (rows) => rows.filter((r) => r.key !== rowKey));
   const editNewCard = (key: string, change: Partial<VersionCard>) => setNewCards((all) => all.map((c) => (c.key === key ? { ...c, ...change } : c)));
 
@@ -290,17 +315,57 @@ export function TtsFormModal({
   const adding = !existing;
   const title = mode === "add" && !dirty ? t("superAdmin.llms.form.addTitle.tts", "Add TTS") : `${t("superAdmin.llms.form.editTitle", "Edit")} ${existing?.display_name ?? name}`;
   const close = () => (busy ? undefined : onClose());
+
+  // Unsaved changes: anything typed or switched that Save would send. Reset puts it all back.
+  const typedNewRows = Object.values(existingRows).some((rs) => rs.some((r) => r.code.trim()));
+  const typedCards = newCards.some((c) => c.name.trim() || c.rows.some((r) => r.code.trim()));
+  const unsaved =
+    apiKey.trim() !== "" ||
+    removeKeyDraft ||
+    changes.length > 0 ||
+    versionEdits.length > 0 ||
+    balanceChanged(existing, balance) ||
+    typedNewRows ||
+    typedCards ||
+    (!existing && name.trim() !== "");
+  const reset = () => {
+    if (!existing) setName("");
+    setApiKey("");
+    setUpdatingKey(false);
+    setRemoveKeyDraft(false);
+    setBalanceEdit(null);
+    setDrafts({});
+    setVersionDrafts({});
+    setExistingRows({});
+    setNewCards(versions.length > 0 ? [] : [newCard()]);
+    setReasons({});
+    setProblem(null);
+    setOutcome(null);
+  };
   const badge = existing ? keyBadge(existing) : null;
   const hasKey = !!existing?.has_credential;
   const pending = changes.length + versionEdits.length;
 
   // ------------------------------------------------------------------ pieces
-  const renderRows = (card: VersionCard, first: boolean, hint?: string) => (
+  const renderRows = (card: VersionCard, first: boolean, hint?: string) => {
+    // New rows are numbered after the models the version already has.
+    const offset = card.versionId ? models.filter((m) => m.version_id === card.versionId).length : 0;
+    return (
     <>
-      <ul className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-4">
         {card.rows.map((row, index) => (
-          <li key={row.key} className="flex items-start gap-3">
-            <div className="min-w-0 flex-1">
+          <li key={row.key} data-scroll-key={row.key} className="flex scroll-mt-3 flex-col overflow-hidden rounded-2xl border border-[#cfe6d9] bg-white/70 shadow-[0_8px_20px_-14px_rgba(41,123,85,0.45)] transition-shadow focus-within:shadow-[0_10px_26px_-14px_rgba(41,123,85,0.6)]">
+            <div className="flex items-center justify-between gap-3 border-b border-[#dcefe4] bg-[linear-gradient(180deg,#f7fcf9_0%,#e9f6ef_100%)] px-3.5 py-2.5 max-sm:py-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span aria-hidden="true" className="flex h-7 w-7 max-sm:h-8 max-sm:w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-accent text-white shadow-[0_4px_10px_rgba(41,123,85,0.3)]"><Volume2 size={15} strokeWidth={2.2} /></span>
+                <h4 className="font-display text-[14px] max-sm:text-[17px] font-bold tracking-tight text-ink">{t("superAdmin.llms.form.modelN", "Model")} {offset + index + 1}</h4>
+                <span className="rounded-full bg-[#dff4e8] px-2 py-0.5 text-[11px] max-sm:text-[13px] font-bold leading-none text-[#1B7A47]">{t("superAdmin.llms.form.newBadge", "New")}</span>
+              </div>
+              {card.rows.length > 1 && (
+                <DeleteIconButton onClick={() => removeRow(card, row.key)} label={t("superAdmin.llms.form.removeRow", "Remove this row")} />
+              )}
+            </div>
+            <div className="min-w-0 p-3.5">
               <Field
                 label={index === 0 ? t("superAdmin.tts.form.modelName", "Model name (optional)") : t("superAdmin.tts.form.modelNameMore", "Another model name")}
                 hint={index === 0 && first ? hint : undefined}
@@ -315,45 +380,41 @@ export function TtsFormModal({
                 />
               </Field>
               {reasons[row.key] && (
-                <p role="alert" className="mt-1.5 flex items-start gap-1.5 text-[12px] max-sm:text-[14.5px] leading-snug text-status-danger-text">
+                <p role="alert" className="mt-1.5 flex items-start gap-1.5 text-[12px] max-sm:text-[15.5px] leading-snug text-status-danger-text">
                   <AlertTriangle size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
                   <span>{reasons[row.key]}</span>
                 </p>
               )}
             </div>
-            {card.rows.length > 1 && (
-              <button
-                type="button"
-                onClick={() => removeRow(card, row.key)}
-                aria-label={t("superAdmin.llms.form.removeRow", "Remove this row")}
-                title={t("superAdmin.llms.form.removeRow", "Remove this row")}
-                className="mt-[26px] flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text"
-              >
-                <Trash2 size={16} aria-hidden="true" />
-              </button>
-            )}
           </li>
         ))}
       </ul>
       <div>
-        <BlueButton variant="outline" onClick={() => addRow(card)} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:w-full max-sm:justify-center">
+        <BlueButton variant="outline" onClick={() => addRow(card)} className="h-9 px-3.5 text-[13px] max-sm:text-[17px] max-sm:h-10 max-sm:w-full max-sm:justify-center">
           <Plus size={14} aria-hidden="true" />
           {t("superAdmin.llms.form.addModel", "Add model")}
         </BlueButton>
       </div>
     </>
-  );
+    );
+  };
 
-  const renderModel = (m: TtsModel, versionGone: boolean) => {
+  const renderModel = (m: TtsModel, versionGone: boolean, n?: number) => {
     const d = draftFor(m);
     const on = draftSwitchOn(m, d);
     const changed = !versionGone && draftChanged(m, d);
     const struck = d.deleted || versionGone;
     return (
-      <li key={m.id} className={`flex flex-col gap-3 rounded-2xl border bg-white/50 p-3 ${changed ? "border-status-warning/50" : "border-white"}`}>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={`text-[13px] max-sm:text-[16px] font-semibold text-ink ${m.model_code === NO_MODEL ? "" : "font-mono"} ${struck ? "line-through opacity-60" : ""}`}>{modelLabel(m)}</span>
-          {d.deleted && !versionGone ? (
+      <li key={m.id} className={`flex flex-col overflow-hidden rounded-2xl border border-[#cfe6d9] bg-white/70 shadow-[0_8px_20px_-14px_rgba(41,123,85,0.45)] transition-shadow focus-within:shadow-[0_10px_26px_-14px_rgba(41,123,85,0.6)] ${changed ? "!border-status-warning/60" : ""}`}>
+        <div className="flex items-center justify-between gap-3 border-b border-[#dcefe4] bg-[linear-gradient(180deg,#f7fcf9_0%,#e9f6ef_100%)] px-3.5 py-2.5 max-sm:py-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+            {n !== undefined && (
+              <>
+                <span aria-hidden="true" className="flex h-7 w-7 max-sm:h-8 max-sm:w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-accent text-white shadow-[0_4px_10px_rgba(41,123,85,0.3)]"><Volume2 size={15} strokeWidth={2.2} /></span>
+                <h4 className="font-display text-[14px] max-sm:text-[17px] font-bold tracking-tight text-ink">{t("superAdmin.llms.form.modelN", "Model")} {n}</h4>
+              </>
+            )}
+            {d.deleted && !versionGone ? (
             <Tag tone="warning">{t("superAdmin.tts.form.willDelete", "Will be deleted on Save")}</Tag>
           ) : (
             <>
@@ -361,8 +422,11 @@ export function TtsFormModal({
               {changed && <Tag tone="warning">{t("superAdmin.tts.form.notSaved", "Not saved yet")}</Tag>}
             </>
           )}
-          <span className="ml-auto flex items-center gap-2 text-[12.5px] max-sm:text-[15px] text-ink-muted">
-            {t("superAdmin.llms.form.enabledLabel", "Enabled")}
+          </div>
+          <span className="flex shrink-0 items-center gap-2.5">
+            <span className={`text-[12.5px] max-sm:text-[15.5px] font-semibold ${d.is_active ? "text-[#1B7A47]" : "text-ink-muted"}`}>
+              {d.is_active ? t("superAdmin.llms.form.enabledLabel", "Enabled") : t("superAdmin.llms.form.disabledLabel", "Disabled")}
+            </span>
             <ToggleSwitch
               checked={d.is_active}
               onChange={(next) => setDraft(m, { ...d, is_active: next })}
@@ -372,19 +436,21 @@ export function TtsFormModal({
             />
           </span>
         </div>
+        <div className="flex flex-col gap-3 p-3.5">
+          <span className={`text-[13px] max-sm:text-[17px] font-semibold text-ink ${m.model_code === NO_MODEL ? "" : "font-mono"} ${struck ? "line-through opacity-60" : ""}`}>{modelLabel(m)}</span>
         {!versionGone && (
-          <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">
+          <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))]">
             {d.deleted ? (
-              <BlueButton variant="outline" onClick={() => setDraft(m, { ...d, deleted: false })} disabled={busy} className="h-8 px-3 text-[12.5px] max-sm:text-[15px] max-sm:h-10 max-sm:justify-center">
+              <BlueButton variant="outline" onClick={() => setDraft(m, { ...d, deleted: false })} disabled={busy} className="h-8 px-3 text-[12.5px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center max-sm:whitespace-nowrap">
                 <Undo2 size={13} aria-hidden="true" />
                 {t("superAdmin.tts.form.undoDelete", "Keep this model")}
               </BlueButton>
             ) : (
               <>
-                <BlueButton variant="outline" onClick={() => setDraft(m, draftToggleDeprecated(m, d))} disabled={busy} className="h-8 px-3 text-[12.5px] max-sm:text-[15px] max-sm:h-10 max-sm:justify-center">
+                <BlueButton variant="outline" onClick={() => setDraft(m, draftToggleDeprecated(m, d))} disabled={busy} className="h-8 px-3 text-[12.5px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center max-sm:whitespace-nowrap">
                   {d.is_deprecated ? t("superAdmin.tts.form.undeprecate", "Undo deprecate") : t("superAdmin.tts.form.deprecate", "Deprecate")}
                 </BlueButton>
-                <BlueButton variant="danger" onClick={() => setDraft(m, { ...d, deleted: true })} disabled={busy} className="h-8 px-3 text-[12.5px] max-sm:text-[15px] max-sm:h-10 max-sm:justify-center">
+                <BlueButton variant="danger" onClick={() => setDraft(m, { ...d, deleted: true })} disabled={busy} className="h-8 px-3 text-[12.5px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center max-sm:whitespace-nowrap">
                   <Trash2 size={13} aria-hidden="true" />
                   {t("superAdmin.llms.deleteButton", "Delete")}
                 </BlueButton>
@@ -392,6 +458,7 @@ export function TtsFormModal({
             )}
           </div>
         )}
+        </div>
       </li>
     );
   };
@@ -405,18 +472,18 @@ export function TtsFormModal({
     return (
       <li key={v.id} className={`flex flex-col gap-4 rounded-2xl border p-4 ${d.deleted ? "border-status-warning/50 bg-white/30" : changed ? "border-status-warning/50 bg-white/40" : "border-white bg-white/40"}`}>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[12.5px] max-sm:text-[15px] font-semibold text-ink">
+          <span className="text-[12.5px] max-sm:text-[16px] font-semibold text-ink">
             {t("superAdmin.tts.form.versionN", "Version")} {index + 1}
           </span>
           {d.deleted ? <Tag tone="warning">{t("superAdmin.tts.form.versionWillDelete", "Will be deleted on Save, with its models")}</Tag> : changed && <Tag tone="warning">{t("superAdmin.tts.form.notSaved", "Not saved yet")}</Tag>}
           <span className="ml-auto">
             {d.deleted ? (
-              <BlueButton variant="outline" onClick={() => setVersionDraft(v, { ...d, deleted: false })} disabled={busy} className="h-8 px-3 text-[12.5px] max-sm:text-[15px] max-sm:h-10 max-sm:justify-center">
+              <BlueButton variant="outline" onClick={() => setVersionDraft(v, { ...d, deleted: false })} disabled={busy} className="h-8 px-3 text-[12.5px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center max-sm:whitespace-nowrap">
                 <Undo2 size={13} aria-hidden="true" />
                 {t("superAdmin.tts.form.keepVersion", "Keep this version")}
               </BlueButton>
             ) : (
-              <BlueButton variant="danger" onClick={() => setVersionDraft(v, { ...d, deleted: true })} disabled={busy} className="h-8 px-3 text-[12.5px] max-sm:text-[15px] max-sm:h-10 max-sm:justify-center">
+              <BlueButton variant="danger" onClick={() => setVersionDraft(v, { ...d, deleted: true })} disabled={busy} className="h-8 px-3 text-[12.5px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center max-sm:whitespace-nowrap">
                 <Trash2 size={13} aria-hidden="true" />
                 {t("superAdmin.tts.form.deleteVersion", "Delete version")}
               </BlueButton>
@@ -440,14 +507,14 @@ export function TtsFormModal({
           </Field>
         </div>
         {codeChanges && !d.deleted && (
-          <p role="status" className="rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug text-ink">
+          <p role="status" className="rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px] max-sm:text-[16px] leading-snug text-ink">
             {t("superAdmin.tts.form.codeWillChange", "The code changes from")} <span className="font-mono font-semibold">{v.version_code}</span> {t("superAdmin.tts.form.codeTo", "to")}{" "}
             <span className="font-mono font-semibold">{normalizeCode(d.code)}</span> {t("superAdmin.tts.form.codeOnSave", "when you press Save.")}{" "}
             {t("superAdmin.tts.form.codeWarn", "Anything that calls a model by the old code must be told.")}
           </p>
         )}
         {d.deleted ? (
-          <p className="text-[12.5px] max-sm:text-[15px] leading-snug text-ink-muted">
+          <p className="text-[12.5px] max-sm:text-[16px] leading-snug text-ink-muted">
             {own.length} {own.length === 1 ? t("superAdmin.agentStudio.providers.model", "model") : t("superAdmin.agentStudio.providers.models", "models")}{" "}
             {t("superAdmin.tts.form.goWithVersion", "of this version are deleted with it. A model that a tenant has blocks the delete.")}
           </p>
@@ -455,8 +522,8 @@ export function TtsFormModal({
           <>
             {own.length > 0 && (
               <div className="flex flex-col gap-2">
-                <p className="text-[12.5px] max-sm:text-[15px] font-medium text-ink">{t("superAdmin.tts.form.modelsOfVersion", "Models of this version")}</p>
-                <ul className="flex flex-col gap-3">{own.map((m) => renderModel(m, false))}</ul>
+                <p className="text-[12.5px] max-sm:text-[16px] font-medium text-ink">{t("superAdmin.tts.form.modelsOfVersion", "Models of this version")}</p>
+                <ul className="flex flex-col gap-3">{own.map((m, i) => renderModel(m, false, i + 1))}</ul>
               </div>
             )}
             <fieldset className="flex flex-col gap-3" disabled={busy}>
@@ -472,18 +539,10 @@ export function TtsFormModal({
     const typedName = tidyName(card.name);
     const suggested = typedName ? suggestVersionCode(providerName, typedName) : "";
     return (
-      <li key={card.key} className="flex flex-col gap-4 rounded-2xl border border-white bg-white/40 p-4">
+      <li key={card.key} data-scroll-key={card.key} className="flex scroll-mt-3 flex-col gap-4 rounded-2xl border border-white bg-white/40 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[12.5px] max-sm:text-[15px] font-semibold text-ink">{typedName ? t("superAdmin.tts.form.newVersion", "New version") : t("superAdmin.tts.form.noVersionCard", "Models with no version")}</span>
-          <button
-            type="button"
-            onClick={() => setNewCards((all) => all.filter((c) => c.key !== card.key))}
-            aria-label={t("superAdmin.tts.form.removeVersionCard", "Remove this version")}
-            title={t("superAdmin.tts.form.removeVersionCard", "Remove this version")}
-            className="ml-auto flex h-8 w-8 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text"
-          >
-            <Trash2 size={15} aria-hidden="true" />
-          </button>
+          <span className="text-[12.5px] max-sm:text-[16px] font-semibold text-ink">{typedName ? t("superAdmin.tts.form.newVersion", "New version") : t("superAdmin.tts.form.noVersionCard", "Models with no version")}</span>
+          <span className="ml-auto"><DeleteIconButton onClick={() => setNewCards((all) => all.filter((c) => c.key !== card.key))} label={t("superAdmin.tts.form.removeVersionCard", "Remove this version")} /></span>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field
@@ -532,6 +591,8 @@ export function TtsFormModal({
   return (
     <Drawer
       open
+      glass
+      icon={<Settings size={22} strokeWidth={2} aria-hidden="true" />}
       onClose={close}
       width="w-[640px] max-w-full"
       title={title}
@@ -541,20 +602,22 @@ export function TtsFormModal({
           : t("superAdmin.tts.form.hintEdit", "Change the key, add or change versions, or switch, deprecate or delete models. Nothing is saved until you press Save. Nothing is checked with the provider.")
       }
       footer={
-        <>
-          <BlueButton variant="outline" onClick={close} disabled={busy} className="max-sm:h-11 max-sm:px-5 max-sm:text-[15px]">
-            {dirty ? t("superAdmin.llms.form.done", "Done") : t("common.cancel", "Cancel")}
-          </BlueButton>
-          <BlueButton onClick={() => void submit()} disabled={busy || loadingModels || !versionsReady} className="max-sm:h-11 max-sm:px-5 max-sm:text-[15px]">
-            {busy ? t("superAdmin.tts.form.saving", "Saving...") : t("superAdmin.tts.form.save", "Save")}
-          </BlueButton>
-        </>
+        <FormFooter
+          unsaved={unsaved}
+          busy={busy}
+          cancelLabel={dirty ? t("superAdmin.llms.form.done", "Done") : t("common.cancel", "Cancel")}
+          saveLabel={busy ? t("superAdmin.tts.form.saving", "Saving...") : t("superAdmin.tts.form.save", "Save")}
+          onCancel={close}
+          onReset={reset}
+          onSave={() => void submit()}
+          saveDisabled={loadingModels || !versionsReady}
+        />
       }
     >
       <div className="flex flex-col gap-5 px-6 py-5">
         {/* Provider */}
-        <fieldset className="flex flex-col gap-3" disabled={busy}>
-          {!(mode === "add" && !saved) && <legend className="mb-1 text-[13px] max-sm:text-[16px] font-semibold text-ink">{t("superAdmin.llms.form.provider", "Provider")}</legend>}
+        <FormCard icon={<Building2 size={16} strokeWidth={2.2} />} title={t("superAdmin.llms.form.providerCard", "Provider details")} disabled={busy}>
+          {!(mode === "add" && !saved) && <legend className="mb-1 text-[13px] max-sm:text-[17px] font-semibold text-ink">{t("superAdmin.llms.form.provider", "Provider")}</legend>}
           {mode === "add" && !saved ? (
             <Field label={t("superAdmin.llms.form.name", "Provider name")} hint={t("superAdmin.tts.form.nameHint", "Shown on screen, for example in Settings and Studio Controls.")}>
               <input className={INPUT} value={name} maxLength={100} placeholder="e.g. OpenAI" onChange={(e) => setName(e.target.value)} data-autofocus />
@@ -562,21 +625,21 @@ export function TtsFormModal({
           ) : (
             <div className="flex items-center gap-3">
               <ProviderMark name={existing?.display_name ?? name} faded={!existing?.is_active} />
-              <p className="text-[14.5px] max-sm:text-[16.5px] font-semibold text-ink">{existing?.display_name ?? name}</p>
+              <p className="text-[14.5px] max-sm:text-[17.5px] font-semibold text-ink">{existing?.display_name ?? name}</p>
               {badge && <Tag tone={badge.tone}>{t(badge.id, badge.text)}</Tag>}
             </div>
           )}
           {matched && (
-            <p role="status" className="rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug text-ink">
+            <p role="status" className="rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px] max-sm:text-[16px] leading-snug text-ink">
               <span className="font-semibold">{matched.display_name}</span>{" "}
               {t("superAdmin.tts.form.matched", "already exists. Saving adds the key, the versions and the model names to it.")}
             </p>
           )}
-        </fieldset>
+        </FormCard>
 
         {/* API key */}
-        <fieldset className="flex flex-col gap-3" disabled={busy}>
-          {hasKey && <legend className="mb-1 text-[13px] max-sm:text-[16px] font-semibold text-ink">{t("superAdmin.tts.form.credential", "API key")}</legend>}
+        <FormCard icon={<KeyRound size={16} strokeWidth={2.2} />} title={t("superAdmin.llms.form.keyCard", "API key")} disabled={busy}>
+          {hasKey && <legend className="mb-1 text-[13px] max-sm:text-[17px] font-semibold text-ink">{t("superAdmin.tts.form.credential", "API key")}</legend>}
           {!hasKey ? (
             <Field
               label={t("superAdmin.llms.form.keyField", "API key")}
@@ -595,16 +658,16 @@ export function TtsFormModal({
             </Field>
           ) : (
             <>
-              <p className="flex items-start gap-2 text-[12.5px] max-sm:text-[15px] leading-snug text-ink-muted">
+              <p className="flex items-start gap-2 text-[12.5px] max-sm:text-[16px] leading-snug text-ink-muted">
                 <KeyRound size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
                 {t("superAdmin.tts.form.keyKept", "A key is saved. It is never shown again. Use Update key to replace it.")}
               </p>
               {removeKeyDraft ? (
-                <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug text-ink">
+                <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px] max-sm:text-[16px] leading-snug text-ink">
                   <span className="min-w-0 flex-1">
                     {t("superAdmin.tts.form.willRemoveKey", "The key will be deleted and the provider switched off when you press Save. Its models stop working for tenants.")}
                   </span>
-                  <BlueButton variant="outline" onClick={toggleRemoveKey} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center">
+                  <BlueButton variant="outline" onClick={toggleRemoveKey} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[17px] max-sm:h-10 max-sm:justify-center max-sm:whitespace-nowrap">
                     <Undo2 size={14} aria-hidden="true" />
                     {t("superAdmin.tts.form.keepKey", "Keep the key")}
                   </BlueButton>
@@ -625,18 +688,18 @@ export function TtsFormModal({
                     />
                   </Field>
                   <div>
-                    <BlueButton variant="outline" onClick={cancelUpdateKey} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:w-full max-sm:justify-center">
+                    <BlueButton variant="outline" onClick={cancelUpdateKey} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[17px] max-sm:h-10 max-sm:w-full max-sm:justify-center">
                       {t("superAdmin.tts.form.keepSavedKey", "Do not change the key")}
                     </BlueButton>
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center gap-2.5 max-sm:grid max-sm:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">
-                  <BlueButton variant="outline" onClick={startUpdateKey} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center">
+                <div className="flex flex-wrap items-center gap-2.5 max-sm:grid max-sm:grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))]">
+                  <BlueButton variant="outline" onClick={startUpdateKey} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[17px] max-sm:h-10 max-sm:justify-center max-sm:whitespace-nowrap">
                     <KeyRound size={14} aria-hidden="true" />
                     {t("superAdmin.tts.form.updateKey", "Update key")}
                   </BlueButton>
-                  <BlueButton variant="danger" onClick={toggleRemoveKey} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center">
+                  <BlueButton variant="danger" onClick={toggleRemoveKey} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[17px] max-sm:h-10 max-sm:justify-center max-sm:whitespace-nowrap">
                     <Trash2 size={14} aria-hidden="true" />
                     {t("superAdmin.llms.removeKey", "Remove key")}
                   </BlueButton>
@@ -644,30 +707,30 @@ export function TtsFormModal({
               )}
             </>
           )}
-        </fieldset>
+        </FormCard>
 
         {/* Account balance: credits or minutes, how many, what was paid */}
         <BalanceFields value={balance} onChange={setBalanceEdit} updatedAt={existing?.balance_updated_at ?? null} disabled={busy} />
 
         {/* Provider versions, each with its models */}
         <fieldset className="flex flex-col gap-3" disabled={busy}>
-          <legend className="mb-1 text-[13px] max-sm:text-[16px] font-semibold text-ink">{t("superAdmin.tts.form.versions", "Provider versions")}</legend>
-          <p className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">
+          <legend className="mb-1 text-[13px] max-sm:text-[17px] font-semibold text-ink">{t("superAdmin.tts.form.versions", "Provider versions")}</legend>
+          <p className="text-[12px] max-sm:text-[15.5px] leading-snug text-ink-muted">
             {t("superAdmin.tts.form.versionsHint", "A provider can have many versions, for example GPT-4o mini TTS. Each version has its own models. The version code is the id used when a model is called.")}
           </p>
           {loadingModels || !versionsReady ? (
-            <p className="py-4 text-center text-sm max-sm:text-[16px] text-ink-muted">{t("superAdmin.llms.form.loading", "Loading models...")}</p>
+            <p className="py-4 text-center text-sm max-sm:text-[17px] text-ink-muted">{t("superAdmin.llms.form.loading", "Loading models...")}</p>
           ) : (
             <>
               {versions.length > 0 && <ul className="flex flex-col gap-4">{versions.map((v, i) => renderExistingVersion(v, i))}</ul>}
               <ul className="flex flex-col gap-4">{newCards.map((c) => renderNewCard(c))}</ul>
               <div>
-                <BlueButton variant="outline" onClick={() => setNewCards((all) => [...all, newCard()])} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:w-full max-sm:justify-center">
+                <BlueButton variant="outline" onClick={addCard} className="h-9 px-3.5 text-[13px] max-sm:text-[17px] max-sm:h-10 max-sm:w-full max-sm:justify-center">
                   <Plus size={14} aria-hidden="true" />
                   {t("superAdmin.tts.form.addVersion", "Add version")}
                 </BlueButton>
               </div>
-              <p className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">
+              <p className="text-[12px] max-sm:text-[15.5px] leading-snug text-ink-muted">
                 {pending > 0
                   ? `${pending} ${t("superAdmin.tts.form.pending", "change(s) to existing versions and models will be saved when you press Save. Cancel throws them away.")}`
                   : versions.length > 0
@@ -681,14 +744,14 @@ export function TtsFormModal({
         {outcome && (
           <p
             role="status"
-            className={`flex items-start gap-2 rounded-xl px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug ${outcome.ok ? "bg-status-success-bg text-status-success-text" : "bg-status-warning-bg/70 text-ink"}`}
+            className={`flex items-start gap-2 rounded-xl px-3 py-2 text-[12.5px] max-sm:text-[16px] leading-snug ${outcome.ok ? "bg-status-success-bg text-status-success-text" : "bg-status-warning-bg/70 text-ink"}`}
           >
             {outcome.ok ? <CheckCircle2 size={15} aria-hidden="true" className="mt-0.5 shrink-0" /> : <AlertTriangle size={15} aria-hidden="true" className="mt-0.5 shrink-0" />}
             <span>{outcome.text}</span>
           </p>
         )}
         {problem && (
-          <p role="alert" className="rounded-xl bg-status-danger-bg px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug text-status-danger-text">
+          <p role="alert" className="rounded-xl bg-status-danger-bg px-3 py-2 text-[12.5px] max-sm:text-[16px] leading-snug text-status-danger-text">
             {problem}
           </p>
         )}

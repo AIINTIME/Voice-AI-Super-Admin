@@ -1,21 +1,21 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { AlertTriangle, ArrowRight, Blocks, CheckCircle2, Lightbulb, PowerOff, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Blocks, CheckCircle2, PowerOff, X } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
+import { Tag, ToggleSwitch } from "@/app/components/agent-studio/controls";
 import { Modal } from "@/app/components/modal";
 import { BlueButton } from "@/app/components/ui/blue-button";
 import { TopBar } from "@/app/components/layout/top-bar";
 import { MODULE_GROUP_ICONS, MODULE_ICONS } from "@/app/components/modules/module-icons";
 import { LevelPicker } from "@/app/components/modules/level-picker";
-import { ModuleCard, ModuleGrid, ModuleGroupSection } from "@/app/components/modules/module-card";
-import { splitIntoColumns, useColumnCount } from "@/app/components/modules/use-columns";
-import { SubPageGroup } from "@/app/components/modules/subpage-group";
+import { AccessItemCard, ModuleCard, ModuleGroupCard, ModuleRowCard, SubPageCard, columnsFor, subPageIconFor } from "@/app/components/modules/module-card";
 import { PermissionActions } from "@/app/components/permission-actions";
 import { effectiveLevel, getModules, groupBySubPage, pageKeyOf, saveModules, type AccessLevel, type TenantItem, type TenantModules } from "@/app/components/tenants/modules-api";
 import { listTenants, type Tenant } from "@/app/components/tenants/tenant-api";
 import { TenantSwitcher, tenantItems } from "@/app/components/tenants/tenant-switcher";
-import { MODULE_GROUPS } from "@/app/mockup-data/modules";
+import { TenantOverview } from "@/app/components/modules/tenant-overview";
+import { ALL_MODULES, MODULE_GROUPS } from "@/app/mockup-data/modules";
 
 /** The saved state of a tenant as a map of page key to on or off. */
 const toMap = (modules: TenantModules): Record<string, boolean> => Object.fromEntries(modules.pages.map((p) => [p.key, p.enabled]));
@@ -63,13 +63,10 @@ export default function ModulesPage() {
   /** The popup after a Save. Success closes itself after a few seconds. A failure stays until it is closed. */
   const [toast, setToast] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   /** The in-app question shown before something that loses access or unsaved work. Null when none is open. */
-  /** The one sub-page that is open (Agents, Tools, ...), by key. Only one at a time keeps the page height steady. Null when all are closed. */
-  const [openSubPage, setOpenSubPage] = useState<string | null>(null);
-  /** The one module whose sub-pages are shown inside its card, by module id. Null when all are closed. */
+  /** The module whose card is open (its sub-pages are shown inside it). Null shows the groups. */
   const [openModule, setOpenModule] = useState<string | null>(null);
-  /** The scrolling area. Measured to decide how many columns of groups fit. */
-  const area = useRef<HTMLElement>(null);
-  const columns = useColumnCount(area);
+  /** The sub-page of the open module whose card is open (its tabs and buttons are shown inside it). Null shows the module's sub-pages. */
+  const [openSubPage, setOpenSubPage] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ title: string; body: string; items?: string[]; confirmLabel: string; onConfirm: () => void } | null>(null);
 
   useEffect(() => {
@@ -162,8 +159,8 @@ export default function ModulesPage() {
     setLevelDraft({});
     setError(null);
     setToast(null);
-    setOpenSubPage(null);
     setOpenModule(null);
+    setOpenSubPage(null);
     setLoading(true);
     setTenantId(id);
   };
@@ -182,8 +179,6 @@ export default function ModulesPage() {
   const change = (moduleId: string, enabled: boolean) => {
     if (locked) return;
     setDraft((previous) => ({ ...previous, [pageKeyOf(moduleId)]: enabled }));
-    // A module that is off has no sub-pages to show, so its card closes.
-    if (!enabled) setOpenModule((current) => (current === moduleId ? null : current));
   };
 
   /** The level that applies to a module or item in the draft: the lowest from its module down to it. */
@@ -283,31 +278,31 @@ export default function ModulesPage() {
   const picker = <TenantSwitcher items={tenantItems(tenants, t("superAdmin.tenants.profile.notSet", "Not set"))} value={tenantId} onChange={pickTenant} loading={tenantsLoading} label={t("superAdmin.modules.chooseTenant", "Choose a tenant")} />;
 
   /**
-   * The sub-pages of a module, one row each that opens and closes, with the sub-page's tabs and buttons inside. Under a parent that is
+   * The sub-pages of a module, one card each, with the sub-page's tabs and buttons inside the card when it is opened. Under a parent that is
    * View the choice is locked at View: a child can never be higher than its parent. A tab or button whose sub-page is not in the list
    * (not expected) is shown in a plain list so it can still be set.
    */
   const renderItemGroups = (items: TenantItem[]) => {
     const { groups, orphans } = groupBySubPage(items);
     const levelOf = (key: string): AccessLevel => levelDraft[key] ?? "edit";
-    const rows = [
-      ...groups.map(({ subPage, tabs, actions }) => (
-        <SubPageGroup
+    return [
+      ...groups.map(({ subPage, tabs, actions }, index) => (
+        <SubPageCard
           key={subPage.key}
+          index={index}
           subPage={subPage}
           tabs={tabs}
           actions={actions}
           levelOf={levelOf}
           effectiveOf={effectiveOf}
           onChange={setLevel}
+          onOpen={() => setOpenSubPage(subPage.key)}
           disabled={locked}
-          open={openSubPage === subPage.key}
-          onToggle={() => setOpenSubPage((current) => (current === subPage.key ? null : subPage.key))}
         />
       )),
       ...(orphans.length > 0
         ? [
-            <li key="orphans" className="rounded-xl border border-white bg-white/50 px-3.5 py-3">
+            <li key="orphans" className="col-span-full rounded-xl border border-white bg-white/50 px-3.5 py-3">
               <ul className="divide-y divide-ink/10">
                 {orphans.map((item) => (
                   <li key={item.key} className="flex items-center gap-3 py-2">
@@ -327,39 +322,52 @@ export default function ModulesPage() {
           ]
         : []),
     ];
-    // The cards wrap, each at least 19rem wide, and grow to share the width of their row, so no row ends with empty space. The most
-    // cards in one row is half of them (rounded up) once there are four or more, so four sub-pages make two rows of two and not three
-    // and one. items-start: opening one sub-page does not stretch its neighbour.
-    const perRow = rows.length <= 3 ? Math.max(rows.length, 1) : Math.ceil(rows.length / 2);
-    return (
-      <ul
-        style={{ "--per-row": perRow } as CSSProperties}
-        className="flex flex-wrap items-start gap-3 rounded-xl bg-base/70 p-2.5 sm:p-3 [&>li]:max-w-none [&>li]:grow [&>li]:basis-[max(min(100%,19rem),calc((100%-0.75rem*(var(--per-row)-1))/var(--per-row)))]"
-      >
-        {rows}
-      </ul>
-    );
   };
 
   const isOn = (moduleId: string) => draft[pageKeyOf(moduleId)] ?? false;
   const known = (moduleId: string) => pageKeyOf(moduleId) in saved;
-  /** The groups split into as many columns as the room allows, in order, with about the same weight in each. */
-  const columnGroups = useMemo(() => splitIntoColumns(MODULE_GROUPS, columns, (group) => Math.ceil(group.modules.length / 2) + 1), [columns]);
-  /** Optional link to the product documentation. The block is not drawn when no address is configured. */
-  const docsUrl = process.env.NEXT_PUBLIC_MODULES_DOCS_URL;
+  /** The module whose card is open, if it is still on. Switching it off (Reset to defaults) closes it. */
+  const openedModule = openModule && isOn(openModule) ? ALL_MODULES.find(({ id }) => id === openModule) : undefined;
+  const openedItems = (openedModule && server?.pages.find((p) => p.key === pageKeyOf(openedModule.id))?.items) || [];
+  const subPageCount = openedItems.filter((item) => item.kind === "sub_page").length;
+  /** The sub-page whose card is open, with its tabs and buttons. */
+  const openedSub = groupBySubPage(openedItems).groups.find((g) => g.subPage.key === openSubPage);
+  const closeModule = () => {
+    setOpenModule(null);
+    setOpenSubPage(null);
+  };
+  /** One tab or button card. A child can never be higher than its parent: under a View sub-page (or module) it is locked at View. */
+  const renderAccessCard = (item: TenantItem, index: number) => {
+    const lockedByParent = effectiveOf(item.parent) === "view";
+    return (
+      <AccessItemCard
+        key={item.key}
+        index={index}
+        item={item}
+        value={lockedByParent ? "view" : (levelDraft[item.key] ?? "edit")}
+        locked={lockedByParent}
+        lockedHint={`${labelOf(item.parent)} ${t("superAdmin.modules.lockedByParent", "is View, so this cannot be higher.")}`}
+        onChange={(next) => setLevel(item.key, next)}
+        disabled={locked}
+      />
+    );
+  };
+  /** The figures of the Tenant Overview banner. They follow the draft, so a toggle moves them before it is saved. */
+  const enabledCount = ALL_MODULES.filter(({ id }) => isOn(id)).length;
+  /** Of the enabled modules, how many are at View. The rest are at Edit. */
+  const viewOnlyCount = ALL_MODULES.filter(({ id }) => isOn(id) && (levelDraft[pageKeyOf(id)] ?? "edit") === "view").length;
 
   return (
-    <div className="sa-page flex min-h-0 flex-1 flex-col">
+    <div className="viewport-fit flex min-h-0 flex-1 flex-col">
       <TopBar
         title={t("superAdmin.modules.title", "Enable Modules")}
         subtitle={t("superAdmin.modules.subtitle", "Choose which modules the selected tenant can use.")}
         icon={<Blocks size={22} strokeWidth={2} />}
         center={picker}
-        rightClassName="w-full sm:w-auto sm:max-w-full sm:shrink-0"
         actions={<PermissionActions dirty={dirty} atDefaults={atDefaults} savedThisSession={savedOnce && !dirty} onReset={reset} onSave={requestSave} disabled={locked} />}
       />
-      <section ref={area} aria-label={t("superAdmin.modules.label", "Module access")} className="sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4">
-        <div className="flex flex-col gap-3 sm:gap-4">
+      <section aria-label={t("superAdmin.modules.label", "Module access")} className="scrollbar-thin viewport-fit-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">
+        <div className="flex flex-col gap-4">
           {error && (
             <p role="alert" className="rounded-2xl border border-status-danger/30 bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">
               {error}
@@ -375,112 +383,156 @@ export default function ModulesPage() {
               </span>
             </div>
           )}
+          {server && <TenantOverview total={ALL_MODULES.length} enabled={enabledCount} editable={enabledCount - viewOnlyCount} viewOnly={viewOnlyCount} />}
           {server ? (
-            <>
-              <div className="grid items-start gap-3 sm:gap-4" style={{ gridTemplateColumns: `repeat(${columnGroups.length}, minmax(0, 1fr))` }}>
-                {columnGroups.map((column, index) => (
-                  <div key={index} className="flex min-w-0 flex-col gap-3 sm:gap-4">
-                    {column.map((group) => {
-                      const enabled = group.modules.filter(({ id }) => isOn(id)).length;
-                      const total = group.modules.length;
-                      return (
-                        <ModuleGroupSection
-                          key={group.id}
-                          icon={MODULE_GROUP_ICONS[group.id]}
-                          title={t(`superAdmin.modules.groups.${group.id}.title`, group.title)}
-                          hint={t(`superAdmin.modules.groups.${group.id}.hint`, group.hint)}
-                          enabled={enabled}
-                          total={total}
-                        >
-                          <ModuleGrid>
-                            {group.modules.map((module) => {
-                              const pageKey = pageKeyOf(module.id);
-                              const items = server.pages.find((p) => p.key === pageKey)?.items ?? [];
-                              const on = isOn(module.id);
-                              const subPages = on ? groupBySubPage(items) : { groups: [], orphans: [] };
-                              const available = subPages.groups.length > 0 ? subPages.groups.length : subPages.orphans.length;
-                              const name = t(`superAdmin.modules.names.${module.id}`, module.name);
-                              return (
-                                <ModuleCard
-                                  key={module.id}
-                                  id={module.id}
-                                  icon={MODULE_ICONS[module.id]}
-                                  name={name}
-                                  description={t(`superAdmin.modules.descriptions.${module.id}`, module.description)}
-                                  checked={on}
-                                  onChange={(next) => change(module.id, next)}
-                                  disabled={locked || !known(module.id)}
-                                  lockedHint={lockedHint}
-                                  level={
-                                    on && known(module.id) ? (
-                                      <LevelPicker
-                                        value={levelDraft[pageKey] ?? "edit"}
-                                        onChange={(next) => setLevel(pageKey, next)}
-                                        label={`${name} ${t("superAdmin.modules.levelSuffix", "level")}`}
-                                        disabled={locked}
-                                      />
-                                    ) : undefined
-                                  }
-                                  available={available}
-                                  expanded={openModule === module.id}
-                                  onExpand={() => setOpenModule((current) => (current === module.id ? null : module.id))}
-                                  panel={on && items.length > 0 ? renderItemGroups(items) : undefined}
-                                />
-                              );
-                            })}
-                          </ModuleGrid>
-                        </ModuleGroupSection>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-              {docsUrl && (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-white bg-accent-violet-50/80 px-4 py-3">
-                  <span className="glass-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
-                    <Lightbulb size={17} strokeWidth={2} aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1 basis-56">
-                    <p className="text-[13.5px] font-semibold text-ink">{t("superAdmin.modules.helpTitle", "Need help?")}</p>
-                    <p className="text-[12.5px] text-ink-muted">{t("superAdmin.modules.helpBody", "Learn more about module configuration in our documentation.")}</p>
-                  </div>
-                  <a href={docsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold text-accent-violet-600 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-violet-500/40">
-                    {t("superAdmin.modules.viewDocs", "View Docs")}
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </a>
-                </div>
-              )}
-            </>
-          ) : (
-            tenantsLoading || loading ? (
-              <div role="status" aria-busy="true" className="flex flex-col gap-3 sm:gap-4">
-                <span className="sr-only">{t("superAdmin.modules.loading", "Loading...")}</span>
-                {[3, 4, 2].map((cards, i) => (
-                  <div key={i} aria-hidden="true" className="animate-pulse rounded-2xl border border-white bg-white/60 p-4 motion-reduce:animate-none">
-                    <div className="flex items-center gap-3.5">
-                      <span className="h-10 w-10 rounded-xl bg-ink/10" />
-                      <span className="flex-1 space-y-2">
-                        <span className="block h-3.5 w-28 rounded-full bg-ink/10" />
-                        <span className="block h-3 w-48 max-w-full rounded-full bg-ink/5" />
-                      </span>
-                    </div>
-                    <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))] gap-3">
-                      {Array.from({ length: cards }, (_, n) => (
-                        <span key={n} className="h-[6.5rem] rounded-2xl bg-ink/5" />
+            MODULE_GROUPS.map((group) => {
+              const enabled = group.modules.filter(({ id }) => isOn(id)).length;
+              const total = group.modules.length;
+              // The open module's card takes the place of its group, right where it is. The other groups stay as they are.
+              if (openedModule && openedSub && group.modules.some(({ id }) => id === openedModule.id)) {
+                const sections = [
+                  { title: t("superAdmin.modules.groupTabsTitle", "Tabs"), items: openedSub.tabs },
+                  { title: t("superAdmin.modules.groupButtonsTitle", "Buttons"), items: openedSub.actions },
+                ].filter((section) => section.items.length > 0);
+                const count = openedSub.tabs.length + openedSub.actions.length;
+                return (
+                  <ModuleGroupCard
+                    key={`open-${openedSub.subPage.key}`}
+                    icon={subPageIconFor(openedSub.subPage.name)}
+                    title={openedSub.subPage.name}
+                    hint={`${nameOf[pageKeyOf(openedModule.id)] ?? openedModule.name} ${t("superAdmin.modules.subPageHint", "sub-page. Set Edit or View for each tab and button.")}`}
+                    onBack={() => setOpenSubPage(null)}
+                    onClose={closeModule}
+                    badge={
+                      <Tag size="lg" tone="brand">
+                        {count} {t("superAdmin.modules.items", "items")}
+                      </Tag>
+                    }
+                  >
+                    <div className="flex flex-col gap-6">
+                      {sections.map((section) => (
+                        <div key={section.title}>
+                          <p className="mb-3 text-[12px] font-bold uppercase tracking-wide text-ink-muted">{section.title}</p>
+                          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{section.items.map(renderAccessCard)}</ul>
+                        </div>
                       ))}
                     </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="py-12 text-center text-sm text-ink-muted">
-                {tenants.length === 0
+                  </ModuleGroupCard>
+                );
+              }
+              if (openedModule && group.modules.some(({ id }) => id === openedModule.id)) {
+                return (
+                  <ModuleGroupCard
+                    key={`open-${openedModule.id}`}
+                    icon={MODULE_ICONS[openedModule.id]}
+                    title={t(`superAdmin.modules.names.${openedModule.id}`, openedModule.name)}
+                    hint={t(`superAdmin.modules.descriptions.${openedModule.id}`, openedModule.description)}
+                    onBack={closeModule}
+                    control={
+                      <ToggleSwitch
+                        checked
+                        onChange={(next) => change(openedModule.id, next)}
+                        label={t(`superAdmin.modules.names.${openedModule.id}`, openedModule.name)}
+                        disabled={locked}
+                        title={locked ? lockedHint : undefined}
+                      />
+                    }
+                    badge={
+                      <Tag size="lg" tone="brand">
+                        {subPageCount} {t("superAdmin.modules.subPages", "sub-pages")}
+                      </Tag>
+                    }
+                  >
+                    <ul className={`grid gap-4 sm:grid-cols-2 ${columnsFor(subPageCount)}`}>{renderItemGroups(openedItems)}</ul>
+                  </ModuleGroupCard>
+                );
+              }
+              // A group with one module (Overview) is shown as one line, with no group header.
+              if (total === 1) {
+                const only = group.modules[0];
+                const pageKey = pageKeyOf(only.id);
+                const name = t(`superAdmin.modules.names.${only.id}`, only.name);
+                return (
+                  <ModuleRowCard
+                    key={group.id}
+                    icon={MODULE_ICONS[only.id]}
+                    name={name}
+                    description={t(`superAdmin.modules.descriptions.${only.id}`, only.description)}
+                    checked={isOn(only.id)}
+                    onChange={(next) => change(only.id, next)}
+                    disabled={locked || !known(only.id)}
+                    lockedHint={lockedHint}
+                    level={
+                      known(only.id) ? (
+                        <LevelPicker
+                          split
+                          value={levelDraft[pageKey] ?? "edit"}
+                          onChange={(next) => setLevel(pageKey, next)}
+                          label={`${name} ${t("superAdmin.modules.levelSuffix", "level")}`}
+                          disabled={locked}
+                        />
+                      ) : undefined
+                    }
+                  />
+                );
+              }
+              return (
+                <ModuleGroupCard
+                  key={group.id}
+                  icon={MODULE_GROUP_ICONS[group.id]}
+                  title={t(`superAdmin.modules.groups.${group.id}.title`, group.title)}
+                  hint={t(`superAdmin.modules.groups.${group.id}.hint`, group.hint)}
+                  badge={
+                    <Tag size="lg" tone={enabled === total ? "success" : enabled === 0 ? "muted" : "brand"}>
+                      {enabled} {t("superAdmin.modules.of", "of")} {total} {t("superAdmin.modules.enabled", "enabled")}
+                    </Tag>
+                  }
+                >
+                  <ul className={`grid gap-4 sm:grid-cols-2 ${columnsFor(group.modules.length)}`}>
+                    {group.modules.map((module, index) => {
+                      const pageKey = pageKeyOf(module.id);
+                      const items = server.pages.find((p) => p.key === pageKey)?.items ?? [];
+                      const name = t(`superAdmin.modules.names.${module.id}`, module.name);
+                      return (
+                        <ModuleCard
+                          key={module.id}
+                          index={index}
+                          icon={MODULE_ICONS[module.id]}
+                          name={name}
+                          description={t(`superAdmin.modules.descriptions.${module.id}`, module.description)}
+                          checked={isOn(module.id)}
+                          onChange={(next) => change(module.id, next)}
+                          disabled={locked || !known(module.id)}
+                          lockedHint={lockedHint}
+                          onOpen={items.length > 0 ? () => { setOpenSubPage(null); setOpenModule(module.id); } : undefined}
+                          level={
+                            known(module.id) ? (
+                              <LevelPicker
+                                split
+                                value={levelDraft[pageKey] ?? "edit"}
+                                onChange={(next) => setLevel(pageKey, next)}
+                                label={`${name} ${t("superAdmin.modules.levelSuffix", "level")}`}
+                                disabled={locked}
+                              />
+                            ) : undefined
+                          }
+                        />
+                      );
+                    })}
+                  </ul>
+                </ModuleGroupCard>
+              );
+            })
+          ) : (
+            <p className="py-12 text-center text-sm text-ink-muted">
+              {tenantsLoading || loading
+                ? t("superAdmin.modules.loading", "Loading...")
+                : tenants.length === 0
                   ? t("superAdmin.modules.noTenant", "No tenant has signed up yet.")
                   : error
                     ? ""
                     : t("superAdmin.modules.pick", "Choose a tenant to manage its modules.")}
-              </p>
-            )
+            </p>
           )}
         </div>
       </section>
@@ -534,7 +586,7 @@ export default function ModulesPage() {
             <span className="block font-semibold">{toast.tone === "error" ? t("superAdmin.modules.notSaved", "Not saved") : t("superAdmin.modules.savedTitle", "Saved")}</span>
             <span className="block">{toast.text}</span>
           </span>
-          <button type="button" onClick={() => setToast(null)} aria-label={t("common.dismiss", "Dismiss")} className="shrink-0 rounded-full p-1 opacity-70 transition-opacity hover:opacity-100">
+          <button type="button" onClick={() => setToast(null)} aria-label={t("common.dismiss", "Dismiss")} className="shrink-0 rounded-full p-1 opacity-70 max-sm:text-[#dc2626] max-sm:opacity-100 transition-opacity hover:opacity-100">
             <X size={14} aria-hidden="true" />
           </button>
         </div>

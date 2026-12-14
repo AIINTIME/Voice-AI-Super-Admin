@@ -1,16 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, CheckCircle2, Plus, ShieldCheck, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, Cpu, KeyRound, Plus, Settings, ShieldCheck, Trash2, XCircle } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { FieldSelect, ToggleSwitch } from "@/app/components/agent-studio/controls";
 import { Drawer } from "@/app/components/ui/drawer";
+import { canAutoFocus, scrollWithinPanel } from "@/app/components/settings/scroll-in-panel";
+import { DeleteIconButton } from "@/app/components/ui/delete-icon-button";
+import { FormCard } from "@/app/components/settings/form-card";
+import { FormFooter } from "@/app/components/settings/form-footer";
 import { BlueButton } from "@/app/components/ui/blue-button";
 import type { KeyCheck, LlmProvider, ProviderSettingsApi, SetupInput } from "@/app/components/settings/llm-providers-api";
 import { KIND_COPY, type SettingsKind } from "@/app/components/settings/provider-kinds";
 import { formatLimit, limitText, tokenLimitForEdit, tokenLimitForNew, tokenLimitProblem, type TokenLimitProblem } from "@/app/components/settings/llm-token-limit";
 
-const INPUT = "glass-pill h-10 max-sm:h-12 w-full rounded-xl px-3 text-[13px] max-sm:text-[16px] text-ink outline-none disabled:opacity-60";
+const INPUT = "glass-pill h-10 max-sm:h-12 w-full rounded-xl px-3 text-[13px] max-sm:text-[17px] text-ink outline-none disabled:opacity-60";
 const CODE_PATTERN = /^[a-z0-9][a-z0-9_-]{1,49}$/;
 const MIN_KEY = 8;
 const ADD_URL = "__add_url__";
@@ -47,9 +51,9 @@ const slug = (name: string) =>
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-[12.5px] max-sm:text-[15px] font-medium text-ink">{label}</span>
+      <span className="text-[12.5px] max-sm:text-[16px] font-medium text-ink">{label}</span>
       {children}
-      {hint && <span className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">{hint}</span>}
+      {hint && <span className="text-[12px] max-sm:text-[15.5px] leading-snug text-ink-muted">{hint}</span>}
     </label>
   );
 }
@@ -110,7 +114,10 @@ export function LlmFormModal({
   /** The result of "Check key now", and the two-step Remove key. */
   const [keyCheck, setKeyCheck] = useState<KeyCheck | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
-  const [rows, setRows] = useState<Row[]>(startsEditing ? [] : [blankRow()]);
+  const [initialRows] = useState<Row[]>(() => (startsEditing ? [] : [blankRow()]));
+  const [rows, setRows] = useState<Row[]>(initialRows);
+  /** The rows as they are saved. "Unsaved changes" and Reset compare with them. */
+  const [savedRows, setSavedRows] = useState<Row[]>(initialRows);
   const [loadingRows, setLoadingRows] = useState(startsEditing);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -128,19 +135,19 @@ export function LlmFormModal({
       .listModels(editId)
       .then((models) => {
         if (cancelled) return;
-        setRows(
-          models.map((m) => ({
-            key: `row-${++rowCounter}`,
-            modelId: m.id,
-            code: m.model_code,
-            name: m.display_name,
-            url: m.api_base_url,
-            typingUrl: false,
-            active: m.is_active,
-            originalCode: m.model_code,
-            originalUrl: m.api_base_url,
-          }))
-        );
+        const loaded: Row[] = models.map((m) => ({
+          key: `row-${++rowCounter}`,
+          modelId: m.id,
+          code: m.model_code,
+          name: m.display_name,
+          url: m.api_base_url,
+          typingUrl: false,
+          active: m.is_active,
+          originalCode: m.model_code,
+          originalUrl: m.api_base_url,
+        }));
+        setRows(loaded);
+        setSavedRows(loaded);
       })
       .catch((e) => !cancelled && setProblem(messageOf(e, t("superAdmin.llms.form.loadFailed", "Could not load the models."))))
       .finally(() => !cancelled && setLoadingRows(false));
@@ -171,7 +178,23 @@ export function LlmFormModal({
 
   const setRow = (key: string, patch: Partial<Row>) => setRows((all) => all.map((r) => (r.key === key ? { ...r, ...patch, reason: undefined } : r)));
 
-  const addRow = () => setRows((all) => [...all, blankRow(knownUrls.length > 0 ? knownUrls[knownUrls.length - 1] : "")]);
+  // After Add model or Add version, bring the new block to the top of the panel and put the cursor in it.
+  const scrollTarget = useRef<string | null>(null);
+  useEffect(() => {
+    const key = scrollTarget.current;
+    if (!key) return;
+    scrollTarget.current = null;
+    const el = document.querySelector<HTMLElement>(`[data-scroll-key="${key}"]`);
+    if (!el) return;
+    scrollWithinPanel(el);
+    if (canAutoFocus()) el.querySelector<HTMLElement>("input")?.focus({ preventScroll: true });
+  });
+
+  const addRow = () => {
+    const row = blankRow(knownUrls.length > 0 ? knownUrls[knownUrls.length - 1] : "");
+    scrollTarget.current = row.key;
+    setRows((all) => [...all, row]);
+  };
 
   const submit = async () => {
     setProblem(null);
@@ -258,6 +281,13 @@ export function LlmFormModal({
       });
       const fresh = refused.filter((r) => !r.modelId).map((r) => ({ ...r, reason: reasons.get(r.code.trim()) }));
       setRows([...stored, ...fresh]);
+      // What is saved now is what the server holds: the stored models with their server values.
+      setSavedRows(
+        stored.map((r) => {
+          const m = result.models.find((x) => x.id === r.modelId);
+          return m ? { ...r, code: m.model_code, name: m.display_name, url: m.api_base_url, active: m.is_active, reason: undefined } : r;
+        })
+      );
     } catch (e) {
       setProblem(messageOf(e, t("superAdmin.llms.failed", "That did not work. Try again.")));
     } finally {
@@ -304,9 +334,34 @@ export function LlmFormModal({
   const rejectedCount = rows.filter((r) => r.reason).length;
   const close = () => (busy ? undefined : onClose());
 
+  // Unsaved changes: anything in the form that differs from what is saved. Reset puts it all back.
+  const rowSig = (r: Row) => `${r.modelId ?? ""}|${r.code.trim()}|${r.name.trim()}|${cleanUrl(r.url)}|${r.active}`;
+  const unsaved =
+    !loadingRows &&
+    (apiKey.trim() !== "" ||
+      label.trim() !== "" ||
+      (target ? name.trim() !== target.display_name || limitInput.trim() !== limitText(target.token_limit) : name.trim() !== "" || code.trim() !== "" || limitInput.trim() !== "") ||
+      rows.length !== savedRows.length ||
+      rows.some((r, i) => rowSig(r) !== rowSig(savedRows[i])));
+  const reset = () => {
+    setName(target ? target.display_name : "");
+    setCode("");
+    codeTouched.current = false;
+    setLimitInput(target ? limitText(target.token_limit) : "");
+    setApiKey("");
+    setLabel("");
+    setKeyCheck(null);
+    setConfirmRemove(false);
+    setRows(savedRows.map((r) => ({ ...r, reason: undefined })));
+    setProblem(null);
+    setOutcome(null);
+  };
+
   return (
     <Drawer
       open
+      glass
+      icon={<Settings size={22} strokeWidth={2} aria-hidden="true" />}
       onClose={close}
       width="w-[640px] max-w-full"
       title={title}
@@ -316,22 +371,24 @@ export function LlmFormModal({
           : t("superAdmin.llms.form.hintAdd", "Creates a new provider. To add models to a provider that already exists, use Edit on its row. Every model is checked against its own URL.")
       }
       footer={
-        <>
-          <BlueButton variant="outline" onClick={close} disabled={busy} className="max-sm:h-11 max-sm:px-5 max-sm:text-[15px]">
-            {dirty ? t("superAdmin.llms.form.done", "Done") : t("common.cancel", "Cancel")}
-          </BlueButton>
-          <BlueButton onClick={() => void submit()} disabled={busy || loadingRows} className="max-sm:h-11 max-sm:px-5 max-sm:text-[15px]">
-            {busy ? t("superAdmin.llms.form.checking", "Checking and saving...") : t("superAdmin.llms.form.save", "Check and save")}
-          </BlueButton>
-        </>
+        <FormFooter
+          unsaved={unsaved}
+          busy={busy}
+          cancelLabel={dirty ? t("superAdmin.llms.form.done", "Done") : t("common.cancel", "Cancel")}
+          saveLabel={busy ? t("superAdmin.llms.form.checking", "Checking and saving...") : t("superAdmin.llms.form.save", "Check and save")}
+          onCancel={close}
+          onReset={reset}
+          onSave={() => void submit()}
+          saveDisabled={loadingRows}
+        />
       }
     >
       <div className="flex flex-col gap-5 px-6 py-5">
         {/* Provider */}
-        <fieldset className="flex flex-col gap-3" disabled={busy}>
+        <FormCard icon={<Building2 size={16} strokeWidth={2.2} />} title={t("superAdmin.llms.form.providerCard", "Provider details")} disabled={busy}>
           <div className="grid gap-3 md:grid-cols-2">
             <label className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-[12.5px] max-sm:text-[15px] font-medium text-ink">{t("superAdmin.llms.form.name", "Provider name")}</span>
+              <span className="text-[12.5px] max-sm:text-[16px] font-medium text-ink">{t("superAdmin.llms.form.name", "Provider name")}</span>
               <input
                 className={INPUT}
                 value={name}
@@ -342,11 +399,11 @@ export function LlmFormModal({
                   if (!editing && !codeTouched.current) setCode(slug(e.target.value));
                 }}
               />
-              <span className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">{t("superAdmin.llms.form.nameHelp", "Shown on screen, for example in Settings and Studio Controls. You can change it later.")}</span>
+              <span className="text-[12px] max-sm:text-[15.5px] leading-snug text-ink-muted">{t("superAdmin.llms.form.nameHelp", "Shown on screen, for example in Settings and Studio Controls. You can change it later.")}</span>
             </label>
             {!editing && (
               <label className="flex min-w-0 flex-col gap-1.5">
-                <span className="text-[12.5px] max-sm:text-[15px] font-medium text-ink">{t("superAdmin.llms.form.code", "Provider code")}</span>
+                <span className="text-[12.5px] max-sm:text-[16px] font-medium text-ink">{t("superAdmin.llms.form.code", "Provider code")}</span>
                 <input
                   className={INPUT}
                   value={code}
@@ -357,7 +414,7 @@ export function LlmFormModal({
                     setCode(e.target.value.toLowerCase());
                   }}
                 />
-                <span className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">
+                <span className="text-[12px] max-sm:text-[15.5px] leading-snug text-ink-muted">
                   {t("superAdmin.llms.form.codeHelp", "A short internal id: lower case letters, numbers, - and _. It cannot be changed later.")}
                 </span>
               </label>
@@ -381,10 +438,10 @@ export function LlmFormModal({
               />
             </Field>
           </div>
-        </fieldset>
+        </FormCard>
 
         {/* Key */}
-        <fieldset className="flex flex-col gap-1.5" disabled={busy}>
+        <FormCard icon={<KeyRound size={16} strokeWidth={2.2} />} title={t("superAdmin.llms.form.keyCard", "API key")} disabled={busy}>
           <Field
             label={t("superAdmin.llms.form.keyField", "API key")}
             hint={t("superAdmin.llms.form.keyFieldHint", "Create it in the provider's console and paste it here. It is hidden as you type and never shown again.")}
@@ -406,29 +463,29 @@ export function LlmFormModal({
           >
             <input className={INPUT} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={100} placeholder={t("superAdmin.llms.labelExample", "e.g. Production")} />
           </Field>
-          <p className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">
+          <p className="text-[12px] max-sm:text-[15.5px] leading-snug text-ink-muted">
             {hasKey
               ? t("superAdmin.llms.form.keyKept", "This provider has one key for all its URLs. It is used to check the models unless you paste a new one.")
               : t("superAdmin.llms.form.keyNew", "One key for all of this provider's URLs. It is encrypted, never shown again, and used now to ask each URL which models it has. The first key switches the provider on.")}
           </p>
           {hasKey && editing && (
-            <div className="flex flex-wrap items-center gap-2.5 pt-1 max-sm:grid max-sm:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">
-              <BlueButton variant="outline" onClick={() => void checkKey()} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center">
+            <div className="flex flex-wrap items-center gap-2.5 pt-1 max-sm:grid max-sm:grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))]">
+              <BlueButton variant="outline" onClick={() => void checkKey()} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[17px] max-sm:h-10 max-sm:justify-center max-sm:whitespace-nowrap">
                 <ShieldCheck size={14} aria-hidden="true" />
                 {t("superAdmin.llms.validate", "Check key now")}
               </BlueButton>
               {confirmRemove ? (
-                <span className="flex flex-wrap items-center gap-2 text-[12.5px] max-sm:text-[15px] text-ink max-sm:col-span-full">
+                <span className="flex flex-wrap items-center gap-2 text-[12.5px] max-sm:text-[16px] text-ink max-sm:col-span-full">
                   {t("superAdmin.llms.form.removeAsk", "Delete the key and switch the provider off?")}
-                  <BlueButton variant="danger" onClick={() => void removeKey()} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center">
+                  <BlueButton variant="danger" onClick={() => void removeKey()} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[17px] max-sm:h-10 max-sm:justify-center max-sm:whitespace-nowrap">
                     {t("superAdmin.llms.removeConfirm", "Remove key")}
                   </BlueButton>
-                  <BlueButton variant="outline" onClick={() => setConfirmRemove(false)} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center">
+                  <BlueButton variant="outline" onClick={() => setConfirmRemove(false)} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[17px] max-sm:h-10 max-sm:justify-center max-sm:whitespace-nowrap">
                     {t("superAdmin.llms.form.keep", "Keep")}
                   </BlueButton>
                 </span>
               ) : (
-                <BlueButton variant="danger" onClick={() => setConfirmRemove(true)} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:justify-center">
+                <BlueButton variant="danger" onClick={() => setConfirmRemove(true)} disabled={busy} className="h-9 px-3.5 text-[13px] max-sm:text-[17px] max-sm:h-10 max-sm:justify-center max-sm:whitespace-nowrap">
                   <Trash2 size={14} aria-hidden="true" />
                   {t("superAdmin.llms.removeKey", "Remove key")}
                 </BlueButton>
@@ -438,121 +495,128 @@ export function LlmFormModal({
           {keyCheck && (
             <p
               role="status"
-              className={`flex items-start gap-2 rounded-xl px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug ${keyCheck.valid ? "bg-status-success-bg text-status-success-text" : "bg-status-danger-bg text-status-danger-text"}`}
+              className={`flex items-start gap-2 rounded-xl px-3 py-2 text-[12.5px] max-sm:text-[16px] leading-snug ${keyCheck.valid ? "bg-status-success-bg text-status-success-text" : "bg-status-danger-bg text-status-danger-text"}`}
             >
               {keyCheck.valid ? <CheckCircle2 size={15} aria-hidden="true" className="mt-0.5 shrink-0" /> : <XCircle size={15} aria-hidden="true" className="mt-0.5 shrink-0" />}
               <span>{keyCheck.detail}</span>
             </p>
           )}
-        </fieldset>
+        </FormCard>
 
         {/* Models */}
         <fieldset className="flex flex-col gap-3" disabled={busy}>
-          <legend className="mb-1 text-[13px] max-sm:text-[16px] font-semibold text-ink">{t("superAdmin.llms.form.models", "Models")}</legend>
+          <legend className="sr-only">{t("superAdmin.llms.form.models", "Models")}</legend>
           {loadingRows ? (
-            <p className="py-4 text-center text-sm max-sm:text-[16px] text-ink-muted">{t("superAdmin.llms.form.loading", "Loading models...")}</p>
+            <p className="py-4 text-center text-sm max-sm:text-[17px] text-ink-muted">{t("superAdmin.llms.form.loading", "Loading models...")}</p>
           ) : (
-            <ul className="flex flex-col gap-3">
-              {rows.map((row) => {
+            <ul className="flex flex-col gap-4">
+              {rows.map((row, index) => {
                 const own = cleanUrl(row.url);
                 // The URLs this row can pick: every complete URL in the form, and its own current one so the box never shows blank.
                 const options = [...new Set([...knownUrls, ...(own ? [own] : [])])];
                 const showList = !row.typingUrl && options.length > 0;
                 return (
-                  <li key={row.key} className="flex flex-col gap-1.5 rounded-2xl border border-white bg-white/50 p-3">
-                    <div className="grid gap-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] md:items-start">
-                      <Field label={t("superAdmin.llms.form.modelCodeLabel", "Model code")} hint={t("superAdmin.llms.form.modelCodeHint", "Exactly as the provider names it")}>
-                        <input
-                          className={`${INPUT} font-mono ${row.reason ? "!border-status-danger" : ""}`}
-                          value={row.code}
-                          maxLength={150}
-                          placeholder="e.g. gpt-4o"
-                          aria-invalid={row.reason ? true : undefined}
-                          onChange={(e) => setRow(row.key, { code: e.target.value })}
-                        />
-                      </Field>
-                      <Field label={t("superAdmin.llms.form.modelNameLabel", "Display name (optional)")} hint={t("superAdmin.llms.form.modelNameHint", "Shown on screen. Empty uses the model code")}>
-                        <input
-                          className={INPUT}
-                          value={row.name}
-                          maxLength={150}
-                          placeholder="e.g. GPT-4o"
-                          onChange={(e) => setRow(row.key, { name: e.target.value })}
-                        />
-                      </Field>
-                      <div className="flex flex-col items-end gap-1.5">
-                        <span className="text-[12.5px] max-sm:text-[15px] font-medium text-ink">{row.modelId ? t("superAdmin.llms.form.enabledLabel", "Enabled") : t("superAdmin.llms.form.removeLabel", "Remove")}</span>
-                        <span className="flex h-10 items-center">
-                          {row.modelId ? (
-                            <ToggleSwitch checked={row.active} onChange={(next) => setRow(row.key, { active: next })} label={`${row.code} ${t("superAdmin.llms.form.modelOn", "enabled")}`} />
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setRows((all) => all.filter((r) => r.key !== row.key))}
-                              aria-label={t("superAdmin.llms.form.removeRow", "Remove this row")}
-                              title={t("superAdmin.llms.form.removeRow", "Remove this row")}
-                              className="flex h-9 w-9 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text"
-                            >
-                              <Trash2 size={16} aria-hidden="true" />
-                            </button>
-                          )}
-                        </span>
+                  <li
+                    key={row.key}
+                    data-scroll-key={row.key}
+                    className="flex scroll-mt-3 flex-col overflow-hidden rounded-2xl border border-[#cfe6d9] bg-white/70 shadow-[0_8px_20px_-14px_rgba(41,123,85,0.45)] transition-shadow focus-within:shadow-[0_10px_26px_-14px_rgba(41,123,85,0.6)]"
+                  >
+                    {/* Header: the number of the model, and its switch (a saved model) or the remove button (a new row) */}
+                    <div className="flex items-center justify-between gap-3 border-b border-[#dcefe4] bg-[linear-gradient(180deg,#f7fcf9_0%,#e9f6ef_100%)] px-3.5 py-2.5 max-sm:py-3">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span aria-hidden="true" className="flex h-7 w-7 max-sm:h-8 max-sm:w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-accent text-white shadow-[0_4px_10px_rgba(41,123,85,0.3)]"><Cpu size={15} strokeWidth={2.2} /></span>
+                        <h4 className="font-display text-[14px] max-sm:text-[17px] font-bold tracking-tight text-ink">{t("superAdmin.llms.form.modelN", "Model")} {index + 1}</h4>
+                        {!row.modelId && <span className="rounded-full bg-[#dff4e8] px-2 py-0.5 text-[11px] max-sm:text-[13px] font-bold leading-none text-[#1B7A47]">{t("superAdmin.llms.form.newBadge", "New")}</span>}
                       </div>
+                      {row.modelId ? (
+                        <span className="flex shrink-0 items-center gap-2.5">
+                          <span className={`text-[12.5px] max-sm:text-[15.5px] font-semibold ${row.active ? "text-[#1B7A47]" : "text-ink-muted"}`}>
+                            {row.active ? t("superAdmin.llms.form.enabledLabel", "Enabled") : t("superAdmin.llms.form.disabledLabel", "Disabled")}
+                          </span>
+                          <ToggleSwitch checked={row.active} onChange={(next) => setRow(row.key, { active: next })} label={`${row.code} ${t("superAdmin.llms.form.modelOn", "enabled")}`} />
+                        </span>
+                      ) : (
+                        <DeleteIconButton onClick={() => setRows((all) => all.filter((r) => r.key !== row.key))} label={t("superAdmin.llms.form.removeRow", "Remove this row")} />
+                      )}
                     </div>
 
-                    {/* The URL of this model */}
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-[12.5px] max-sm:text-[15px] font-medium text-ink">{t("superAdmin.llms.form.urlLabel", "API URL")}</span>
-                      {showList ? (
-                        <FieldSelect
-                          label={t("superAdmin.llms.form.urlLabel", "API URL")}
-                          value={own}
-                          onChange={(next) => (next === ADD_URL ? setRow(row.key, { typingUrl: true, url: "" }) : setRow(row.key, { url: next }))}
-                          options={[...options.map((u) => ({ value: u, label: u })), { value: ADD_URL, label: t("superAdmin.llms.form.addUrl", "Add new URL...") }]}
-                          className="w-full"
-                        />
-                      ) : (
-                        <div className="flex items-center gap-2">
-                          <input
-                            className={`${INPUT} font-mono`}
-                            value={row.url}
-                            maxLength={500}
-                            placeholder="e.g. https://api.openai.com/v1"
-                            aria-label={t("superAdmin.llms.form.urlLabel", "API URL")}
-                            onChange={(e) => setRow(row.key, { url: e.target.value })}
-                          />
-                          {options.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => setRow(row.key, { typingUrl: false, url: knownUrls[0] ?? "" })}
-                              className="shrink-0 rounded-full border border-accent-violet-500/25 bg-white/70 px-3 py-1.5 text-xs max-sm:text-[14.5px] font-medium text-[#345746] transition-all duration-200 hover:border-accent-violet-500"
-                            >
-                              {t("superAdmin.llms.form.pickUrl", "Pick a URL")}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                      <span className="text-[12px] max-sm:text-[14.5px] leading-snug text-ink-muted">{t("superAdmin.llms.form.urlHint", "Where this model is called. Starts with https://")}</span>
+                    <div className="flex flex-col gap-3 p-3.5">
+                      <div className="grid gap-3 md:grid-cols-2 md:items-start">
+                      <Field label={t("superAdmin.llms.form.modelCodeLabel", "Model code")} hint={t("superAdmin.llms.form.modelCodeHint", "Exactly as the provider names it")}>
+                                              <input
+                                                className={`${INPUT} font-mono ${row.reason ? "!border-status-danger" : ""}`}
+                                                value={row.code}
+                                                maxLength={150}
+                                                placeholder="e.g. gpt-4o"
+                                                aria-invalid={row.reason ? true : undefined}
+                                                onChange={(e) => setRow(row.key, { code: e.target.value })}
+                                              />
+                                            </Field>
+                      <Field label={t("superAdmin.llms.form.modelNameLabel", "Display name (optional)")} hint={t("superAdmin.llms.form.modelNameHint", "Shown on screen. Empty uses the model code")}>
+                                              <input
+                                                className={INPUT}
+                                                value={row.name}
+                                                maxLength={150}
+                                                placeholder="e.g. GPT-4o"
+                                                onChange={(e) => setRow(row.key, { name: e.target.value })}
+                                              />
+                                            </Field>
+                      </div>
+
+                {/* The URL of this model */}
+                                    <div className="flex flex-col gap-1.5">
+                                      <span className="text-[12.5px] max-sm:text-[16px] font-medium text-ink">{t("superAdmin.llms.form.urlLabel", "API URL")}</span>
+                                      {showList ? (
+                                        <FieldSelect
+                                          label={t("superAdmin.llms.form.urlLabel", "API URL")}
+                                          value={own}
+                                          onChange={(next) => (next === ADD_URL ? setRow(row.key, { typingUrl: true, url: "" }) : setRow(row.key, { url: next }))}
+                                          options={[...options.map((u) => ({ value: u, label: u })), { value: ADD_URL, label: t("superAdmin.llms.form.addUrl", "Add new URL...") }]}
+                                          className="w-full max-sm:[&_select]:h-12 max-sm:[&_select]:text-[17px]"
+                                        />
+                                      ) : (
+                                        <div className="flex items-center gap-2">
+                                          <input
+                                            className={`${INPUT} font-mono`}
+                                            value={row.url}
+                                            maxLength={500}
+                                            placeholder="e.g. https://api.openai.com/v1"
+                                            aria-label={t("superAdmin.llms.form.urlLabel", "API URL")}
+                                            onChange={(e) => setRow(row.key, { url: e.target.value })}
+                                          />
+                                          {options.length > 0 && (
+                                            <button
+                                              type="button"
+                                              onClick={() => setRow(row.key, { typingUrl: false, url: knownUrls[0] ?? "" })}
+                                              className="shrink-0 rounded-full border border-accent-violet-500/25 bg-white/70 px-3 py-1.5 text-xs max-sm:text-[15.5px] font-medium text-[#345746] transition-all duration-200 hover:border-accent-violet-500"
+                                            >
+                                              {t("superAdmin.llms.form.pickUrl", "Pick a URL")}
+                                            </button>
+                                          )}
+                                        </div>
+                                      )}
+                                      <span className="text-[12px] max-sm:text-[15.5px] leading-snug text-ink-muted">{t("superAdmin.llms.form.urlHint", "Where this model is called. Starts with https://")}</span>
+                                    </div>
+                                    {row.reason && (
+                                      <p role="alert" className="flex items-start gap-1.5 text-[12px] max-sm:text-[15.5px] leading-snug text-status-danger-text">
+                                        <AlertTriangle size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
+                                        <span>{row.reason}</span>
+                                      </p>
+                                    )}
                     </div>
-                    {row.reason && (
-                      <p role="alert" className="flex items-start gap-1.5 text-[12px] max-sm:text-[14.5px] leading-snug text-status-danger-text">
-                        <AlertTriangle size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
-                        <span>{row.reason}</span>
-                      </p>
-                    )}
                   </li>
                 );
               })}
             </ul>
           )}
           <div>
-            <BlueButton variant="outline" onClick={addRow} className="h-9 px-3.5 text-[13px] max-sm:text-[16px] max-sm:h-10 max-sm:w-full max-sm:justify-center">
+            <BlueButton variant="outline" onClick={addRow} className="h-9 px-3.5 text-[13px] max-sm:text-[17px] max-sm:h-10 max-sm:w-full max-sm:justify-center">
               <Plus size={14} aria-hidden="true" />
               {t("superAdmin.llms.form.addModel", "Add model")}
             </BlueButton>
           </div>
           {changedRows.length > 0 && (
-            <p className="rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug text-ink">
+            <p className="rounded-xl bg-status-warning-bg/70 px-3 py-2 text-[12.5px] max-sm:text-[16px] leading-snug text-ink">
               {t(
                 "superAdmin.llms.form.codeChange",
                 "You are changing the code or URL of an existing model. Tenants keep their allocation, but anything that refers to the old code or URL must use the new one."
@@ -564,7 +628,7 @@ export function LlmFormModal({
         {outcome && (
           <p
             role="status"
-            className={`flex items-start gap-2 rounded-xl px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug ${outcome.saved && rejectedCount === 0 ? "bg-status-success-bg text-status-success-text" : "bg-status-warning-bg/70 text-ink"}`}
+            className={`flex items-start gap-2 rounded-xl px-3 py-2 text-[12.5px] max-sm:text-[16px] leading-snug ${outcome.saved && rejectedCount === 0 ? "bg-status-success-bg text-status-success-text" : "bg-status-warning-bg/70 text-ink"}`}
           >
             {outcome.saved && rejectedCount === 0 ? <CheckCircle2 size={15} aria-hidden="true" className="mt-0.5 shrink-0" /> : <AlertTriangle size={15} aria-hidden="true" className="mt-0.5 shrink-0" />}
             <span>
@@ -575,7 +639,7 @@ export function LlmFormModal({
           </p>
         )}
         {problem && (
-          <p role="alert" className="rounded-xl bg-status-danger-bg px-3 py-2 text-[12.5px] max-sm:text-[15px] leading-snug text-status-danger-text">
+          <p role="alert" className="rounded-xl bg-status-danger-bg px-3 py-2 text-[12.5px] max-sm:text-[16px] leading-snug text-status-danger-text">
             {problem}
           </p>
         )}

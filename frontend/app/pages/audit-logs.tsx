@@ -161,20 +161,20 @@ export default function AuditLogsPage() {
         rightClassName="w-full sm:w-auto sm:max-w-full sm:shrink-0"
         actions={
           <div className="grid w-full grid-cols-4 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2.5">
-            <BlueButton variant="outline" className="max-sm:justify-center max-sm:gap-1.5 max-sm:px-1 max-sm:text-[12px]" onClick={() => setReload((n) => n + 1)} disabled={loading} title={t("superAdmin.audit.refreshHint", "Read the log again")}>
+            <BlueButton variant="outline" className="max-sm:justify-center max-sm:gap-1.5 max-sm:px-1 max-sm:text-[13px]" onClick={() => setReload((n) => n + 1)} disabled={loading} title={t("superAdmin.audit.refreshHint", "Read the log again")}>
               <RefreshCw size={16} aria-hidden="true" className={`max-[399px]:hidden ${loading ? "animate-spin motion-reduce:animate-none" : ""}`} />
               {t("superAdmin.audit.refresh", "Refresh")}
             </BlueButton>
-            <BlueButton variant="outline" className="max-sm:justify-center max-sm:gap-1.5 max-sm:px-1 max-sm:text-[12px]" onClick={runVerify} disabled={verify.state === "running"} title={t("superAdmin.audit.verifyHint", "Check that no row was changed or removed")}>
+            <BlueButton variant="outline" className="max-sm:justify-center max-sm:gap-1.5 max-sm:px-1 max-sm:text-[13px]" onClick={runVerify} disabled={verify.state === "running"} title={t("superAdmin.audit.verifyHint", "Check that no row was changed or removed")}>
               <ShieldCheck size={16} aria-hidden="true" className="max-[399px]:hidden" />
               {verify.state === "running" ? t("superAdmin.audit.verifying", "Checking...") : t("superAdmin.audit.verify", "Verify")}
             </BlueButton>
-            <BlueButton variant="outline" className="max-sm:justify-center max-sm:gap-1.5 max-sm:px-1 max-sm:text-[12px]" onClick={() => runExport("csv")} disabled={exporting !== null} title={t("superAdmin.audit.exportHint", "Download the rows that match the filters")}>
+            <BlueButton variant="outline" className="max-sm:justify-center max-sm:gap-1.5 max-sm:px-1 max-sm:text-[13px]" onClick={() => runExport("csv")} disabled={exporting !== null} title={t("superAdmin.audit.exportHint", "Download the rows that match the filters")}>
               <Download size={16} aria-hidden="true" className="max-[399px]:hidden" />
               <span aria-hidden="true" className="sm:hidden">{exporting === "csv" ? "..." : t("superAdmin.audit.csvShort", "CSV")}</span>
               <span className="sr-only sm:not-sr-only">{exporting === "csv" ? t("superAdmin.audit.exporting", "Exporting...") : t("superAdmin.audit.exportCsv", "Export CSV")}</span>
             </BlueButton>
-            <BlueButton variant="outline" className="max-sm:justify-center max-sm:gap-1.5 max-sm:px-1 max-sm:text-[12px]" onClick={() => runExport("json")} disabled={exporting !== null} title={t("superAdmin.audit.exportHint", "Download the rows that match the filters")}>
+            <BlueButton variant="outline" className="max-sm:justify-center max-sm:gap-1.5 max-sm:px-1 max-sm:text-[13px]" onClick={() => runExport("json")} disabled={exporting !== null} title={t("superAdmin.audit.exportHint", "Download the rows that match the filters")}>
               <Download size={16} aria-hidden="true" className="max-[399px]:hidden" />
               <span aria-hidden="true" className="sm:hidden">{exporting === "json" ? "..." : t("superAdmin.audit.jsonShort", "JSON")}</span>
               <span className="sr-only sm:not-sr-only">{exporting === "json" ? t("superAdmin.audit.exporting", "Exporting...") : t("superAdmin.audit.exportJson", "Export JSON")}</span>
@@ -188,20 +188,20 @@ export default function AuditLogsPage() {
           {verify.state === "done" && (
             <div
               role="status"
-              className={`flex shrink-0 items-start gap-3 rounded-[18px] px-3.5 py-3 text-[14px] font-semibold sm:px-5 sm:py-3.5 ${verify.result.ok ? "bg-status-success-bg text-status-success-text" : "bg-status-danger-bg text-status-danger-text"}`}
+              className={`flex shrink-0 items-start gap-3 rounded-[18px] px-3.5 py-3 text-[14px] max-sm:text-[15.5px] font-semibold sm:px-5 sm:py-3.5 ${verify.result.ok ? "bg-status-success-bg text-status-success-text" : "bg-status-danger-bg text-status-danger-text"}`}
             >
               {verify.result.ok ? <CheckCircle2 size={20} aria-hidden="true" className="mt-px shrink-0" /> : <AlertTriangle size={20} aria-hidden="true" className="mt-px shrink-0" />}
               <span>{verifyMessage(verify.result)}</span>
             </div>
           )}
           {verify.state === "error" && (
-            <div role="alert" className="flex shrink-0 items-start gap-3 rounded-[18px] bg-status-danger-bg px-3.5 py-3 text-[14px] font-semibold text-status-danger-text sm:px-5 sm:py-3.5">
+            <div role="alert" className="flex shrink-0 items-start gap-3 rounded-[18px] bg-status-danger-bg px-3.5 py-3 text-[14px] max-sm:text-[15.5px] font-semibold text-status-danger-text sm:px-5 sm:py-3.5">
               <AlertTriangle size={20} aria-hidden="true" className="mt-px shrink-0" />
               <span>{verify.text}</span>
             </div>
           )}
           {notice && (
-            <div role="alert" className="shrink-0 rounded-[18px] bg-status-danger-bg px-3.5 py-3 text-[14px] font-semibold text-status-danger-text sm:px-5 sm:py-3.5">{notice}</div>
+            <div role="alert" className="shrink-0 rounded-[18px] bg-status-danger-bg px-3.5 py-3 text-[14px] max-sm:text-[15.5px] font-semibold text-status-danger-text sm:px-5 sm:py-3.5">{notice}</div>
           )}
 
           <section aria-label={t("superAdmin.audit.list", "Audit log")} className="flex min-h-0 min-w-0 flex-1 flex-col rounded-[22px] bg-white/90 shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]">
@@ -212,10 +212,10 @@ export default function AuditLogsPage() {
 
             {/* The one scroll box: only the rows move. */}
             <div ref={scrollRef} className="sa-scroll flex flex-col">
-            {loading && <p role="status" className="px-5 py-12 text-center text-[14px] text-ink-muted">{t("superAdmin.audit.loading", "Loading the audit log...")}</p>}
-            {error && <p role="alert" className="px-5 py-12 text-center text-[14px] font-semibold text-status-danger-text">{error}</p>}
+            {loading && <p role="status" className="px-5 py-12 text-center text-[14px] max-sm:text-[16px] text-ink-muted">{t("superAdmin.audit.loading", "Loading the audit log...")}</p>}
+            {error && <p role="alert" className="px-5 py-12 text-center text-[14px] max-sm:text-[16px] font-semibold text-status-danger-text">{error}</p>}
             {!loading && !error && rows.length === 0 && (
-              <p className="px-5 py-12 text-center text-[14px] font-semibold text-ink">{t("superAdmin.audit.empty", "No rows match these filters.")}</p>
+              <p className="px-5 py-12 text-center text-[14px] max-sm:text-[16px] font-semibold text-ink">{t("superAdmin.audit.empty", "No rows match these filters.")}</p>
             )}
             {rows.length > 0 && <AuditTable rows={pageRows} meta={meta} onView={setSelected} />}
             </div>

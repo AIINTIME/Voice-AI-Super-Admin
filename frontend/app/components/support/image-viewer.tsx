@@ -34,7 +34,7 @@ export function ImageViewer({ src, name, onClose }: { src: string; name: string;
             autoFocus
             onClick={onClose}
             aria-label={t("ui.drawer.close", "Close")}
-            className="group glass-pill flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-transparent text-ink transition-[border-color,box-shadow,opacity] duration-200 hover:border-red-500 hover:text-red-600 focus-visible:border-red-500"
+            className="group glass-pill flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-transparent text-ink max-sm:border-[#ef4444]/45 max-sm:text-[#dc2626] transition-[border-color,box-shadow,opacity] duration-200 hover:border-red-500 hover:text-red-600 focus-visible:border-red-500"
           >
             <X size={18} strokeWidth={2.4} aria-hidden="true" className="transition-transform duration-300 ease-out group-hover:rotate-90 group-focus-visible:rotate-90 motion-reduce:transition-none" />
           </button>

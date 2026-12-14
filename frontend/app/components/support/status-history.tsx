@@ -31,7 +31,7 @@ export function StatusHistory({ steps }: { steps: StatusStep[] }) {
   const t = useT();
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-[14px] font-bold text-ink">
+      <p className="text-[14px] max-sm:text-[16px] font-bold text-ink">
         {t("support.tickets.statusHistory", "Status history")}{" "}
         <span className="font-normal text-ink-muted">
           {steps.length} {steps.length === 1 ? t("support.tickets.step", "step") : t("support.tickets.steps", "steps")}
@@ -62,11 +62,11 @@ export function StatusHistory({ steps }: { steps: StatusStep[] }) {
               <div className={cn("min-w-0 flex-1", !last && "pb-4")}>
                 <div className="rounded-2xl border border-ink/10 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
                   <div className="flex items-start justify-between gap-3">
-                    <p className="text-[14px] font-bold text-ink">{title}</p>
-                    {gap && <span className="shrink-0 rounded-full bg-[#ECF3EF] px-2.5 py-0.5 text-[11.5px] font-semibold text-ink-muted">{gap}</span>}
+                    <p className="text-[14px] max-sm:text-[16px] font-bold text-ink">{title}</p>
+                    {gap && <span className="shrink-0 rounded-full bg-[#ECF3EF] px-2.5 py-0.5 text-[11.5px] max-sm:text-[13px] font-semibold text-ink-muted">{gap}</span>}
                   </div>
-                  <p className="mt-0.5 text-[13px] text-ink-muted">{note}</p>
-                  <p className="mt-2 flex flex-wrap items-center gap-x-2 text-[12.5px]">
+                  <p className="mt-0.5 text-[13px] max-sm:text-[15px] text-ink-muted">{note}</p>
+                  <p className="mt-2 flex flex-wrap items-center gap-x-2 text-[12.5px] max-sm:text-[14px]">
                     <span className="min-w-0 truncate font-semibold text-ink" title={s.by ?? ""}>{s.by || t("support.tickets.unknown", "Unknown")}</span>
                     <span className="text-ink-muted" aria-hidden="true">&middot;</span>
                     <span className="font-semibold text-[#1B7A47]">{formatWhen(s.at)}</span>

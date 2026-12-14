@@ -29,7 +29,7 @@ export function StatusToast({ toast, onClose }: { toast: ToastMessage | null; on
         <span className="block font-semibold">{error ? t("common.notSaved", "Not saved") : t("common.saved", "Saved")}</span>
         <span className="block">{toast.text}</span>
       </span>
-      <button type="button" onClick={onClose} aria-label={t("common.dismiss", "Dismiss")} className="shrink-0 rounded-full p-1 opacity-70 transition-opacity hover:opacity-100">
+      <button type="button" onClick={onClose} aria-label={t("common.dismiss", "Dismiss")} className="shrink-0 rounded-full p-1 opacity-70 max-sm:text-[#dc2626] max-sm:opacity-100 transition-opacity hover:opacity-100">
         <X size={14} aria-hidden="true" />
       </button>
     </div>

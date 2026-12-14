@@ -192,26 +192,59 @@ def test_the_ticket_id_is_the_number_with_at_least_four_digits():
         assert store.parse_ticket_id(bad) is None
 
 
-def test_a_file_key_must_sit_in_the_tenants_own_folder():
-    assert store.key_belongs_to("T1", "T1_attachments/images/a.png")
-    for bad in ("T2_attachments/images/a.png", "T1_attachments/../T2_attachments/a.png", "T1_attachmentsX/a.png", "a.png", ""):
+def test_the_old_key_shape_is_not_accepted():
+    for old in ("T1_attachments/images/a.png", "T1_attachments/files/a.pdf", "T1_attachments/a.png"):
+        assert not store.key_belongs_to("T1", old)
+
+
+def test_a_new_layout_key_must_sit_in_the_tenants_images_or_files_folder():
+    root = "voiceai-ticket-attachments"
+    assert store.key_belongs_to("T1", f"{root}/T1/images/HH-0004_image1.jpeg")
+    assert store.key_belongs_to("T1", f"{root}/T1/files/HH-0004_file1.xlsx")
+    for bad in (
+        f"{root}/T2/images/HH-0004_image1.jpeg",  # another tenant
+        f"{root}/T1/other/a.png",  # not images/ or files/
+        f"{root}/T1/images",  # no trailing slash, no file
+        f"{root}/T1/images/../../T2/images/a.png",  # traversal
+        f"{root}X/T1/images/a.png",  # look-alike root
+        f"{root}/T1X/images/a.png",  # look-alike tenant
+        f"{root}/T1\\images/a.png",
+        f"/{root}/T1/images/a.png",
+    ):
         assert not store.key_belongs_to("T1", bad)
+    assert not store.key_belongs_to("", f"{root}//images/a.png")
+
+
+def test_the_key_tenant_must_equal_the_attachment_rows_own_tenant(links):
+    key = "voiceai-ticket-attachments/T1/images/HH-0004_image1.jpeg"
+    ok = {"tenant_id": "T1", "filename": "photo.jpeg", "content_type": "image/jpeg", "size_bytes": 1, "storage_key": key}
+    # the row says T2 but the key says T1: no link, even though the ticket belongs to T1
+    wrong_row = {**ok, "tenant_id": "T2"}
+    files = store.read_files("HH-0004", "T1", [ok, wrong_row])
+    assert files[0]["url"] is not None and files[1]["url"] is None
+    assert links.asked == [key]
+
+
+def test_the_name_shown_comes_from_the_filename_column_not_the_key(links):
+    key = "voiceai-ticket-attachments/T1/images/HH-0004_image1.jpeg"
+    row = {"tenant_id": "T1", "filename": "Screenshot of error.jpeg", "content_type": "image/jpeg", "size_bytes": 1, "storage_key": key}
+    assert store.read_files("HH-0004", "T1", [row])[0]["file_name"] == "Screenshot of error.jpeg"
 
 
 def test_files_are_listed_with_links_only_for_keys_in_the_tenants_folder(links):
     rows = [
-        {"filename": "a.png", "content_type": "image/png", "size_bytes": 10, "storage_key": "T1_attachments/images/a.png"},
-        {"filename": "b.pdf", "content_type": "application/pdf", "size_bytes": 20, "storage_key": "T2_attachments/files/b.pdf"},
+        {"tenant_id": "T1", "filename": "a.png", "content_type": "image/png", "size_bytes": 10, "storage_key": "voiceai-ticket-attachments/T1/images/HH-1001_image1.png"},
+        {"tenant_id": "T1", "filename": "b.pdf", "content_type": "application/pdf", "size_bytes": 20, "storage_key": "voiceai-ticket-attachments/T2/files/HH-1001_file1.pdf"},
     ]
     files = store.read_files("HH-1001", "T1", rows)
     assert [(f["kind"], f["file_name"], f["size"]) for f in files] == [("image", "a.png", 10), ("file", "b.pdf", 20)]
-    assert files[0]["url"] == "https://signed.example/T1_attachments/images/a.png?expires=900" and files[1]["url"] is None
-    assert links.asked == ["T1_attachments/images/a.png"]
+    assert files[0]["url"] == "https://signed.example/voiceai-ticket-attachments/T1/images/HH-1001_image1.png?expires=900" and files[1]["url"] is None
+    assert links.asked == ["voiceai-ticket-attachments/T1/images/HH-1001_image1.png"]
 
 
 def test_a_storage_error_leaves_the_file_listed_without_a_link(monkeypatch):
     monkeypatch.setattr(s3, "presigned_get_url", lambda *a, **k: (_ for _ in ()).throw(s3.StorageError("x")))
-    files = store.read_files("HH-1001", "T1", [{"filename": "a.png", "content_type": "image/png", "size_bytes": 1, "storage_key": "T1_attachments/a.png"}])
+    files = store.read_files("HH-1001", "T1", [{"tenant_id": "T1", "filename": "a.png", "content_type": "image/png", "size_bytes": 1, "storage_key": "voiceai-ticket-attachments/T1/images/HH-1001_image1.png"}])
     assert files[0]["url"] is None and files[0]["file_name"] == "a.png"
 
 
@@ -257,8 +290,8 @@ def test_a_deleted_ticket_is_not_listed_or_opened_or_changed(engine, app_client)
 def test_detail_has_the_chat_the_links_and_the_remarks_and_hides_the_tenants_internal_notes(engine, app_client, links):
     tenant = _tenant(engine)
     ticket = _ticket(engine, tenant, priority="high", status="in-progress")
-    _attachment(engine, ticket, f"{tenant}_attachments/images/a.png")
-    _attachment(engine, ticket, f"{tenant}_attachments/files/c.pdf", "c.pdf", "application/pdf", 5)
+    _attachment(engine, ticket, f"voiceai-ticket-attachments/{tenant}/images/HH-0001_image1.png")
+    _attachment(engine, ticket, f"voiceai-ticket-attachments/{tenant}/files/HH-0001_file1.pdf", "c.pdf", "application/pdf", 5)
     _comment(engine, ticket, "Please help", at="2026-01-01T10:00:00Z")
     _comment(engine, ticket, "tenant staff only", internal=True, at="2026-01-01T10:01:00Z")
     _comment(engine, ticket, "We are looking", sender="support", author="Super Admin", at="2026-01-01T10:02:00Z")
@@ -325,9 +358,14 @@ def test_an_unknown_or_badly_formed_ticket_id(app_client):
 def test_a_file_outside_the_tenants_folder_is_listed_without_a_link(engine, app_client, links):
     tenant, other = _tenant(engine, "One"), _tenant(engine, "Two")
     ticket = _ticket(engine, tenant)
-    _attachment(engine, ticket, f"{other}_attachments/images/secret.png", "secret.png")
+    _attachment(engine, ticket, f"voiceai-ticket-attachments/{other}/images/HH-0001_image1.png", "secret.png")
     body = app_client.get(f"/api/support/tickets/{ticket}").json()
     assert body["files"][0]["url"] is None and body["files"][0]["file_name"] == "secret.png" and links.asked == []
+    # the old shape is refused too, even for the tenant's own folder
+    ticket2 = _ticket(engine, tenant)
+    _attachment(engine, ticket2, f"{tenant}_attachments/images/a.png", "old.png")
+    body2 = app_client.get(f"/api/support/tickets/{ticket2}").json()
+    assert body2["files"][0]["url"] is None and body2["files"][0]["file_name"] == "old.png" and links.asked == []
 
 
 # ------------------------------------------------------------------ changes by the Super Admin
