@@ -75,6 +75,13 @@ function initialsOf(name: string): string {
 }
 
 
+/** First letter of the first and the last word ("Intime IT Services" gives "IS", not "II"). */
+function spotInitials(name: string): string {
+  const words = name.split(" ").filter((w) => /^\p{L}/u.test(w));
+  if (words.length < 2) return initialsOf(name);
+  return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
+}
+
 const PERSON_COLORS = ["#2f9a6a", "#8b5cf6", "#f59e0b", "#0ea5e9", "#ec4899", "#14b8a6"];
 const personColor = (name: string): string => PERSON_COLORS[[...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % PERSON_COLORS.length];
 
@@ -801,7 +808,7 @@ export function KpiCard({
           {labelRow}
           <div className="kpi-spot">
             <span className="kpi-spot-avatar" style={kpi.value === "—" ? undefined : { background: `linear-gradient(145deg, ${kpi.color}, ${kpi.color}aa)` }}>
-              {initialsOf(kpi.value)}
+              {spotInitials(kpi.value)}
               <b>
                 <Trophy size={11} strokeWidth={2.4} />
               </b>

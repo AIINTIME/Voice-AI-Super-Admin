@@ -153,7 +153,14 @@
 /* ---------- line chart ---------- */
 .dashboard-page .chart-wrap { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .dashboard-page .chart-area { position: relative; flex: 1; min-height: 240px; }
-.dashboard-page .line-chart { position: absolute; inset: 0; display: block; touch-action: pan-y; }
+.dashboard-page .line-chart { display: block; touch-action: pan-x pan-y; }
+/* The Y axis is a fixed column; the plot beside it scrolls sideways when a narrow chart has more points than fit. */
+.dashboard-page .chart-yaxis { position: absolute; left: 0; top: 0; display: block; pointer-events: none; }
+.dashboard-page .chart-scroll { position: absolute; top: 0; right: 0; bottom: 0; overflow-x: hidden; overflow-y: hidden; }
+.dashboard-page .chart-scroll.is-scrollable { overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; outline: none; }
+.dashboard-page .chart-scroll.is-scrollable:focus-visible { box-shadow: inset 0 0 0 2px var(--primary-100); border-radius: 12px; }
+.dashboard-page .chart-plot { position: relative; }
+.dashboard-page .chart-hint { margin: 2px 0 0; text-align: center; font-size: 11.5px; color: var(--muted); }
 .dashboard-page .series-wipe { animation: dash-wipe-g 1.4s 0.3s var(--ease) both; }
 .dashboard-page .dot { transition: r 0.15s; filter: drop-shadow(0 2px 3px rgba(26, 55, 43, 0.25)); }
 .dashboard-page .axis-text { font-size: 11px; fill: var(--muted); }
@@ -508,13 +515,18 @@
 .dashboard-page .kpi-chips-row .ghost { width: 46px; height: 21px; padding: 0; background: transparent; border: 1.5px dashed var(--border-strong); }
 
 /* spotlight (Top Agent): an avatar with a trophy */
-.dashboard-page .kpi-spot { display: flex; align-items: center; gap: 12px; padding: 12px 18px 4px; min-width: 0; }
+/* The avatar sits above the name, so the name has the whole width of the card: it wraps to a second line and is never cut to "Intime IT S...". */
+.dashboard-page .kpi-spot { display: flex; flex: 1; flex-direction: column; align-items: flex-start; justify-content: center; gap: 10px; padding: 12px 18px 4px; min-width: 0; }
 .dashboard-page .kpi-spot-avatar {
   position: relative; width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 16px;
   background: rgba(41, 123, 85, 0.12); border: 2px solid #fff; box-shadow: 0 6px 14px rgba(245, 158, 11, 0.3), 0 0 0 2px rgba(245, 158, 11, 0.45);
 }
 .dashboard-page .kpi-spot-avatar b { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: #f59e0b; border: 2px solid #fff; }
-.dashboard-page .kpi-spot-text { min-width: 0; flex: 1; }
+.dashboard-page .kpi-spot-text { min-width: 0; width: 100%; }
+.dashboard-page .kpi-spot-text .kpi-value.is-text {
+  font-size: 16px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; letter-spacing: -0.01em;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
 .dashboard-page .kpi-spot-text .kpi-value { padding: 0; margin: 0; font-size: 17px; }
 .dashboard-page .kpi-spot + .kpi-delta { margin-top: auto; padding-top: 8px; padding-bottom: 14px; }
 
@@ -534,6 +546,53 @@
 @container dash (max-width: 650px) {
   .dashboard-page .widget-board { gap: 12px; margin-bottom: 12px; }
   .dashboard-page .widget-board > .kpi-item, .dashboard-page .widget-board > .kpi-item[data-wide] { flex-basis: 100%; }
+}
+
+/* The board: small KPI cards and charts or tables in one flowing layout, in whatever order the user put them. A row never mixes the two kinds (the
+   .kpi-break element starts a new row where the kind changes). KPI cards keep a fixed width, so a last row of one or two stays tidy and left-aligned;
+   charts and tables grow in proportion to their default share of a row, so their rows always fill. Counts follow the board's own width, not the window. */
+.dashboard-page .kpi-mixed { --gap: 14px; --kpi-n: 6; display: flex; flex-wrap: wrap; column-gap: var(--gap); row-gap: 0; margin-bottom: 0; }
+/* The space under a row is the cards' own bottom margin, not a flex gap: the row break (an empty full-width line) then adds none of its own. */
+.dashboard-page .kpi-mixed > .kpi-item, .dashboard-page .kpi-mixed > .kpi-empty { margin-bottom: var(--gap); }
+.dashboard-page .kpi-mixed > .kpi-item { min-width: 0; }
+.dashboard-page .kpi-mixed > .kpi-item[data-kind="kpi"] { flex: 0 0 calc((100% - (var(--kpi-n) - 1) * var(--gap)) / var(--kpi-n)); }
+.dashboard-page .kpi-mixed > .kpi-item[data-kind="widget"] { flex: var(--w) 1 calc(var(--w) * 1% - var(--gap)); }
+.dashboard-page .kpi-mixed > .kpi-item[data-kind="widget"] > .card { display: flex; flex-direction: column; }
+.dashboard-page .kpi-mixed.is-editing > .kpi-item[data-kind="widget"] > .card { animation-name: widget-wiggle; }
+.dashboard-page .kpi-mixed > .kpi-item[data-kind="widget"] .kpi-slot, .dashboard-page .kpi-mixed > .kpi-item[data-kind="widget"].is-slot > .card { min-height: 240px; }
+.dashboard-page .kpi-break { flex: 0 0 100%; height: 0; }
+.dashboard-page .kpi-mixed > .kpi-empty { flex: 1 0 100%; }
+@container dash (max-width: 1099px) {
+  .dashboard-page .kpi-mixed { --kpi-n: 3; }
+}
+@container dash (max-width: 1039px) {
+  .dashboard-page .kpi-mixed > .kpi-item[data-kind="widget"] { flex: 1 1 calc(50% - var(--gap) / 2); }
+  .dashboard-page .kpi-mixed > .kpi-item[data-kind="widget"][data-wide] { flex-basis: 100%; }
+}
+@container dash (max-width: 650px) {
+  .dashboard-page .kpi-mixed { --gap: 12px; }
+  .dashboard-page .kpi-mixed > .kpi-item[data-kind="widget"], .dashboard-page .kpi-mixed > .kpi-item[data-kind="widget"][data-wide] { flex-basis: 100%; }
+}
+@container dash (max-width: 519px) {
+  .dashboard-page .kpi-mixed { --kpi-n: 2; }
+}
+@container dash (max-width: 299px) {
+  .dashboard-page .kpi-mixed { --kpi-n: 1; }
+}
+
+/* Fixed card sizes on a wide screen. From 1210px of board every card has one size, whatever its place: KPI cards 190 x 216, charts and tables the size set in
+   the catalog (kpi-catalog.ts). The set of cards is centred, rows fill from the left, and below 1210px the fluid rules above take over. Lists inside a card scroll
+   when they hold more than its height. */
+@container dash (min-width: 1210px) {
+  .dashboard-page .kpi-mixed.is-fixed { max-width: 1210px; margin-inline: auto; align-items: flex-start; }
+  .dashboard-page .kpi-mixed.is-fixed > .kpi-item[data-kind="kpi"] { flex: 0 0 190px; width: 190px; height: 216px; }
+  .dashboard-page .kpi-mixed.is-fixed > .kpi-item[data-kind="widget"] { flex: 0 0 var(--fw, 400px); width: var(--fw, 400px); height: var(--fh, 300px); }
+  .dashboard-page .kpi-mixed.is-fixed > .kpi-item > .card { min-height: 0; overflow: hidden; }
+  .dashboard-page .kpi-mixed.is-fixed > .kpi-item[data-kind="widget"] .kpi-slot { min-height: 0; }
+  .dashboard-page .kpi-mixed.is-fixed .lang-list, .dashboard-page .kpi-mixed.is-fixed .ticket-list,
+  .dashboard-page .kpi-mixed.is-fixed .alert-list, .dashboard-page .kpi-mixed.is-fixed .tenant-rank {
+    flex: 1 1 0; min-height: 0; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; scrollbar-color: rgba(41, 123, 85, 0.28) transparent;
+  }
 }
 
 /* Dragging: no text selection, closed-hand cursor everywhere. */
@@ -692,7 +751,9 @@ body.kpi-dragging, body.kpi-dragging * { user-select: none !important; -webkit-u
 .dashboard-page .tenants-card { container: tenants / inline-size; }
 .dashboard-page .tenants-card .card-head { flex-wrap: wrap; align-items: flex-start; gap: 8px 10px; }
 .dashboard-page .tenants-card .card-head > .card-title { flex: 1 1 112px; min-width: 0; white-space: normal; overflow-wrap: break-word; line-height: 1.25; }
-.dashboard-page .tenants-card .card-head > .select { flex: none; width: auto; max-width: 100%; height: 32px; font-size: 12px; border-radius: 10px; padding: 0 26px 0 10px; background-position: right 8px center; }
+.dashboard-page .tenants-card .card-head > div:not(.card-head-main) { flex: none; max-width: 100%; }
+/* A card is its own stacking layer (it has a blur), so an open dropdown would sit under the next card; lift the card while one is open. */
+.dashboard-page .card:has([aria-expanded="true"]) { z-index: 30; }
 @container tenants (max-width: 359px) {
   .dashboard-page .tenants-card .card-head { margin-bottom: 12px; }
   .dashboard-page .tenants-card .tenant-legend { gap: 18px; padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
@@ -908,19 +969,14 @@ body.kpi-dragging, body.kpi-dragging * { user-select: none !important; -webkit-u
   .kpi-row-btn.is-remove { color: #b91c1c; background: rgba(239, 68, 68, 0.08); border-color: rgba(239, 68, 68, 0.28); }
 
   /* The page behind the sheet: a finger scrolls it (cards are not dragged on a phone), and the remove badge is easy to hit. */
-  .dashboard-page .kpi-board.is-editing .kpi-item { touch-action: pan-y; cursor: default; }
+  /* A swipe on a card scrolls the page; pressing and holding picks the card up (see HOLD_MS in kpi-board.tsx). */
+  .dashboard-page .kpi-board.is-editing .kpi-item { touch-action: pan-y; cursor: default; -webkit-touch-callout: none; }
   .dashboard-page .kpi-remove { top: -10px; left: -6px; width: 30px; height: 30px; }
   .dashboard-page .kpi-remove::before { content: ""; position: absolute; inset: -8px; } /* a 46px touch target around the 30px badge */
-  /* Move handle, top-right of every card: the one place a finger picks a card up. The rest of the card scrolls the page. */
-  .dashboard-page .kpi-handle {
-    position: absolute; top: -10px; right: -6px; z-index: 3; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border-radius: 50%;
-    color: var(--primary-600); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none;
-    background: rgba(255, 255, 255, 0.97); border: 1.5px solid rgba(41, 123, 85, 0.45); box-shadow: 0 4px 10px rgba(19, 43, 32, 0.22);
-    animation: kpi-badge-in 0.25s var(--ease) backwards;
-  }
-  .dashboard-page .kpi-handle::before { content: ""; position: absolute; inset: -9px; }
-  .dashboard-page .kpi-handle:active { background: var(--primary); color: #fff; transform: scale(1.08); }
-  .dashboard-page .kpi-item.is-slot > .kpi-handle { opacity: 0; } /* kept in place (not removed) so the drag keeps receiving the finger */
+}
+/* While a card is held the sheet slides out of the way; its own opening animation plays again when it comes back. */
+@media (max-width: 899px) {
+  body.kpi-dragging .kpi-panel { animation: none; transform: translateY(calc(100% + 24px)); opacity: 0; pointer-events: none; transition: transform 0.26s cubic-bezier(0.22, 0.8, 0.24, 1), opacity 0.2s ease; }
 }
 @media (max-width: 899px) and (hover: none) {
   .dashboard-page .kpi-remove { background: #ef4444; }

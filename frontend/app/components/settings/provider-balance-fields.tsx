@@ -5,6 +5,7 @@ import { Wallet } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { FormCard } from "@/app/components/settings/form-card";
 import { cn } from "@/app/common/lib/utils";
+import { FilterSelect } from "@/app/components/founder/ui";
 import { BALANCE_CURRENCIES, BALANCE_UNITS, type BalanceCurrency, type BalanceDraft, type BalanceUnit } from "@/app/components/settings/provider-balance";
 
 const BASE = "glass-pill h-10 max-sm:h-12 rounded-xl px-3 text-[13px] max-sm:text-[17px] text-ink outline-none disabled:opacity-60";
@@ -102,19 +103,15 @@ export function BalanceFields({
               onChange={(e) => onChange({ ...value, paid: e.target.value })}
               aria-label={t("superAdmin.balance.paid", "Amount paid")}
             />
-            <select
-              className={`${BASE} w-28 shrink-0`}
+            <FilterSelect
+              field
+              fixedWidth="w-28"
+              rootClassName="shrink-0"
               value={value.currency}
-              onChange={(e) => onChange({ ...value, currency: e.target.value as BalanceCurrency | "" })}
-              aria-label={t("superAdmin.balance.currency", "Currency")}
-            >
-              <option value="">{t("superAdmin.balance.currencyPick", "Currency")}</option>
-              {BALANCE_CURRENCIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+              onChange={(next) => onChange({ ...value, currency: next as BalanceCurrency | "" })}
+              label={t("superAdmin.balance.currency", "Currency")}
+              options={[{ value: "", label: t("superAdmin.balance.currencyPick", "Currency") }, ...BALANCE_CURRENCIES.map((c) => ({ value: c, label: c }))]}
+            />
           </div>
         </Field>
       </div>

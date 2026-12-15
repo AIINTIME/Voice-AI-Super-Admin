@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, Info } from "lucide-react";
 import { cn } from "@/app/common/lib/utils";
+import { Portal } from "@/app/components/ui/portal";
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
   return <div className={cn("rounded-[22px] bg-white/90 p-5 shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]", className)}>{children}</div>;
@@ -43,32 +44,74 @@ export type FilterOption = string | { value: string; label: string; disabled?: b
 
 /** Pill dropdown. Options are plain strings (the string is the value) or { value, label } pairs.
  *  `fixedWidth` (for example "w-[210px]") locks the button and list to one size; long labels are cut with an ellipsis. `tall` uses the 52px height of the page header fields. */
-export function FilterSelect({ value, onChange, options, label, icon, className, fixedWidth, tall, toneClass, openUp, buttonLabel, rootClassName }: { value: string; onChange: (v: string) => void; options: readonly FilterOption[]; label: string; icon?: ReactNode; className?: string; fixedWidth?: string; tall?: boolean; /** Colours the button (fill, border, text) in place of the default white glass. */ toneClass?: string; /** Open the list above the button, for a button at the bottom of a panel. */ openUp?: boolean; /** Text on the button in place of the chosen option, for an action menu such as "Update Status". */ buttonLabel?: string; /** Classes for the outer box, for example "w-full" with fixedWidth "w-full" to fill a row. */ rootClassName?: string }) {
+export function FilterSelect({ value, onChange, options, label, icon, className, fixedWidth, tall, field, toneClass, openUp, buttonLabel, rootClassName }: { value: string; onChange: (v: string) => void; options: readonly FilterOption[]; label: string; icon?: ReactNode; className?: string; fixedWidth?: string; tall?: boolean; /** The size of a form field (40px, 48px on a phone, 13px text) for a dropdown that sits in a form beside text inputs. Pair it with fixedWidth="w-full" to fill the row. */ field?: boolean; /** Colours the button (fill, border, text) in place of the default white glass. */ toneClass?: string; /** Open the list above the button, for a button at the bottom of a panel. */ openUp?: boolean; /** Text on the button in place of the chosen option, for an action menu such as "Update Status". */ buttonLabel?: string; /** Classes for the outer box, for example "w-full" with fixedWidth "w-full" to fill a row. */ rootClassName?: string }) {
   const [open, setOpen] = useState(false);
   const items = options.map((o): { value: string; label: string; disabled?: boolean } => (typeof o === "string" ? { value: o, label: o } : o));
   const current = buttonLabel ?? items.find((o) => o.value === value)?.label ?? value;
   const root = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const listId = useId();
 
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (!root.current?.contains(target) && !listRef.current?.contains(target)) setOpen(false);
     };
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
 
+  // The list is drawn on the page itself (not inside the form, drawer or card that holds the button), so no scroll area or rounded edge can cut it off.
+  // It sits under the button with the right edges lined up, flips above the button when there is more room there, and is kept inside the window.
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const place = () => {
+      const button = buttonRef.current;
+      const list = listRef.current;
+      if (!button || !list) return;
+      const r = button.getBoundingClientRect();
+      const vw = document.documentElement.clientWidth;
+      const vh = window.innerHeight;
+      list.style.minWidth = `${r.width}px`;
+      list.style.width = fixedWidth ? `${r.width}px` : "";
+      list.style.maxWidth = `${vw - 16}px`;
+      list.style.maxHeight = "320px";
+      const w = list.offsetWidth;
+      const h = list.offsetHeight;
+      const below = vh - r.bottom - 16;
+      const above = r.top - 16;
+      const up = openUp ? above >= Math.min(h, 120) || above > below : h > below && above > below;
+      const room = Math.max(120, up ? above : below);
+      list.style.maxHeight = `${Math.min(320, room)}px`;
+      list.style.top = `${up ? r.top - 8 - Math.min(h, room) : r.bottom + 8}px`;
+      list.style.left = `${Math.max(8, Math.min(r.right - w, vw - 8 - w))}px`;
+    };
+    place();
+    const follow = (e: Event) => {
+      if (e.target instanceof Node && listRef.current?.contains(e.target)) return; // scrolling the list itself
+      place();
+    };
+    window.addEventListener("scroll", follow, true);
+    window.addEventListener("resize", follow);
+    return () => {
+      window.removeEventListener("scroll", follow, true);
+      window.removeEventListener("resize", follow);
+    };
+  }, [open, openUp, fixedWidth]);
+
   return (
     <div ref={root} className={cn("relative", rootClassName)} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
       <button
+        ref={buttonRef}
         type="button"
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((o) => !o)}
-        className={cn(toneClass ? cn("border", toneClass) : "glass-pill text-ink", "flex items-center gap-2 rounded-full pl-4 pr-3 text-[15px] font-medium [font-variant-ligatures:none] [font-feature-settings:'calt'_0,'liga'_0,'clig'_0]", tall ? "h-[52px]" : "h-11", fixedWidth, className)}
+        className={cn(toneClass ? cn("border", toneClass) : "glass-pill text-ink", "flex items-center gap-2 rounded-full font-medium [font-variant-ligatures:none] [font-feature-settings:'calt'_0,'liga'_0,'clig'_0]", field ? "h-10 pl-3.5 pr-2.5 text-[13px] max-sm:h-12 max-sm:text-[17px]" : cn("pl-4 pr-3 text-[15px]", tall ? "h-[52px]" : "h-11"), fixedWidth, className)}
       >
         {icon}
         <span className={cn("whitespace-nowrap", fixedWidth && "min-w-0 flex-1 truncate text-left")} title={current}>{current}</span>
@@ -76,11 +119,13 @@ export function FilterSelect({ value, onChange, options, label, icon, className,
         <ChevronDown size={16} className={cn("shrink-0 transition-transform", !toneClass && "text-ink", open && "rotate-180")} aria-hidden="true" />
       </button>
       {open && (
+        <Portal>
         <ul
+          ref={listRef}
           id={listId}
           role="listbox"
           aria-label={label}
-          className={cn("[font-variant-ligatures:none] [font-feature-settings:'calt'_0,'liga'_0,'clig'_0] scrollbar-thin absolute right-0 z-50 max-h-[320px] overflow-y-auto rounded-2xl border border-white/10 bg-[#121614] p-1.5 shadow-[0_18px_44px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.08)]", openUp ? "bottom-[calc(100%+8px)]" : "top-[calc(100%+8px)]", fixedWidth ?? "min-w-full max-w-[calc(100vw-48px)]")}
+          className="[font-variant-ligatures:none] [font-feature-settings:'calt'_0,'liga'_0,'clig'_0] scrollbar-thin fixed z-[70] max-h-[320px] overflow-y-auto rounded-2xl border border-white/10 bg-[#121614] p-1.5 shadow-[0_18px_44px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.08)]"
         >
           {items.map((o) => {
             const selected = o.value === value;
@@ -117,6 +162,7 @@ export function FilterSelect({ value, onChange, options, label, icon, className,
             );
           })}
         </ul>
+        </Portal>
       )}
     </div>
   );

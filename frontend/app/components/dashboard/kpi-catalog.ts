@@ -30,6 +30,8 @@ export interface KpiMeta {
   basisPct?: number;
   /** Widgets only: takes a full row once the page is narrower than 1360px. */
   fullWhenNarrow?: boolean;
+  /** Widgets only: the fixed size in px on a wide screen (1210px of board or more). Every card keeps it wherever it is placed. A board whose widgets have none stays fluid. */
+  size?: { w: number; h: number };
   label: { key: string; fallback: string };
   description: { key: string; fallback: string };
 }
@@ -114,32 +116,32 @@ export const KPI_CATALOG: KpiMeta[] = [
   },
   // ---- large widgets ----
   {
-    id: "growthChart", icon: "Filter", color: "#2f9a6a", category: "support", zone: "widget", basisPct: 43.24, fullWhenNarrow: true,
+    id: "growthChart", icon: "Filter", color: "#2f9a6a", category: "support", zone: "widget", size: { w: 1210, h: 380 }, basisPct: 43.24, fullWhenNarrow: true,
     label: { key: "sadash.chart.title", fallback: "Ticket Activity" },
     description: { key: "sadash.chart.sub", fallback: "Tickets raised, urgent and closed over the selected period" },
   },
   {
-    id: "funnel", icon: "Filter", color: "#2f9a6a", category: "tenants", zone: "widget", basisPct: 32.43,
+    id: "funnel", icon: "Filter", color: "#2f9a6a", category: "tenants", zone: "widget", size: { w: 482, h: 300 }, basisPct: 32.43,
     label: { key: "sadash.funnel.title", fallback: "Tenant Onboarding Funnel" },
     description: { key: "sadash.funnel.sub", fallback: "From registration to a tenant with a live login" },
   },
   {
-    id: "ticketMix", icon: "Filter", color: "#2f9a6a", category: "support", zone: "widget", basisPct: 24.32,
+    id: "ticketMix", icon: "Filter", color: "#2f9a6a", category: "support", zone: "widget", size: { w: 360, h: 300 }, basisPct: 24.32,
     label: { key: "sadash.mix.title", fallback: "Tickets by Category" },
     description: { key: "sadash.mix.sub", fallback: "Share of tickets by category" },
   },
   {
-    id: "recentTickets", icon: "Filter", color: "#2f9a6a", category: "support", zone: "widget", basisPct: 54.65, fullWhenNarrow: true,
+    id: "recentTickets", icon: "Filter", color: "#2f9a6a", category: "support", zone: "widget", size: { w: 860, h: 468 }, basisPct: 54.65, fullWhenNarrow: true,
     label: { key: "sadash.recent.title", fallback: "Recent Support Tickets" },
     description: { key: "sadash.recent.sub", fallback: "Latest tickets raised by tenants" },
   },
   {
-    id: "topTenants", icon: "Filter", color: "#2f9a6a", category: "support", zone: "widget", basisPct: 23.26,
+    id: "topTenants", icon: "Filter", color: "#2f9a6a", category: "support", zone: "widget", size: { w: 340, h: 300 }, basisPct: 23.26,
     label: { key: "sadash.top.title", fallback: "Tenants by Ticket Volume" },
     description: { key: "sadash.top.desc", fallback: "Tenants ranked by tickets raised or still open" },
   },
   {
-    id: "alerts", icon: "Filter", color: "#2f9a6a", category: "operations", zone: "widget", basisPct: 22.09,
+    id: "alerts", icon: "Filter", color: "#2f9a6a", category: "operations", zone: "widget", size: { w: 336, h: 468 }, basisPct: 22.09,
     label: { key: "sadash.alerts.title", fallback: "Alerts & Exceptions" },
     description: { key: "sadash.alerts.sub", fallback: "Issues across tenants that need your attention." },
   },
@@ -226,6 +228,8 @@ export const DEFAULT_WIDGET_IDS = ["growthChart", "funnel", "ticketMix", "recent
 export interface DashboardLayout {
   kpis: string[];
   widgets: string[];
+  /** Every card in one order, so a small KPI card can sit between large charts (the phone board). Optional: without it, KPIs come first, then charts. */
+  order?: string[];
 }
 
 export const DEFAULT_LAYOUT: DashboardLayout = { kpis: DEFAULT_KPI_IDS, widgets: DEFAULT_WIDGET_IDS };
@@ -281,8 +285,10 @@ export function createLayoutStore(storageKey: string, meta: Record<string, KpiMe
     try {
       const parsed: unknown = JSON.parse(raw);
       if (!parsed || typeof parsed !== "object") return defaults;
-      const obj = parsed as { kpis?: unknown; widgets?: unknown };
-      return { kpis: cleanIds(obj.kpis, "kpi", defaults.kpis), widgets: cleanIds(obj.widgets, "widget", defaults.widgets) };
+      const obj = parsed as { kpis?: unknown; widgets?: unknown; order?: unknown };
+      const base = { kpis: cleanIds(obj.kpis, "kpi", defaults.kpis), widgets: cleanIds(obj.widgets, "widget", defaults.widgets) };
+      const order = Array.isArray(obj.order) ? obj.order.filter((id): id is string => typeof id === "string" && !!meta[id]) : undefined;
+      return order ? { ...base, order } : base;
     } catch {
       return defaults;
     }

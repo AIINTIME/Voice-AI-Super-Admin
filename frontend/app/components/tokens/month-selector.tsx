@@ -73,7 +73,7 @@ export function MonthSelector() {
 
   return (
     <>
-      {/* Same height, corner radius, border and shadow as the allocation field and the edit button. */}
+      {/* The app's one dropdown look: the glass pill with a divider and a chevron; the list below is the dark list. */}
       <button
         ref={buttonRef}
         type="button"
@@ -82,16 +82,17 @@ export function MonthSelector() {
         aria-label={t("superAdmin.tokens.monthly", "Monthly limits")}
         onClick={() => (open ? setOpen(false) : openList())}
         className={cn(
-          "inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl border bg-white px-3.5 text-[12px] font-medium text-ink-muted shadow-[0_4px_14px_rgba(41,123,85,0.08)] transition-colors hover:border-accent-violet-500/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-violet-500",
-          open ? "border-accent-violet-500" : "border-ink/10"
+          "glass-pill inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border-2 border-transparent pl-4 pr-3 text-[13px] font-medium text-ink transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-violet-500",
+          open && "border-[#CDEFDB]"
         )}
       >
         <CalendarDays size={14} aria-hidden="true" />
         <span>{t("superAdmin.tokens.monthly", "Monthly limits")}</span>
-        <span role="status" aria-label={t("superAdmin.tokens.selectedMonth", "Selected month")} aria-live="polite" className="border-l border-ink/15 pl-2 font-semibold text-accent-violet-700">
+        <span role="status" aria-label={t("superAdmin.tokens.selectedMonth", "Selected month")} aria-live="polite" className="border-l border-[#CDEFDB] pl-2 font-semibold text-ink">
           {selected?.label ?? "…"}
         </span>
-        <ChevronDown size={13} aria-hidden="true" className={cn("transition-transform duration-200", open && "rotate-180")} />
+        <span className="h-6 w-px shrink-0 bg-[#CDEFDB]" aria-hidden="true" />
+        <ChevronDown size={16} aria-hidden="true" className={cn("shrink-0 text-ink transition-transform", open && "rotate-180")} />
       </button>
       {present && (
         <Portal>
@@ -101,11 +102,11 @@ export function MonthSelector() {
             aria-hidden={!open}
             style={{ top: place.top, left: place.left, width: LIST_WIDTH }}
             className={cn(
-              "fixed z-50 origin-top-right rounded-[18px] border border-[#DCEBE2] bg-white p-3 shadow-glass-lg motion-reduce:animate-none",
+              "fixed z-50 origin-top-right rounded-2xl border border-white/10 bg-[#121614] p-3 shadow-[0_18px_44px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.08)] motion-reduce:animate-none",
               open ? "animate-dropdown-in" : "pointer-events-none animate-dropdown-out"
             )}
           >
-            <p className="px-1 pb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{t("superAdmin.tokens.selectMonth", "Select month")}</p>
+            <p className="px-1 pb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-white/55">{t("superAdmin.tokens.selectMonth", "Select month")}</p>
             <div role="listbox" aria-label={t("superAdmin.tokens.monthly", "Monthly limits")} className="grid grid-cols-3 gap-1.5">
               {months.map(({ value, label, short }, index) => {
                 const isSelected = value === selectedMonth;
@@ -123,13 +124,11 @@ export function MonthSelector() {
                     }}
                     style={{ animationDelay: `${index * 15 + 30}ms` }}
                     className={cn(
-                      "animate-dropdown-item flex h-10 items-center justify-center gap-1 rounded-xl border px-2 text-[12.5px] transition-colors motion-reduce:animate-none",
-                      isSelected
-                        ? "border-accent-violet-500 bg-accent-violet-500/10 font-semibold text-accent-violet-700"
-                        : "border-transparent text-[#345746] hover:bg-accent-violet-500/5"
+                      "animate-dropdown-item flex h-10 items-center justify-center gap-1 rounded-xl px-2 text-[13px] font-medium outline-none transition-colors motion-reduce:animate-none",
+                      isSelected ? "bg-white/15 text-white" : "text-white/80 hover:bg-white/10 hover:text-white focus-visible:bg-white/10"
                     )}
                   >
-                    {isSelected && <Check size={12} strokeWidth={3} aria-hidden="true" />}
+                    {isSelected && <Check size={12} strokeWidth={3} aria-hidden="true" className="text-[#4ADE80]" />}
                     {short}
                   </button>
                 );

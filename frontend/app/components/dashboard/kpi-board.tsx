@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, Minus, Move, Plus, Search, X } from "lucide-react";
+import { Check, Minus, Plus, Search, X } from "lucide-react";
 import type { BoardCatalog, DashboardLayout, DashboardZone } from "@/app/components/dashboard/kpi-catalog";
 import { cn } from "@/app/common/lib/utils";
 import { useMediaQuery } from "@/app/common/lib/use-media-query";
@@ -22,20 +22,51 @@ const snapPx = (k: SheetSnap): number => {
 
 /** Key of the empty drop slot shown while an item from the panel is dragged over the page. */
 const SLOT = "__slot__";
-const ZONES: DashboardZone[] = ["kpi", "widget"];
+/** A board is a KPI grid, a charts-and-tables area, or (on a phone) one mixed board where any card can sit between any others. */
+type BoardZone = DashboardZone | "all";
+const ZONES: BoardZone[] = ["kpi", "widget", "all"];
 const DRAG_THRESHOLD_PX = 6;
+// A finger picks a card up by pressing and holding it (a quick swipe still scrolls the page, as on a phone's home screen).
+const HOLD_MS = 240;
+const HOLD_SLOP_PX = 10; // moving more than this before the hold completes means "scroll", not "pick up"
 const GRID_SLACK_PX = 40;
 // A swap only starts once the pointer is well inside the card under it. With cards of different sizes this stops two
 // neighbours from trading places back and forth under a still pointer.
-const SWAP_INSET: Record<DashboardZone, number> = { kpi: 0.15, widget: 0.25 };
+const SWAP_INSET: Record<BoardZone, number> = { kpi: 0.15, widget: 0.25, all: 0.22 };
 
-const listOf = (layout: DashboardLayout, zone: DashboardZone): string[] => (zone === "kpi" ? layout.kpis : layout.widgets);
-const withList = (layout: DashboardLayout, zone: DashboardZone, list: string[]): DashboardLayout =>
-  zone === "kpi" ? { ...layout, kpis: list } : { ...layout, widgets: list };
+/** Every card on the page in one order. A saved `order` wins; cards it does not know yet follow (KPIs first, then charts), cards no longer on the page are dropped. */
+const orderOf = (layout: DashboardLayout): string[] => {
+  const onPage = new Set([...layout.kpis, ...layout.widgets]);
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const id of [...(layout.order ?? []), ...layout.kpis, ...layout.widgets]) {
+    if (onPage.has(id) && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  return out;
+};
+const listOf = (layout: DashboardLayout, zone: BoardZone): string[] => (zone === "all" ? orderOf(layout) : zone === "kpi" ? layout.kpis : layout.widgets);
+/** A new list for one kind of card, written back into the one order: its cards keep the places their kind already had; extra ones go last. */
+const mergeZone = (order: string[], zone: DashboardZone, list: string[], zoneOf: (id: string) => DashboardZone): string[] => {
+  const queue = [...list];
+  const out: string[] = [];
+  for (const id of order) {
+    if (zoneOf(id) !== zone) out.push(id);
+    else if (queue.length > 0) out.push(queue.shift() as string);
+  }
+  return [...out, ...queue];
+};
+const withList = (layout: DashboardLayout, zone: BoardZone, list: string[], zoneOf: (id: string) => DashboardZone): DashboardLayout => {
+  if (zone === "all") return { kpis: list.filter((id) => zoneOf(id) === "kpi"), widgets: list.filter((id) => zoneOf(id) === "widget"), order: list };
+  const next = zone === "kpi" ? { ...layout, kpis: list } : { ...layout, widgets: list };
+  return { ...next, order: mergeZone(orderOf(layout), zone, list, zoneOf) };
+};
 
 interface DragView {
   id: string;
-  zone: DashboardZone;
+  zone: BoardZone;
   source: "grid" | "panel";
   /** Index in that area's list (without the dragged item) where it would land; null = not over its area. */
   slot: number | null;
@@ -50,7 +81,7 @@ interface DragView {
 
 interface Session {
   id: string;
-  zone: DashboardZone;
+  zone: BoardZone;
   source: "grid" | "panel";
   pointerId: number;
   sx: number;
@@ -62,6 +93,9 @@ interface Session {
   oy: number;
   slot: number | null;
   overPanel: boolean;
+  /** A finger: the drag begins when the hold completes, not when it moves. */
+  touch: boolean;
+  timer: number;
 }
 
 interface KpiBoardProps {
@@ -123,17 +157,18 @@ export function KpiBoard({ catalog, layout, onChange, editing, dock, onClose, la
   const KPI_META = catalog.meta;
   const zoneOf = (id: string): DashboardZone => KPI_META[id]?.zone ?? "kpi";
 
-  const gridRefs = useRef<Record<DashboardZone, HTMLDivElement | null>>({ kpi: null, widget: null });
+  const gridRefs = useRef<Record<BoardZone, HTMLDivElement | null>>({ kpi: null, widget: null, all: null });
   const panelRef = useRef<HTMLElement>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
   const session = useRef<Session | null>(null);
-  const latest = useRef({ layout, onChange, editing, onClose, compact: false });
+  const latest = useRef({ layout, onChange, editing, onClose, compact: false, zoneOf });
   const prevPos = useRef(new Map<string, { x: number; y: number }>());
   const popTimer = useRef<number | undefined>(undefined);
+  const arm = useRef<(s: Session) => void>(() => undefined);
 
   // Keep the pointer handlers (attached once, below) reading current props.
   useLayoutEffect(() => {
-    latest.current = { layout, onChange, editing, onClose, compact };
+    latest.current = { layout, onChange, editing, onClose, compact, zoneOf };
   });
 
   // Staggered entrance only on first paint; later changes are animated by the FLIP pass below.
@@ -156,6 +191,49 @@ export function KpiBoard({ catalog, layout, onChange, editing, dock, onClose, la
     };
   }, [compact, editing, snap]);
 
+  // While a card is held on a phone, the page header folds away (and the sheet slides down, see dashboard.css) for room to move it; both come back on the drop.
+  // The scroll box grows upward as the header shrinks, so it gets the same amount of top padding: the cards stay exactly where they were under the finger.
+  const dragging = view !== null;
+  const roomTimer = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!dragging || !compact) return undefined;
+    const scroller = (gridRefs.current.all ?? gridRefs.current.kpi)?.closest<HTMLElement>(".dashboard-page") ?? null;
+    const header = scroller?.previousElementSibling;
+    if (!scroller || !(header instanceof HTMLElement) || header.tagName !== "HEADER") return undefined;
+    window.clearTimeout(roomTimer.current);
+    const h = header.offsetHeight;
+    const pad = parseFloat(getComputedStyle(scroller).paddingTop) || 0;
+    const move = "0.26s cubic-bezier(0.22, 0.8, 0.24, 1)";
+    header.style.overflow = "hidden";
+    header.style.height = `${h}px`;
+    header.style.transition = `height ${move}, padding ${move}, opacity 0.2s ease, border-width ${move}`;
+    scroller.style.transition = `padding-top ${move}`;
+    scroller.style.overflowAnchor = "none"; // the browser must not "correct" the scroll position for the padding we add
+    void header.offsetHeight; // commit the starting frame
+    header.style.height = "0px";
+    header.style.paddingTop = "0px";
+    header.style.paddingBottom = "0px";
+    header.style.borderBottomWidth = "0px";
+    header.style.opacity = "0";
+    scroller.style.paddingTop = `${pad + h}px`;
+    return () => {
+      header.style.height = `${h}px`;
+      header.style.paddingTop = "";
+      header.style.paddingBottom = "";
+      header.style.borderBottomWidth = "";
+      header.style.opacity = "";
+      scroller.style.paddingTop = `${pad}px`;
+      roomTimer.current = window.setTimeout(() => {
+        header.style.height = "";
+        header.style.overflow = "";
+        header.style.transition = "";
+        scroller.style.paddingTop = "";
+        scroller.style.transition = "";
+        scroller.style.overflowAnchor = "";
+      }, 320);
+    };
+  }, [dragging, compact]);
+
   // Mount the panel when editing starts; unmount it once the dock has finished closing.
   if (editing && !shown) setShown(true);
   useEffect(() => {
@@ -165,7 +243,7 @@ export function KpiBoard({ catalog, layout, onChange, editing, dock, onClose, la
   }, [editing]);
 
   // One area's list as drawn: while dragging, the dragged item (or an empty slot for a new one) sits at its tentative index.
-  const displayOf = (zone: DashboardZone): string[] => {
+  const displayOf = (zone: BoardZone): string[] => {
     const list = listOf(layout, zone);
     if (view && view.zone === zone && view.slot !== null) {
       const rest = list.filter((i) => i !== view.id);
@@ -204,7 +282,20 @@ export function KpiBoard({ catalog, layout, onChange, editing, dock, onClose, la
     let raf = 0;
     let vy = 0; // auto-scroll speed in px per frame while the pointer is near the top or bottom edge of what is visible
 
+    // The hold of a finger is complete: the card lifts under it.
+    arm.current = (s) => {
+      if (session.current !== s || s.started) return;
+      s.started = true;
+      s.slot = listOf(latest.current.layout, s.zone).indexOf(s.id);
+      ptr.x = s.sx;
+      ptr.y = s.sy;
+      document.body.classList.add("kpi-dragging");
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate(10);
+      setView({ id: s.id, zone: s.zone, source: s.source, slot: s.slot, w: s.w, h: s.h, x: s.sx, y: s.sy, ox: s.ox, oy: s.oy, overPanel: false });
+    };
+
     const endDrag = () => {
+      if (session.current) window.clearTimeout(session.current.timer);
       session.current = null;
       vy = 0;
       if (raf) cancelAnimationFrame(raf);
@@ -277,6 +368,11 @@ export function KpiBoard({ catalog, layout, onChange, editing, dock, onClose, la
     const onMove = (ev: PointerEvent) => {
       const s = session.current;
       if (!s || ev.pointerId !== s.pointerId) return;
+      if (s.touch && !s.started) {
+        // Still waiting for the hold: a finger that travels is scrolling the page, so let it.
+        if (Math.hypot(ev.clientX - s.sx, ev.clientY - s.sy) > HOLD_SLOP_PX) endDrag();
+        return;
+      }
       if (!s.started) {
         if (Math.hypot(ev.clientX - s.sx, ev.clientY - s.sy) < DRAG_THRESHOLD_PX) return;
         s.started = true;
@@ -307,13 +403,13 @@ export function KpiBoard({ catalog, layout, onChange, editing, dock, onClose, la
       const s = session.current;
       if (!s || ev.pointerId !== s.pointerId) return;
       const started = s.started;
-      endDrag();
+      endDrag(); // a tap (or a hold that never completed) just ends here
       if (!started) return;
 
       const { layout: current, onChange: commit } = latest.current;
       const currentList = listOf(current, s.zone);
       if (s.overPanel) {
-        commit(withList(current, s.zone, currentList.filter((i) => i !== s.id)));
+        commit(withList(current, s.zone, currentList.filter((i) => i !== s.id), latest.current.zoneOf));
         setView(null);
         return;
       }
@@ -335,11 +431,11 @@ export function KpiBoard({ catalog, layout, onChange, editing, dock, onClose, la
         ghost.style.height = `${r.height}px`;
         ghost.style.transform = `translate3d(${r.left}px, ${r.top}px, 0)`;
         window.setTimeout(() => {
-          if (changed) commit(withList(latest.current.layout, s.zone, nextList));
+          if (changed) commit(withList(latest.current.layout, s.zone, nextList, latest.current.zoneOf));
           setView(null);
         }, 230);
       } else {
-        if (changed) commit(withList(current, s.zone, nextList));
+        if (changed) commit(withList(current, s.zone, nextList, latest.current.zoneOf));
         setView(null);
       }
     };
@@ -356,11 +452,21 @@ export function KpiBoard({ catalog, layout, onChange, editing, dock, onClose, la
       else if (latest.current.editing) latest.current.onClose();
     };
 
+    const holdScroll = (ev: TouchEvent) => {
+      if (session.current?.started && ev.cancelable) ev.preventDefault();
+    };
+    const holdMenu = (ev: Event) => {
+      if (session.current) ev.preventDefault();
+    };
+    window.addEventListener("touchmove", holdScroll, { passive: false });
+    window.addEventListener("contextmenu", holdMenu);
     window.addEventListener("pointermove", onMove, { passive: false });
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", cancel);
     window.addEventListener("keydown", onKey);
     return () => {
+      window.removeEventListener("touchmove", holdScroll);
+      window.removeEventListener("contextmenu", holdMenu);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", cancel);
@@ -371,7 +477,8 @@ export function KpiBoard({ catalog, layout, onChange, editing, dock, onClose, la
 
   const press = (e: ReactPointerEvent<HTMLElement>, id: string, source: "grid" | "panel") => {
     if ((e.pointerType === "mouse" && e.button !== 0) || session.current) return;
-    const zone = zoneOf(id);
+    const kind = zoneOf(id);
+    const zone: BoardZone = "all"; // one board for every card: any card can go between any others
     const rect = (e.currentTarget.closest<HTMLElement>("[data-kpi-item]") ?? e.currentTarget).getBoundingClientRect();
     let w = rect.width;
     let h = rect.height;
@@ -379,13 +486,17 @@ export function KpiBoard({ catalog, layout, onChange, editing, dock, onClose, la
     let oy = e.clientY - rect.top;
     if (source === "panel") {
       // A preview is a scaled-down card: the ghost grows to the size of the real items, centred under the pointer.
-      const first = gridRefs.current[zone]?.querySelector<HTMLElement>("[data-kpi-item]");
-      w = Math.min(first?.offsetWidth ?? (zone === "kpi" ? 210 : 440), zone === "kpi" ? 280 : 520);
-      h = first?.offsetHeight ?? (zone === "kpi" ? 168 : 320);
+      const first = gridRefs.current[zone]?.querySelector<HTMLElement>(`[data-kpi-item][data-kind="${kind}"]`);
+      w = Math.min(first?.offsetWidth ?? (kind === "kpi" ? 210 : 440), kind === "kpi" ? 280 : 520);
+      h = first?.offsetHeight ?? (kind === "kpi" ? 168 : 320);
       ox = w / 2;
       oy = h / 2;
     }
-    session.current = { id, zone, source, pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, started: false, w, h, ox, oy, slot: null, overPanel: false };
+    // Only on a phone: a tablet or laptop keeps the instant drag (its cards do not scroll the page under a finger).
+    const touch = e.pointerType === "touch" && latest.current.compact;
+    const next: Session = { id, zone, source, pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, started: false, w, h, ox, oy, slot: null, overPanel: false, touch, timer: 0 };
+    if (touch) next.timer = window.setTimeout(() => arm.current(next), HOLD_MS);
+    session.current = next;
   };
 
   // Dragging the sheet's handle (or its title) resizes it live, then it settles on the nearest rest height; a flick carries it further.
@@ -453,7 +564,7 @@ export function KpiBoard({ catalog, layout, onChange, editing, dock, onClose, la
     const zone = zoneOf(id);
     const list = listOf(layout, zone);
     if (list.includes(id)) return;
-    onChange(withList(layout, zone, [...list, id]));
+    onChange(withList(layout, zone, [...list, id], zoneOf));
     setPopId(id);
     window.clearTimeout(popTimer.current);
     popTimer.current = window.setTimeout(() => setPopId(null), 700);
@@ -461,19 +572,16 @@ export function KpiBoard({ catalog, layout, onChange, editing, dock, onClose, la
 
   const remove = (id: string) => {
     const zone = zoneOf(id);
-    onChange(withList(layout, zone, listOf(layout, zone).filter((i) => i !== id)));
+    onChange(withList(layout, zone, listOf(layout, zone).filter((i) => i !== id), zoneOf));
   };
 
-  /** Moves a card one place earlier or later (the move handle's arrow keys). */
-  const nudge = (id: string, step: -1 | 1) => {
-    const zone = zoneOf(id);
-    const list = [...listOf(layout, zone)];
-    const i = list.indexOf(id);
-    const j = i + step;
-    if (i < 0 || j < 0 || j >= list.length) return;
-    [list[i], list[j]] = [list[j], list[i]];
-    onChange(withList(layout, zone, list));
-  };
+  /** KPI card or chart/table; the empty slot of a card dragged in from the panel counts as that card's kind. */
+  const kindOf = (key: string): DashboardZone => (key === SLOT ? (view ? zoneOf(view.id) : "kpi") : zoneOf(key));
+
+  // A board whose charts and tables have a size of their own (the Dashboard) keeps every card at that size on a wide screen, wherever it is placed.
+  const fixedSizes = catalog.items.some((m) => m.size);
+  const sizeStyle = (m: { basisPct?: number; size?: { w: number; h: number } } | undefined): CSSProperties =>
+    ({ "--w": m?.basisPct ?? 33, ...(m?.size ? { "--fw": `${m.size.w}px`, "--fh": `${m.size.h}px` } : {}) }) as CSSProperties;
 
   const isAdded = (id: string) => listOf(layout, zoneOf(id)).includes(id);
 
@@ -622,7 +730,7 @@ export function KpiBoard({ catalog, layout, onChange, editing, dock, onClose, la
               </div>
 
               <p className="kpi-panel-foot">
-                {compact ? t("sadash.kpiPanel.subTouch", "Tap Add to show a KPI on the page, or Remove to take it off.") : t("sadash.kpiPanel.sub", "Drag a KPI onto the page, or tap +.")}
+                {compact ? t("sadash.kpiPanel.subTouch", "Tap Add or Remove. Press and hold a card on the page to move it.") : t("sadash.kpiPanel.sub", "Drag a KPI onto the page, or tap +.")}
               </p>
             </div>
           </aside>,
@@ -649,7 +757,7 @@ export function KpiBoard({ catalog, layout, onChange, editing, dock, onClose, la
 
   return (
     <>
-      {ZONES.map((zone) => {
+      {(["all"] as BoardZone[]).map((zone) => {
         const display = displayOf(zone);
         // The charts-and-tables area is simply absent when it is empty, unless the panel is open and it needs a drop target.
         if (zone === "widget" && display.length === 0 && !editing) return null;
@@ -659,62 +767,47 @@ export function KpiBoard({ catalog, layout, onChange, editing, dock, onClose, la
             ref={(el) => {
               gridRefs.current[zone] = el;
             }}
-            className={cn("kpi-board", zone === "kpi" ? "kpi-grid" : "widget-board", intro && "is-intro", editing && "is-editing")}
+            className={cn("kpi-board", zone === "kpi" ? "kpi-grid" : zone === "widget" ? "widget-board" : "kpi-mixed", fixedSizes && "is-fixed", intro && "is-intro", editing && "is-editing")}
           >
             {display.length === 0 && (
               <div className="kpi-empty">
-                <p>{zone === "kpi" ? t("sadash.kpiBoard.empty", "No KPIs on this page.") : t("sadash.kpiBoard.emptyWidgets", "No charts or tables on this page.")}</p>
+                <p>{zone !== "widget" ? t("sadash.kpiBoard.empty", "No KPIs on this page.") : t("sadash.kpiBoard.emptyWidgets", "No charts or tables on this page.")}</p>
                 <small>
                   {editing
-                    ? zone === "kpi"
+                    ? zone !== "widget"
                       ? t("sadash.kpiBoard.emptyEditing", "Drag a KPI here from the panel.")
                       : t("sadash.kpiBoard.emptyWidgetsEditing", "Drag a chart or table here from the panel.")
                     : t("sadash.kpiBoard.emptyHint", "Click Add KPI to bring some back.")}
                 </small>
               </div>
             )}
-            {display.map((key) => {
+            {display.flatMap((key, idx) => {
+              // A row never mixes small cards with charts: wherever the kind changes, a new row starts.
+              const startsRow = idx > 0 && kindOf(key) !== kindOf(display[idx - 1]);
+              const place = (node: ReactNode): ReactNode[] => (startsRow ? [<span key={`row-${key}`} className="kpi-break" aria-hidden="true" />, node] : [node]);
               if (key === SLOT) {
-                return (
-                  <div key={SLOT} data-kpi-item={SLOT} className="kpi-item">
+                const slotKind = kindOf(SLOT);
+                const slotStyle = slotKind === "widget" && view ? sizeStyle(KPI_META[view.id]) : undefined;
+                return place(
+                  <div key={SLOT} data-kpi-item={SLOT} data-kind={slotKind} style={slotStyle} className="kpi-item">
                     <div className="kpi-slot" />
                   </div>
                 );
               }
               const meta = KPI_META[key];
               const isSlot = view?.source === "grid" && view.id === key;
-              const style = zone === "widget" ? ({ "--w": meta?.basisPct ?? 33 } as CSSProperties) : undefined;
-              return (
+              const style = meta?.zone === "widget" ? sizeStyle(meta) : undefined;
+              return place(
                 <div
                   key={key}
                   data-kpi-item={key}
                   data-wide={meta?.fullWhenNarrow ? "true" : undefined}
+                  data-kind={meta?.zone}
                   style={style}
                   className={cn("kpi-item", isSlot && "is-slot", popId === key && "kpi-pop")}
-                  onPointerDown={editing ? (e) => { if (!(compact && e.pointerType === "touch")) press(e, key, "grid"); } : undefined}
+                  onPointerDown={editing ? (e) => press(e, key, "grid") : undefined}
                 >
                   {renderCard(key, "grid")}
-                  {editing && compact && (
-                    // The move handle: on a phone this is where a finger picks a card up (the card itself scrolls the page). It stays mounted
-                    // while it is dragged, so the browser keeps sending the finger's movements.
-                    <button
-                      type="button"
-                      className="kpi-handle"
-                      aria-label={`${t("sadash.kpiPanel.move", "Drag to move")} ${labelOf(key)}`}
-                      onPointerDown={(e) => {
-                        e.stopPropagation();
-                        press(e, key, "grid");
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "ArrowLeft" || e.key === "ArrowUp") nudge(key, -1);
-                        else if (e.key === "ArrowRight" || e.key === "ArrowDown") nudge(key, 1);
-                        else return;
-                        e.preventDefault();
-                      }}
-                    >
-                      <Move size={15} strokeWidth={2.4} />
-                    </button>
-                  )}
                   {editing && !isSlot && (
                     <button
                       type="button"

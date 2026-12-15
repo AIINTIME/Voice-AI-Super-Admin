@@ -86,7 +86,7 @@ export function TenantPicker({ tenants, value, onChange, label, bare }: { tenant
           id={listId}
           role="listbox"
           aria-label={label}
-          className="scrollbar-thin absolute right-0 top-[calc(100%+8px)] z-50 max-h-[420px] w-[380px] max-w-[calc(100vw-48px)] overflow-y-auto rounded-2xl border border-white/80 bg-white p-2 shadow-[0_18px_44px_rgba(20,60,40,0.22)]"
+          className="scrollbar-thin absolute right-0 top-[calc(100%+8px)] z-50 max-h-[420px] w-[380px] max-w-[calc(100vw-48px)] overflow-y-auto rounded-2xl border border-white/10 bg-[#121614] p-1.5 shadow-[0_18px_44px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.08)]"
         >
           {tenants.map((x, i) => {
             const selected = x.id === value;
@@ -97,21 +97,21 @@ export function TenantPicker({ tenants, value, onChange, label, bare }: { tenant
                 aria-selected={selected}
                 onMouseEnter={() => setActive(i)}
                 onClick={() => pick(x.id)}
-                className={cn("flex cursor-pointer items-start gap-3 rounded-xl px-3 py-2.5", i === active ? "bg-[#EAF6EF]" : "bg-transparent", selected && "ring-1 ring-[#1E9E5A]/40")}
+                className={cn("flex cursor-pointer items-start gap-3 rounded-xl px-3 py-2.5", selected ? "bg-white/15" : i === active ? "bg-white/10" : "bg-transparent")}
               >
                 <Avatar tenant={x} size={38} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="truncate text-[14.5px] font-semibold text-ink">{x.name}</span>
+                    <span className="truncate text-[14.5px] font-semibold text-white">{x.name}</span>
                     <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", x.status === "Active" ? "bg-[#CDEFDB] text-[#1B7A47]" : "bg-[#FDEFC9] text-[#9A6A00]")}>{x.status}</span>
                   </div>
-                  <p className="truncate text-[12.5px] text-ink-muted">{x.domain}</p>
-                  <p className="mt-0.5 truncate text-[12.5px] text-ink-muted">
+                  <p className="truncate text-[12.5px] text-white/60">{x.domain}</p>
+                  <p className="mt-0.5 truncate text-[12.5px] text-white/60">
                     {x.plan} Plan · {x.industry} · {x.region}
                   </p>
-                  <p className="text-[12.5px] text-ink-muted">Since {x.since}</p>
+                  <p className="text-[12.5px] text-white/60">Since {x.since}</p>
                 </div>
-                {selected && <Check size={17} className="mt-1 shrink-0 text-[#1E9E5A]" aria-hidden="true" />}
+                {selected && <Check size={17} className="mt-1 shrink-0 text-[#4ADE80]" aria-hidden="true" />}
               </li>
             );
           })}

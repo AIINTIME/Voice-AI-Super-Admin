@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, Search } from "lucide-react";
 import { cn } from "@/app/common/lib/utils";
+import { FilterSelect } from "@/app/components/founder/ui";
 
 /** An on/off switch. Reads as a switch to screen readers; the whole control is the button. */
 export function ToggleSwitch({
@@ -251,7 +252,7 @@ export function LimitControl({
   );
 }
 
-/** A labelled dropdown in the Super Admin glass style, for the filter bar and the ticket panel. */
+/** A dropdown for a form or a filter bar. It is the app's one dropdown (FilterSelect), at the size of a form field and the width of its row. */
 export function FieldSelect({
   value,
   options,
@@ -265,23 +266,7 @@ export function FieldSelect({
   label: string;
   className?: string;
 }) {
-  return (
-    <span className={cn("relative block", className)}>
-      <select
-        value={value}
-        aria-label={label}
-        onChange={(e) => onChange(e.target.value)}
-        className="glass-pill h-10 w-full cursor-pointer appearance-none rounded-xl pl-3 pr-9 text-[13px] font-medium text-ink outline-none transition-shadow focus-visible:border-accent-violet-500 focus-visible:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown size={14} aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted" />
-    </span>
-  );
+  return <FilterSelect value={value} options={options} onChange={onChange} label={label} field fixedWidth="w-full" rootClassName={cn("w-full", className)} />;
 }
 
 export function SearchField({ value, onChange, placeholder, className }: { value: string; onChange: (next: string) => void; placeholder: string; className?: string }) {
@@ -315,7 +300,7 @@ const TONE: Record<"success" | "warning" | "danger" | "neutral" | "info", string
 
 export type Tone = keyof typeof TONE;
 
-/** A small pill that is also a dropdown: the colour shows the current value. Used to set a ticket's status in place. */
+/** A small pill that is also a dropdown: the colour shows the current value. Used to set a ticket's status in place. It is the same dropdown as the rest of the app, tinted. */
 export function ToneSelect({
   value,
   options,
@@ -331,24 +316,8 @@ export function ToneSelect({
   label: string;
 }) {
   return (
-    <span className="relative inline-block">
-      <select
-        value={value}
-        aria-label={label}
-        onChange={(e) => onChange(e.target.value)}
-        onClick={(e) => e.stopPropagation()}
-        className={cn(
-          "cursor-pointer appearance-none rounded-full border border-transparent py-1 pl-3 pr-7 text-xs font-medium outline-none transition-shadow focus-visible:border-accent-violet-500 focus-visible:shadow-[0_0_0_3px_rgba(41,123,85,0.15)]",
-          TONE[tone]
-        )}
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown size={13} aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 opacity-70" />
+    <span onClick={(e) => e.stopPropagation()}>
+      <FilterSelect value={value} options={options} onChange={onChange} label={label} toneClass={cn("border-transparent", TONE[tone])} className="!h-8 !pl-3 !pr-2 !text-xs" />
     </span>
   );
 }

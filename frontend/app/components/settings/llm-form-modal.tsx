@@ -572,7 +572,7 @@ export function LlmFormModal({
                                           value={own}
                                           onChange={(next) => (next === ADD_URL ? setRow(row.key, { typingUrl: true, url: "" }) : setRow(row.key, { url: next }))}
                                           options={[...options.map((u) => ({ value: u, label: u })), { value: ADD_URL, label: t("superAdmin.llms.form.addUrl", "Add new URL...") }]}
-                                          className="w-full max-sm:[&_select]:h-12 max-sm:[&_select]:text-[17px]"
+                                          className="w-full"
                                         />
                                       ) : (
                                         <div className="flex items-center gap-2">

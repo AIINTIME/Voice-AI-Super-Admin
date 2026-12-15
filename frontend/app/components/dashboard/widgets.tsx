@@ -6,6 +6,7 @@ import { ArrowRight, CircleCheck } from "lucide-react";
 import { DashIcon } from "@/app/components/dashboard/dash-icon";
 import { smoothPath, type Point } from "@/app/components/dashboard/smooth-path";
 import { Modal } from "@/app/components/modal";
+import { FilterSelect } from "@/app/components/founder/ui";
 import { cn } from "@/app/common/lib/utils";
 
 // Charts and small helpers shared by the Super Admin Dashboard widgets. The drawing code is the same as the Hi and Hello
@@ -71,15 +72,20 @@ export function CardHead({ icon, title, sub, children }: { icon?: ReactNode; tit
 
 const AXIS_LABEL_MIN_PX = 62; // horizontal room one x-axis label needs before neighbours would touch
 const DOTS_MAX_POINTS = 24; // beyond this the per-point dots turn the lines into a blur — hover shows one
+const NARROW_CHART_PX = 560; // a chart narrower than this (a phone) scrolls sideways instead of squeezing its points together
+const POINT_MIN_PX = 54; // on a narrow chart every point keeps at least this much room, so labels and dots never touch
+const PLOT_PAD = { l: 22, r: 22 }; // room inside the plot for the first and last dot and their date labels
 
-export function TrendChart({ data, ariaLabel }: { data: TrendChartData; ariaLabel: string }) {
+export function TrendChart({ data, ariaLabel, scrollHint }: { data: TrendChartData; ariaLabel: string; scrollHint?: string }) {
   const uid = useId(); // gradient ids must be unique: a preview of this chart can be on screen at the same time as the real one
   const { labels, series, yMax, yTicks } = data;
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const [hover, setHover] = useState<number | null>(null);
+  const [scrollX, setScrollX] = useState(0);
 
   // The chart is drawn at the real pixel size of its area, so it fills the card at any width.
   const areaRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 640, h: 300 });
   useEffect(() => {
     const el = areaRef.current;
@@ -92,22 +98,36 @@ export function TrendChart({ data, ariaLabel }: { data: TrendChartData; ariaLabe
     return () => ro.disconnect();
   }, []);
   const { w: W, h: H } = size;
+
   // Margins follow the content: the left one fits the widest Y tick ("4" needs far less than "1.2L"), and the bottom one only
   // keeps a second line when the labels have a weekday under the date (weekly and monthly charts have one line).
   const tickChars = Math.max(1, ...yTicks.map((tick) => formatAxisTick(tick).length));
   const hasWeekday = labels.some((l) => l.weekday);
-  const m = { l: Math.max(28, 18 + tickChars * 7), r: 18, t: 12, b: hasWeekday ? 46 : 32 };
-  const iw = W - m.l - m.r;
+  const n = labels.length;
+  const axisW = Math.max(28, 18 + tickChars * 7); // the fixed Y axis column
+  const viewW = W - axisW; // what the plot can show at once
+  // A narrow chart with many points gets a plot wider than its box and scrolls sideways; the Y axis stays put.
+  const needW = PLOT_PAD.l + PLOT_PAD.r + (n - 1) * POINT_MIN_PX;
+  const scrollable = W < NARROW_CHART_PX && needW > viewW;
+  const plotW = scrollable ? needW : viewW;
+  const m = { t: 12, b: (hasWeekday ? 46 : 32) + (scrollable ? 4 : 0) };
+  const iw = plotW - PLOT_PAD.l - PLOT_PAD.r;
   const ih = H - m.t - m.b;
-  const x = (i: number) => m.l + (i / (labels.length - 1)) * iw;
+  const x = (i: number) => PLOT_PAD.l + (i / (n - 1)) * iw;
   const y = (v: number) => m.t + (1 - v / yMax) * ih;
-  const stepPx = iw / (labels.length - 1);
+  const stepPx = iw / (n - 1);
 
-  // Thin the x-axis to what physically fits so long ranges (weeks/months of data) never overlap.
-  const labelEvery = Math.max(1, Math.ceil(AXIS_LABEL_MIN_PX / stepPx));
+  // Thin the x-axis to what physically fits so long ranges never overlap (a scrolling chart has room for every label).
+  const labelEvery = scrollable ? 1 : Math.max(1, Math.ceil(AXIS_LABEL_MIN_PX / stepPx));
   const showLabel = (i: number) => i % labelEvery === 0;
-  const showDots = labels.length <= DOTS_MAX_POINTS;
-  const lineWidth = labels.length > 60 ? 2 : 2.6;
+  const showDots = n <= (scrollable ? 60 : DOTS_MAX_POINTS);
+  const lineWidth = n > 60 ? 2 : 2.6;
+
+  // Open at the newest data (the right-hand end); older points are a swipe away.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el && scrollable) el.scrollLeft = el.scrollWidth;
+  }, [scrollable, plotW]);
 
   const toggle = (key: string) =>
     setHidden((prev) => {
@@ -122,80 +142,99 @@ export function TrendChart({ data, ariaLabel }: { data: TrendChartData; ariaLabe
   return (
     <div className="chart-wrap">
       <div className="chart-area" ref={areaRef}>
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="line-chart" role="img" aria-label={ariaLabel}>
-          <defs>
-            {series.map((s) => (
-              <linearGradient key={s.key} id={`${uid}-area-${s.key}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={s.color} stopOpacity="0.34" />
-                <stop offset="100%" stopColor={s.color} stopOpacity="0.02" />
-              </linearGradient>
-            ))}
-          </defs>
+        {/* Y axis: its own column, so it stays in view while the plot scrolls. */}
+        <svg className="chart-yaxis" width={axisW} height={H} aria-hidden="true">
           {yTicks.map((tick) => (
-            <g key={tick}>
-              <line x1={m.l} x2={W - m.r} y1={y(tick)} y2={y(tick)} stroke="rgba(86,137,115,0.22)" strokeDasharray={tick === 0 ? "0" : "3 5"} />
-              <text x={m.l - 10} y={y(tick) + 4} textAnchor="end" className="axis-text">
-                {formatAxisTick(tick)}
-              </text>
-            </g>
-          ))}
-          {labels.map(
-            (l, i) =>
-              showLabel(i) && (
-                <text key={i} x={x(i)} y={H - m.b + 22} textAnchor="middle" className="axis-text">
-                  <tspan x={x(i)}>{l.day}</tspan>
-                  {l.weekday && (
-                    <tspan x={x(i)} dy="14">
-                      {l.weekday}
-                    </tspan>
-                  )}
-                </text>
-              )
-          )}
-          {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={m.t} y2={m.t + ih} stroke="rgba(40,134,91,0.45)" strokeDasharray="3 3" />}
-          <g className="series-wipe">
-            {visible.map((s) => {
-              const pts: Point[] = s.values.map((v, i) => [x(i), y(v)]);
-              const line = smoothPath(pts);
-              return (
-                <g key={s.key}>
-                  <path d={`${line} L${x(labels.length - 1)},${y(0)} L${x(0)},${y(0)} Z`} fill={`url(#${uid}-area-${s.key})`} />
-                  <path d={line} fill="none" stroke={s.color} strokeWidth={lineWidth} strokeLinecap="round" strokeLinejoin="round" />
-                  {pts.map(([px, py], i) =>
-                    showDots || hover === i ? <circle key={i} cx={px} cy={py} r={hover === i ? 6 : 4.5} fill={s.color} stroke="#fff" strokeWidth="2" className="dot" /> : null
-                  )}
-                </g>
-              );
-            })}
-          </g>
-          {labels.map((_, i) => (
-            <rect
-              key={i}
-              x={x(i) - stepPx / 2}
-              y={m.t}
-              width={stepPx}
-              height={ih}
-              fill="transparent"
-              onMouseEnter={() => setHover(i)}
-              onMouseLeave={() => setHover(null)}
-              onTouchStart={() => setHover(i)}
-            />
+            <text key={tick} x={axisW - 10} y={y(tick) + 4} textAnchor="end" className="axis-text">
+              {formatAxisTick(tick)}
+            </text>
           ))}
         </svg>
+        <div
+          className={cn("chart-scroll scrollbar-thin", scrollable && "is-scrollable")}
+          ref={scrollRef}
+          style={{ left: axisW }}
+          onScroll={(e) => {
+            setScrollX(e.currentTarget.scrollLeft);
+            setHover(null);
+          }}
+          {...(scrollable ? { role: "region", tabIndex: 0, "aria-label": ariaLabel } : {})}
+        >
+          <div className="chart-plot" style={{ width: plotW, height: H }}>
+            <svg width={plotW} height={H} viewBox={`0 0 ${plotW} ${H}`} className="line-chart" role={scrollable ? undefined : "img"} aria-label={scrollable ? undefined : ariaLabel} aria-hidden={scrollable ? true : undefined}>
+              <defs>
+                {series.map((s) => (
+                  <linearGradient key={s.key} id={`${uid}-area-${s.key}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={s.color} stopOpacity="0.34" />
+                    <stop offset="100%" stopColor={s.color} stopOpacity="0.02" />
+                  </linearGradient>
+                ))}
+              </defs>
+              {yTicks.map((tick) => (
+                <line key={tick} x1={0} x2={plotW} y1={y(tick)} y2={y(tick)} stroke="rgba(86,137,115,0.22)" strokeDasharray={tick === 0 ? "0" : "3 5"} />
+              ))}
+              {labels.map(
+                (l, i) =>
+                  showLabel(i) && (
+                    <text key={i} x={x(i)} y={H - m.b + 22} textAnchor="middle" className="axis-text">
+                      <tspan x={x(i)}>{l.day}</tspan>
+                      {l.weekday && (
+                        <tspan x={x(i)} dy="14">
+                          {l.weekday}
+                        </tspan>
+                      )}
+                    </text>
+                  )
+              )}
+              {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={m.t} y2={m.t + ih} stroke="rgba(40,134,91,0.45)" strokeDasharray="3 3" />}
+              <g className="series-wipe">
+                {visible.map((s) => {
+                  const pts: Point[] = s.values.map((v, i) => [x(i), y(v)]);
+                  const line = smoothPath(pts);
+                  return (
+                    <g key={s.key}>
+                      <path d={`${line} L${x(n - 1)},${y(0)} L${x(0)},${y(0)} Z`} fill={`url(#${uid}-area-${s.key})`} />
+                      <path d={line} fill="none" stroke={s.color} strokeWidth={lineWidth} strokeLinecap="round" strokeLinejoin="round" />
+                      {pts.map(([px, py], i) =>
+                        showDots || hover === i ? <circle key={i} cx={px} cy={py} r={hover === i ? 6 : 4.5} fill={s.color} stroke="#fff" strokeWidth="2" className="dot" /> : null
+                      )}
+                    </g>
+                  );
+                })}
+              </g>
+              {labels.map((_, i) => (
+                <rect
+                  key={i}
+                  x={x(i) - stepPx / 2}
+                  y={m.t}
+                  width={stepPx}
+                  height={ih}
+                  fill="transparent"
+                  onMouseEnter={() => setHover(i)}
+                  onMouseLeave={() => setHover(null)}
+                  onClick={() => setHover(i)}
+                />
+              ))}
+            </svg>
 
-        {hover !== null && (
-          <div className="chart-tip" style={{ left: `clamp(86px, ${Math.min(80, Math.max(20, (x(hover) / W) * 100))}%, calc(100% - 86px))` }}>
-            <strong>{labels[hover].full ?? `${labels[hover].day} · ${labels[hover].weekday}`}</strong>
-            {visible.map((s) => (
-              <div key={s.key}>
-                <i style={{ background: s.color }} />
-                <span>{s.label}</span>
-                <b>{formatCount(s.values[hover])}</b>
+            {hover !== null && (
+              // Inside the scrolling plot, so it stays beside its point; kept inside the part that is on screen.
+              <div className="chart-tip" style={{ left: Math.min(Math.max(x(hover), scrollX + 86), Math.max(scrollX + 86, scrollX + viewW - 86)) }}>
+                <strong>{labels[hover].full ?? `${labels[hover].day} · ${labels[hover].weekday}`}</strong>
+                {visible.map((s) => (
+                  <div key={s.key}>
+                    <i style={{ background: s.color }} />
+                    <span>{s.label}</span>
+                    <b>{formatCount(s.values[hover])}</b>
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
           </div>
-        )}
+        </div>
       </div>
+
+      {scrollable && scrollHint && <p className="chart-hint">{scrollHint}</p>}
 
       <div className="legend">
         {series.map((s) => (
@@ -330,10 +369,18 @@ export function TopTenants({ items, t }: { items: TenantRank[] | null; t: TFn })
     <div className="card card-pad lift tenants-card">
       <div className="card-head">
         <h2 className="card-title">{t("sadash.top.title", "Tenants by Ticket Volume")}</h2>
-        <select className="select select-sm" value={metric} onChange={(e) => setMetric(e.target.value as "tickets" | "open")} aria-label={t("sadash.top.title", "Tenants by Ticket Volume")}>
-          <option value="tickets">{t("sadash.top.raised", "Tickets Raised")}</option>
-          <option value="open">{t("sadash.top.open", "Still Open")}</option>
-        </select>
+        {/* The same pill dropdown as every other filter in the app, a little smaller to suit a card header. */}
+        <FilterSelect
+          label={t("sadash.top.title", "Tenants by Ticket Volume")}
+          value={metric}
+          onChange={(v) => setMetric(v as "tickets" | "open")}
+          options={[
+            { value: "tickets", label: t("sadash.top.raised", "Tickets Raised") },
+            { value: "open", label: t("sadash.top.open", "Still Open") },
+          ]}
+          className="!h-9 !pl-3.5 !pr-2.5 !text-[13px]"
+          rootClassName="shrink-0"
+        />
       </div>
       {items === null ? (
         <p className="px-1 py-4 text-[13px] text-ink-muted">{t("common.loading", "Loading…")}</p>

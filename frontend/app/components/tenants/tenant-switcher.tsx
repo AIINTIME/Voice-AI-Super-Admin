@@ -97,8 +97,8 @@ export function TenantSwitcher({
     <div ref={boxRef} className="relative min-w-0 flex-1">
       <div
         className={cn(
-          "flex min-h-[52px] w-full flex-wrap items-center max-sm:flex-nowrap rounded-2xl border bg-white/75 shadow-[0_6px_18px_rgba(41,123,85,0.1)] backdrop-blur-xl transition-shadow focus-within:shadow-neu-raised hover:shadow-neu-raised",
-          open ? "border-accent-violet-500" : "border-accent-violet-500/35"
+          "flex min-h-[52px] w-full flex-wrap items-center max-sm:flex-nowrap glass-pill rounded-full border-2 transition-shadow focus-within:shadow-neu-raised hover:shadow-neu-raised",
+          open ? "border-[#CDEFDB]" : "border-transparent"
         )}
       >
         <button
@@ -108,7 +108,7 @@ export function TenantSwitcher({
           aria-label={label}
           disabled={empty}
           onClick={() => setOpen((o) => !o)}
-          className="ts-pick flex min-h-[52px] min-w-0 flex-1 basis-[10rem] items-center gap-3 rounded-2xl px-2.5 py-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-violet-500 disabled:cursor-default"
+          className="ts-pick flex min-h-[52px] min-w-0 flex-1 basis-[10rem] items-center gap-3 rounded-full pl-3 pr-2.5 py-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-violet-500 disabled:cursor-default"
         >
           {selected ? (
             <>
@@ -122,13 +122,12 @@ export function TenantSwitcher({
           ) : (
             <span className="flex-1 text-[13.5px] text-ink-muted">{placeholder}</span>
           )}
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white bg-white/80 text-[#345746]">
-            <ChevronDown size={15} className={cn("transition-transform duration-200", open && "rotate-180")} />
-          </span>
+          <span className="h-6 w-px shrink-0 bg-[#CDEFDB]" aria-hidden="true" />
+          <ChevronDown size={16} className={cn("shrink-0 text-ink transition-transform duration-200", open && "rotate-180")} />
         </button>
         {selected?.status && (
           // Only shows the status. Tenant status is changed on the Manage Tenants page.
-          <div className="flex shrink-0 items-center border-l border-accent-violet-500/15 px-3 sm:px-4 max-sm:border-l-0 max-sm:py-1 max-sm:pl-0 max-sm:pr-2.5">
+          <div className="flex shrink-0 items-center border-l border-[#CDEFDB] px-3 sm:px-4 max-sm:border-l-0 max-sm:py-1 max-sm:pl-0 max-sm:pr-2.5">
             <span aria-live="polite" className="whitespace-nowrap text-[12px] font-medium">
               <Tag tone={selected.status.tone}>{selected.status.label}</Tag>
             </span>
@@ -141,11 +140,11 @@ export function TenantSwitcher({
           data-state={open ? "open" : "closed"}
           aria-hidden={!open}
           className={cn(
-            "absolute left-0 top-full z-50 mt-2 w-full min-w-[min(340px,100%)] max-w-[34rem] origin-top rounded-[18px] border border-[#DCEBE2] bg-white p-3 shadow-glass-lg motion-reduce:animate-none",
+            "absolute left-0 top-full z-50 mt-2 w-full min-w-[min(340px,100%)] max-w-[34rem] origin-top rounded-2xl border border-white/10 bg-[#121614] p-3 shadow-[0_18px_44px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.08)] motion-reduce:animate-none",
             open ? "animate-dropdown-in" : "pointer-events-none animate-dropdown-out"
           )}
         >
-          <label className="flex h-10 items-center gap-2.5 rounded-xl border border-ink/10 bg-white px-3 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
+          <label className="flex h-10 items-center gap-2.5 rounded-xl border border-white/10 bg-white/10 px-3 text-white/60 transition-shadow focus-within:border-[#4ADE80]/60">
             <Search size={15} />
             <input
               ref={searchRef}
@@ -154,7 +153,7 @@ export function TenantSwitcher({
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("superAdmin.tenants.search", "Search tenants...")}
               aria-label={t("superAdmin.tenants.search", "Search tenants...")}
-              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
+              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-white outline-none placeholder:text-white/50"
             />
           </label>
 
@@ -169,8 +168,8 @@ export function TenantSwitcher({
                   className={cn(
                     "whitespace-nowrap rounded-full border px-2 py-[6px] text-[12.5px] transition-all duration-200",
                     filter === f.key
-                      ? "border-accent-violet-500 bg-accent-violet-500/10 font-semibold text-accent-violet-600"
-                      : "border-ink/10 bg-white text-[#345746] hover:border-accent-violet-500/50"
+                      ? "border-[#4ADE80]/60 bg-white/15 font-semibold text-white"
+                      : "border-white/10 bg-transparent text-white/80 hover:bg-white/10 hover:text-white"
                   )}
                 >
                   {f.label} ({f.count})
@@ -181,7 +180,7 @@ export function TenantSwitcher({
 
           {/* The padding gives the outline of the chosen row room, so the list's scroll box does not clip it. */}
           <ul role="listbox" aria-label={label} className="scrollbar-thin -mx-1 mt-2 flex max-h-[300px] flex-col gap-1 overflow-y-auto p-1">
-            {visible.length === 0 && <li className="px-2 py-6 text-center text-[13px] text-ink-muted">{t("superAdmin.tenants.empty2", "No tenants match.")}</li>}
+            {visible.length === 0 && <li className="px-2 py-6 text-center text-[13px] text-white/60">{t("superAdmin.tenants.empty2", "No tenants match.")}</li>}
             {visible.map((x, index) => {
               const isSelected = x.id === value;
               return (
@@ -196,16 +195,16 @@ export function TenantSwitcher({
                     }}
                     className={cn(
                       "flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors",
-                      isSelected ? "bg-accent-violet-500/10 ring-1 ring-accent-violet-500/30" : "hover:bg-accent-violet-500/5"
+                      isSelected ? "bg-white/15" : "hover:bg-white/10"
                     )}
                   >
                     <AdminAvatar name={x.name} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13.5px] font-semibold text-ink">{x.name}</span>
-                      <span className="block truncate text-[12px] text-ink-muted">{x.detail}</span>
+                      <span className="block truncate text-[13.5px] font-semibold text-white">{x.name}</span>
+                      <span className="block truncate text-[12px] text-white/60">{x.detail}</span>
                     </span>
                     {x.status && <Tag tone={x.status.tone}>{x.status.label}</Tag>}
-                    <span aria-hidden="true" className={cn("flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full", isSelected ? "bg-accent-violet-500 text-white" : "bg-transparent")}>
+                    <span aria-hidden="true" className={cn("flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full", isSelected ? "bg-transparent text-[#4ADE80]" : "bg-transparent")}>
                       {isSelected && <Check size={13} strokeWidth={3} />}
                     </span>
                   </button>
@@ -214,13 +213,13 @@ export function TenantSwitcher({
             })}
           </ul>
 
-          <div className="mt-2 border-t border-ink/10 pt-2">
+          <div className="mt-2 border-t border-white/10 pt-2">
             <Link
               href={SUPER_ADMIN_MANAGE_TENANTS_PATH}
               onClick={() => setOpen(false)}
-              className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px] font-medium text-ink transition-colors hover:bg-accent-violet-500/10"
+              className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px] font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white"
             >
-              <Settings size={16} className="text-ink-muted" />
+              <Settings size={16} className="text-white/60" />
               {t("sidebar.nav.manageTenants", "Manage Tenants")}
             </Link>
           </div>

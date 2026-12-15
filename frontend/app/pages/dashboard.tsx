@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Check, ChartLine, Filter, LifeBuoy, Plus, TriangleAlert } from "lucide-react";
+import { Calendar, Check, ChartLine, Filter, LifeBuoy, Plus, TriangleAlert } from "lucide-react";
 import { useLanguage } from "@/app/common/lib/i18n/language-provider";
 import { SUPER_ADMIN_SUPPORT_TICKETS_PATH } from "@/app/common/lib/routes";
 import { cn } from "@/app/common/lib/utils";
@@ -21,7 +21,7 @@ import {
   PREVIEW_ALERTS, PREVIEW_CHART, PREVIEW_FUNNEL, PREVIEW_MIX, PREVIEW_RECENT, PREVIEW_TOP_TENANTS,
 } from "@/app/components/dashboard/preview-data";
 import { TopBar } from "@/app/components/layout/top-bar";
-import { FilterSelect } from "@/app/components/founder/ui";
+import { DateRangePicker } from "@/app/components/founder/date-range-picker";
 import { PRIORITY_LABEL, STATUS_LABEL, categoryKey, categoryLabel, listTickets, type TicketRow } from "@/app/components/support/ticket-api";
 import { listTenants, type Tenant } from "@/app/components/tenants/tenant-api";
 import "@/app/components/dashboard/dashboard.css";
@@ -32,13 +32,9 @@ const NO_COMPARISON_DELTA: KpiView["delta"] = { dir: "up", pct: "—", good: tru
 
 // ---- the date range --------------------------------------------------------------------------------
 
-type RangeKey = "7" | "30" | "90" | "all";
-const RANGES: { key: RangeKey; i18n: string; fallback: string }[] = [
-  { key: "7", i18n: "sadash.date.last7", fallback: "Last 7 Days" },
-  { key: "30", i18n: "sadash.date.last30", fallback: "Last 30 Days" },
-  { key: "90", i18n: "sadash.date.last90", fallback: "Last 90 Days" },
-  { key: "all", i18n: "sadash.date.allTime", fallback: "All Time" },
-];
+/** The filter starts on "All Time" (no range). The picker offers quick ranges, any start and end day, a month or a year; its clear button returns here. */
+const ALL_TIME = "All Time";
+interface DayRange { start: Date; end: Date }
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -127,7 +123,8 @@ export default function DashboardPage() {
   const [tickets, setTickets] = useState<TicketRow[] | null>(null);
   const [tenantsFailed, setTenantsFailed] = useState(false);
   const [ticketsFailed, setTicketsFailed] = useState(false);
-  const [range, setRange] = useState<RangeKey>("all");
+  const [rangeLabel, setRangeLabel] = useState(ALL_TIME);
+  const [range, setRange] = useState<DayRange | null>(null); // null = all time
   const [editing, setEditing] = useState(false);
   // The Add KPI panel lives in the shell's right-hand slot, outside this page's card (like the sidebar on the left).
   const dock = useRightDockElement();
@@ -172,11 +169,14 @@ export default function DashboardPage() {
     const created = scopedTenants.map((x) => dateOf(x.created_at));
     const ticketDates = scopedTickets.map((x) => dateOf(x.date_created));
     const earliest = [...created, ...ticketDates].filter((d): d is Date => d !== null).reduce<Date | null>((min, d) => (!min || d < min ? d : min), null);
-    const days = range === "all" ? Math.max(7, earliest ? daysAgo(earliest, today) + 1 : 7) : Number(range);
-    const b = buildBuckets(days, today);
+    // A chosen range counts its days from the first to the last (both included) and ends on its last day; all time runs from the first record to today.
+    const anchor = range ? range.end : today;
+    const days = range ? Math.max(1, Math.round((range.end.getTime() - range.start.getTime()) / DAY) + 1) : Math.max(7, earliest ? daysAgo(earliest, today) + 1 : 7);
+    const b = buildBuckets(days, anchor);
     const windowStart = b.starts[0];
+    const windowEnd = addDays(anchor, 1);
     const prevStart = addDays(windowStart, -days);
-    const inWindow = (d: Date | null) => d !== null && d >= windowStart;
+    const inWindow = (d: Date | null) => d !== null && d >= windowStart && d < windowEnd;
     const inPrev = (d: Date | null) => d !== null && d >= prevStart && d < windowStart;
     const beforeWindow = (list: Tenant[]) => list.filter((x) => { const d = dateOf(x.created_at); return !d || d < windowStart; }).length;
 
@@ -264,7 +264,7 @@ export default function DashboardPage() {
     }),
     newSignups: makeView("newSignups", {
       value: formatCount(stats.signupsInRange),
-      delta: range === "all" ? NO_COMPARISON_DELTA : pctDelta(stats.signupsInRange, stats.signupsPrev),
+      delta: range === null ? NO_COMPARISON_DELTA : pctDelta(stats.signupsInRange, stats.signupsPrev),
       trend: stats.signupsPer,
       loading: tenantsLoading,
     }),
@@ -439,7 +439,7 @@ export default function DashboardPage() {
           <div className="card card-pad lift">
             <CardHead icon={<ChartLine size={20} />} title={t("sadash.chart.title", "Ticket Activity")} sub={preview ? t("sadash.chart.sub", "Tickets raised, urgent and closed over the selected period") : sub} />
             {data ? (
-              <TrendChart data={data} ariaLabel={t("sadash.chart.aria", "Ticket activity chart")} />
+              <TrendChart data={data} ariaLabel={t("sadash.chart.aria", "Ticket activity chart")} scrollHint={t("sadash.chart.scrollHint", "Swipe sideways to see earlier dates")} />
             ) : tenantsLoading || ticketsLoading ? (
               <div className="chart-wrap"><span className="skel skel-chart" aria-label={t("common.loading", "Loading…")} /></div>
             ) : (
@@ -485,13 +485,15 @@ export default function DashboardPage() {
         icon={<GeminiSpark size={32} />}
         actions={
           <>
-            <FilterSelect
+            <DateRangePicker
               label={t("sadash.date.label", "Date range")}
-              value={range}
-              onChange={(v) => setRange(v as RangeKey)}
-              options={RANGES.map((r) => ({ value: r.key, label: t(r.i18n, r.fallback) }))}
-              fixedWidth="w-full min-w-0 sm:w-[170px]"
-              rootClassName="min-w-[120px] flex-1 sm:flex-none"
+              value={rangeLabel}
+              onChange={setRangeLabel}
+              onRange={setRange}
+              defaultValue={ALL_TIME}
+              rootClassName="min-w-0 flex-1 sm:flex-none"
+              className="max-sm:w-full max-sm:min-w-0 max-sm:px-3"
+              icon={<Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />}
             />
             <button
               type="button"
