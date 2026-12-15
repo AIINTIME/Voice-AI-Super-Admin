@@ -216,11 +216,11 @@ def test_downgrade_drops_the_table_and_keeps_the_audit_rows(make_database):
 
 def test_the_migration_lists_exactly_the_actions_the_model_lists():
     """The frozen copy in the migration plus its three new actions must equal the model, so the check and the code cannot drift."""
-    from app.modules.tenants.models import ACCESS_ACTIONS, AGENT_CONFIG_ACTIONS, ALL_ACTIONS, KB_ACTIONS, SUPPORT_ACTIONS
+    from app.modules.tenants.models import ACCESS_ACTIONS, AGENT_CONFIG_ACTIONS, ALL_ACTIONS, DATA_RETENTION_ACTIONS, KB_ACTIONS, SUPPORT_ACTIONS
 
     migration = load_migration(VERSIONS / "a4f1c8e2b937_sa_kb_details.py")
     assert set(migration.NEW_ACTIONS) == set(KB_ACTIONS)
     # llm_balance_updated belongs to the token limit revision (q9c4e6a8b730), a separate branch. The merge revision r1d7f3a9c850 joins the two.
-    # The support ticket actions come from the later revision s2e8b4d6f071.
-    assert set(migration.OLD_ACTIONS) | set(migration.NEW_ACTIONS) == set(ALL_ACTIONS) - {"llm_balance_updated"} - set(SUPPORT_ACTIONS) - set(AGENT_CONFIG_ACTIONS) - set(ACCESS_ACTIONS)
+    # The support ticket actions come from the later revision s2e8b4d6f071, data_retention_changed from i9d5f1a3e702.
+    assert set(migration.OLD_ACTIONS) | set(migration.NEW_ACTIONS) == set(ALL_ACTIONS) - {"llm_balance_updated"} - set(SUPPORT_ACTIONS) - set(AGENT_CONFIG_ACTIONS) - set(ACCESS_ACTIONS) - set(DATA_RETENTION_ACTIONS)
     assert set(migration.OLD_ACTIONS).isdisjoint(KB_ACTIONS)

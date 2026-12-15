@@ -62,6 +62,8 @@ LATER_MIGRATIONS = [
     VERSIONS / "z0a6c2e4f718_sa_access_items_agent_studio.py",
     # Agent Config: versions up to 100, defaults 50 and 50. Needs the t5b1d7f9a263 table above.
     VERSIONS / "g7b3d9e1c580_sa_tenant_agent_config_limits_100.py",
+    # Data retention: the table, the audit action and the category function. Needs sa_audit_category() from p8b3d5f7a621.
+    VERSIONS / "i9d5f1a3e702_sa_tenant_data_retention.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (

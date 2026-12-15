@@ -28,6 +28,7 @@ _FIXED = {
     "password_emailed": "emailed a new password to the admin of {tenant}",
     "password_email_failed": "could not email a new password to the admin of {tenant}",
     "status_changed": "changed the status of {tenant}",
+    "data_retention_changed": "changed the data retention of {tenant}",
     "page_enabled": "switched a module on for {tenant}",
     "page_disabled": "switched a module off for {tenant}",
     "access_level_changed": "changed an access level for {tenant}",
@@ -126,7 +127,7 @@ def _build() -> dict[str, str]:
 LABELS = _build()
 
 # Actions where the row's old and new value read as "from X to Y".
-_FROM_TO = ("_palloc_limit", "_palloc_unit", "_balance_updated", "kb_alloc_limits", "agent_alloc_limits", "ticket_status_changed", "ticket_priority_changed")
+_FROM_TO = ("_palloc_limit", "_palloc_unit", "_balance_updated", "kb_alloc_limits", "agent_alloc_limits", "data_retention_changed", "ticket_status_changed", "ticket_priority_changed")
 
 
 def label_of(action: str) -> str:

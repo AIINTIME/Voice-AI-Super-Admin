@@ -26,7 +26,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   sa_llm_providers, sa_llm_models, sa_tenant_llm_allocations, sa_tenant_llm_provider_allocations,
   sa_stt_providers, sa_stt_provider_versions, sa_stt_models, sa_tenant_stt_allocations, sa_tenant_stt_provider_allocations,
   sa_tts_providers, sa_tts_provider_versions, sa_tts_models, sa_tenant_tts_allocations, sa_tenant_tts_provider_allocations,
-  sa_kb_details, sa_tenant_agent_config, sa_tenant_access_caps
+  sa_kb_details, sa_tenant_agent_config, sa_tenant_access_caps, sa_tenant_data_retention
 TO sa_app;
 -- Support tickets. The tickets are the admin app's tables; the Super Admin reads and answers them. See docs/support-tickets-contract.md.
 -- Nobody deletes a ticket (it has deleted_at), so no user gets DELETE on these four tables.
@@ -39,6 +39,7 @@ GRANT SELECT, INSERT, UPDATE ON support_tickets, support_ticket_comments, suppor
 -- Run these again for sa_app after migration t3a9c1e5b742 if the grants were made before it (the tables keep their rights; new columns follow).
 -- The tenant app reads sa_tenant_agent_config to apply the agent limits (maximum agents, maximum versions per agent). Its own database user needs: GRANT SELECT ON sa_tenant_agent_config TO <tenant app user>;
 -- The tenant app reads sa_tenant_access_caps to apply the View caps below the module level (sub-pages, tabs, actions). Its own database user needs: GRANT SELECT ON sa_tenant_access_caps TO <tenant app user>;
+-- The tenant app reads sa_tenant_data_retention to know how many days to keep a company's data (no row means 90). Its own database user needs: GRANT SELECT ON sa_tenant_data_retention TO <tenant app user>;
 -- The tenant app reads sa_kb_details to apply the Knowledge Base limits to uploads. Its own database user needs: GRANT SELECT ON sa_kb_details TO <tenant app user>;
 
 -- ---------------------------------------------------------------------------------------------------------------------------------

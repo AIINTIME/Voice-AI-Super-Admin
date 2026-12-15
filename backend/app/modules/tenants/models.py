@@ -147,6 +147,11 @@ ACCESS_ACTIONS = (
     "access_level_changed",
 )
 
+# Data retention days per tenant (Tenant profile > Data retention). Filed under the "tenant" category by sa_audit_category() and category_for().
+DATA_RETENTION_ACTIONS = (
+    "data_retention_changed",
+)
+
 # Support tickets handled by the Super Admin. None of these names matches a category rule, so they are filed under "other".
 SUPPORT_ACTIONS = (
     "ticket_status_changed",
@@ -155,7 +160,7 @@ SUPPORT_ACTIONS = (
     "ticket_remark_added",
 )
 
-ALL_ACTIONS = TENANT_ACTIONS + LLM_ACTIONS + STT_ACTIONS + TTS_ACTIONS + AUDIT_ACTIONS + KB_ACTIONS + SUPPORT_ACTIONS + AGENT_CONFIG_ACTIONS + ACCESS_ACTIONS
+ALL_ACTIONS = TENANT_ACTIONS + LLM_ACTIONS + STT_ACTIONS + TTS_ACTIONS + AUDIT_ACTIONS + KB_ACTIONS + SUPPORT_ACTIONS + AGENT_CONFIG_ACTIONS + ACCESS_ACTIONS + DATA_RETENTION_ACTIONS
 _ACTION_CHECK = "action IN (" + ",".join(f"'{a}'" for a in ALL_ACTIONS) + ")"
 
 OUTCOMES = ("success", "refused", "failure")
