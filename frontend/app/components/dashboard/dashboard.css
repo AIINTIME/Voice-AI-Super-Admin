@@ -798,3 +798,130 @@ body.kpi-dragging, body.kpi-dragging * { user-select: none !important; -webkit-u
 .dashboard-page .kpi-podium.is-empty i b { color: rgba(41, 123, 85, 0.45); }
 .dashboard-page .kpi-podium.is-empty em { color: var(--muted); }
 .dashboard-page .widget-empty { margin: 14px 0 0; text-align: center; font-size: 12.5px; color: var(--muted); }
+
+/* ---------- Phone polish ----------
+   Kept at the end of the file on purpose: the KPI design rules above have the same specificity and would otherwise win.
+   Follows the board's own width (see .dash-fit), so it applies to a phone and to a narrow window alike. */
+@container dash (max-width: 650px) {
+  /* Every card body lines up with the 13px the title and the value already use. */
+  .dashboard-page .kpi-pad, .dashboard-page .kpi-center, .dashboard-page .kpi-cal-row, .dashboard-page .kpi-spot { padding-left: 13px; padding-right: 13px; }
+  .dashboard-page .kpi-visual { padding: 8px 13px 12px; }
+  .dashboard-page .kpi-split-row, .dashboard-page .kpi-alert-top { padding-right: 13px; }
+
+  /* Calendar tile: a little smaller so the caption beside it keeps room. */
+  .dashboard-page .kpi-cal { width: 56px; border-radius: 12px; }
+  .dashboard-page .kpi-cal-num { height: 38px; font-size: 22px; }
+  .dashboard-page .kpi-cal-side { font-size: 11.5px; line-height: 1.3; }
+
+  /* Top tenant: the avatar sits above the name, and the name may use two lines instead of being cut to "Intim...". */
+  .dashboard-page .kpi-spot { flex-direction: column; align-items: flex-start; gap: 8px; padding-top: 10px; padding-bottom: 2px; }
+  .dashboard-page .kpi-spot-avatar { width: 40px; height: 40px; font-size: 14px; }
+  .dashboard-page .kpi-spot-text { width: 100%; flex: none; }
+  .dashboard-page .kpi-spot-text .kpi-value.is-text {
+    font-size: 15px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+
+  /* Avatars beside a number: smaller, and the empty placeholder circles carry no information, so they go. */
+  .dashboard-page .kpi-avatars span { width: 26px; height: 26px; margin-left: -8px; }
+  .dashboard-page .kpi-avatars.is-empty { display: none; }
+
+  /* Card headers and glass: slightly tighter, and a lighter blur so a page full of cards scrolls smoothly on a phone. */
+  .dashboard-page .head-tile { width: 36px; height: 36px; border-radius: 12px; }
+  .dashboard-page .card-title { font-size: 15.5px; }
+  .dashboard-page .card { --blur: blur(12px) saturate(140%); }
+
+  /* Chart: a phone does not need a 240px-tall plot for a handful of points; a shorter one removes the empty band. */
+  .dashboard-page .chart-area, .dashboard-page .skel-chart, .dashboard-page .chart-error { min-height: 200px; }
+  .dashboard-page .legend { margin-top: 2px; }
+}
+
+/* ---------- Add KPI on a phone: a bottom sheet with one Add / Remove button per row ---------- */
+@media (max-width: 899px) {
+  .dashboard-page.kpi-editing { padding-bottom: calc(var(--kpi-sheet-h, 52vh) + 24px); }
+  .kpi-panel { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); height: var(--kpi-sheet-h, min(52vh, 480px)); }
+  .kpi-panel.glass-sidebar {
+    border-radius: 26px; background: rgba(255, 255, 255, 0.97);
+    box-shadow: 0 -10px 36px rgba(19, 43, 32, 0.2), 0 4px 14px rgba(41, 123, 85, 0.12), inset 0 1px 0 #fff;
+  }
+  /* The handle: a 32px-tall strip is the grab area, the pill in it is only the picture of it. */
+  .kpi-sheet-handle { flex: none; height: 32px; display: grid; place-items: center; cursor: grab; touch-action: none; outline: none; }
+  .kpi-sheet-handle:active { cursor: grabbing; }
+  .kpi-sheet-grab { width: 44px; height: 5px; border-radius: 999px; background: rgba(41, 123, 85, 0.3); transition: background 0.15s, width 0.15s; }
+  .kpi-sheet-handle:active .kpi-sheet-grab, .kpi-sheet-handle:focus-visible .kpi-sheet-grab { background: var(--primary); width: 56px; }
+  .kpi-head-text { touch-action: none; cursor: grab; }
+  .kpi-panel-body { overscroll-behavior: contain; }
+  /* Collapsed to a bar: only the handle and the title row are left, so the whole page is visible behind it. */
+  .kpi-panel[data-snap="peek"] .kpi-search, .kpi-panel[data-snap="peek"] .kpi-chips,
+  .kpi-panel[data-snap="peek"] .kpi-panel-body, .kpi-panel[data-snap="peek"] .kpi-panel-foot { visibility: hidden; }
+
+  .kpi-panel-head { flex-wrap: wrap; gap: 10px; padding: 0 16px 8px; }
+  .kpi-head-text { flex: 1; min-width: 0; }
+  .kpi-panel-head h2 { font-size: 19px; line-height: 1.2; }
+  .kpi-panel-head p { font-size: 12.5px; margin-top: 1px; }
+  /* The same round close button as the drawer and the dialogs: white glass, a red ring and a red cross on a phone; the cross turns a quarter when pressed. */
+  .kpi-sheet-close {
+    flex: none; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border-radius: 50%; color: #dc2626;
+    background: rgba(255, 255, 255, 0.85); border: 2px solid rgba(239, 68, 68, 0.45);
+    box-shadow: 0 4px 12px rgba(41, 123, 85, 0.08), inset 0 1px 0 #fff;
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s var(--ease);
+  }
+  .kpi-sheet-close svg { transition: transform 0.3s ease-out; }
+  .kpi-sheet-close:active { transform: scale(0.94); border-color: #ef4444; }
+  .kpi-sheet-close:active svg, .kpi-sheet-close:focus-visible svg { transform: rotate(90deg); }
+  .kpi-sheet-close:focus-visible { outline: none; border-color: #ef4444; }
+  .kpi-search { order: 3; flex: 1 1 100%; height: 42px; border-radius: 14px; }
+  .kpi-search input { font-size: 16px; } /* 16px stops iOS from zooming the page when the field is focused */
+  .kpi-chips { padding-bottom: 10px; }
+  .kpi-chips button { height: 34px; padding: 0 15px; font-size: 13px; }
+  .kpi-panel-body h3 { margin: 10px 2px 8px; }
+  .kpi-panel-foot { padding: 8px 16px calc(10px + env(safe-area-inset-bottom, 0px)); }
+
+  /* Gallery: every KPI is shown as its card, one to a row at a readable size (charts and tables use the full width), with Add / Remove beside its name. */
+  .kpi-gallery { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+  .kpi-gcard {
+    display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 10px; border-radius: 20px;
+    background: rgba(255, 255, 255, 0.85); border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(41, 123, 85, 0.05);
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .kpi-gcard.is-added { background: rgba(41, 123, 85, 0.07); border-color: rgba(41, 123, 85, 0.3); }
+  .kpi-gcard-view {
+    display: flex; align-items: center; justify-content: center; padding: 16px 10px; overflow: hidden; border-radius: 15px; pointer-events: none;
+    background: linear-gradient(150deg, rgba(41, 123, 85, 0.1), rgba(255, 255, 255, 0.55)); border: 1px solid var(--border);
+  }
+  /* A KPI card is drawn at up to 250px wide (about 1.17x its natural size), centred, so its numbers and labels read clearly. */
+  .kpi-gcard-view .kpi-fit { width: min(100%, 250px); }
+  .kpi-gcard.is-wide .kpi-gcard-view .kpi-fit { width: 100%; }
+  .kpi-gcard.is-wide .kpi-gcard-view { padding: 10px; }
+  .kpi-gcard-view .card, .kpi-gcard-view .card * { animation: none !important; }
+  .kpi-gcard-foot { display: flex; align-items: center; gap: 12px; }
+  .kpi-gcard-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding-left: 2px; }
+  .kpi-gcard-info strong { font-size: 14.5px; font-weight: 650; line-height: 1.25; color: var(--text); }
+  .kpi-gcard-info small { font-size: 12px; line-height: 1.3; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .kpi-gcard .kpi-row-btn { flex: none; }
+  .kpi-row-btn {
+    flex: none; min-width: 90px; height: 38px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    border-radius: 999px; font-size: 13px; font-weight: 650; border: 1px solid transparent; transition: transform 0.15s var(--ease), background 0.2s;
+  }
+  .kpi-row-btn:active { transform: scale(0.95); }
+  .kpi-row-btn.is-add { color: #fff; background: var(--grad); box-shadow: 0 6px 14px rgba(41, 123, 85, 0.3); }
+  .kpi-row-btn.is-remove { color: #b91c1c; background: rgba(239, 68, 68, 0.08); border-color: rgba(239, 68, 68, 0.28); }
+
+  /* The page behind the sheet: a finger scrolls it (cards are not dragged on a phone), and the remove badge is easy to hit. */
+  .dashboard-page .kpi-board.is-editing .kpi-item { touch-action: pan-y; cursor: default; }
+  .dashboard-page .kpi-remove { top: -10px; left: -6px; width: 30px; height: 30px; }
+  .dashboard-page .kpi-remove::before { content: ""; position: absolute; inset: -8px; } /* a 46px touch target around the 30px badge */
+  /* Move handle, top-right of every card: the one place a finger picks a card up. The rest of the card scrolls the page. */
+  .dashboard-page .kpi-handle {
+    position: absolute; top: -10px; right: -6px; z-index: 3; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border-radius: 50%;
+    color: var(--primary-600); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none;
+    background: rgba(255, 255, 255, 0.97); border: 1.5px solid rgba(41, 123, 85, 0.45); box-shadow: 0 4px 10px rgba(19, 43, 32, 0.22);
+    animation: kpi-badge-in 0.25s var(--ease) backwards;
+  }
+  .dashboard-page .kpi-handle::before { content: ""; position: absolute; inset: -9px; }
+  .dashboard-page .kpi-handle:active { background: var(--primary); color: #fff; transform: scale(1.08); }
+  .dashboard-page .kpi-item.is-slot > .kpi-handle { opacity: 0; } /* kept in place (not removed) so the drag keeps receiving the finger */
+}
+@media (max-width: 899px) and (hover: none) {
+  .dashboard-page .kpi-remove { background: #ef4444; }
+}

@@ -31,7 +31,7 @@ export function TopBar({
   return (
     <header className="glass-header fade-in relative z-30 shrink-0 px-3 py-2.5 sm:px-[22px] sm:py-[18px]">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:gap-x-6 sm:gap-y-3">
-        {/* Phone: icon, title and a one-line description in a compact row. With nothing but a small action beside it, the action shares the row (left grows from a small basis);
+        {/* Phone: icon, title and a short description (up to two lines, so it is never cut mid-sentence) in a compact row. With nothing but a small action beside it, the action shares the row (left grows from a small basis);
             with a picker or filters, the title takes its own row and those follow in a second compact row. */}
         <div className={cn("flex min-w-0 items-center gap-2.5 sm:min-w-[min(260px,100%)] sm:gap-4", center ? "shrink max-sm:basis-full" : "flex-1 max-sm:basis-[9.5rem]")}>
           <span className="glass-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-xl max-sm:[&_svg]:h-[18px] max-sm:[&_svg]:w-[18px] sm:h-[52px] sm:w-[52px] sm:rounded-2xl shadow-[0_10px_24px_rgba(41,123,85,0.18),inset_0_1px_0_#fff]">
@@ -42,7 +42,7 @@ export function TopBar({
             <h1 className="font-display text-[19px] font-bold leading-[1.15] tracking-[-0.03em] text-ink sm:text-[30px] sm:leading-[1.1]">
               {title}
             </h1>
-            {subtitle && <p title={subtitle} className="mt-0.5 line-clamp-1 text-[12px] leading-snug text-ink-muted sm:mt-1 sm:line-clamp-none sm:text-[13.5px]">{subtitle}</p>}
+            {subtitle && <p title={subtitle} className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-ink-muted sm:mt-1 sm:line-clamp-none sm:text-[13.5px]">{subtitle}</p>}
           </div>
         </div>
         {center && (

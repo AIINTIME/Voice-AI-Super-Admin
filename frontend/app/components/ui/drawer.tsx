@@ -121,7 +121,7 @@ export function Drawer({
         {footer && (
           <div
             className={cn(
-              "flex shrink-0 justify-end gap-2.5 px-4 py-4 sm:px-6 pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.5rem))]", FOOTER_BUTTONS_MOBILE,
+              "flex shrink-0 items-center justify-between gap-2.5 px-4 py-4 sm:px-6 [&>button:only-child]:ml-auto pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.5rem))]", FOOTER_BUTTONS_MOBILE,
               glass
                 ? "relative z-10 border-t-2 border-t-[#2B9561]/70 bg-[linear-gradient(180deg,#ffffff_0%,#f6faf8_100%)] shadow-[0_-12px_26px_-16px_rgba(41,123,85,0.4)]"
                 : "border-t border-ink/10"

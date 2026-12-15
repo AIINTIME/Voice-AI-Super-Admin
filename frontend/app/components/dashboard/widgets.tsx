@@ -92,7 +92,11 @@ export function TrendChart({ data, ariaLabel }: { data: TrendChartData; ariaLabe
     return () => ro.disconnect();
   }, []);
   const { w: W, h: H } = size;
-  const m = { l: 44, r: 16, t: 14, b: 46 };
+  // Margins follow the content: the left one fits the widest Y tick ("4" needs far less than "1.2L"), and the bottom one only
+  // keeps a second line when the labels have a weekday under the date (weekly and monthly charts have one line).
+  const tickChars = Math.max(1, ...yTicks.map((tick) => formatAxisTick(tick).length));
+  const hasWeekday = labels.some((l) => l.weekday);
+  const m = { l: Math.max(28, 18 + tickChars * 7), r: 18, t: 12, b: hasWeekday ? 46 : 32 };
   const iw = W - m.l - m.r;
   const ih = H - m.t - m.b;
   const x = (i: number) => m.l + (i / (labels.length - 1)) * iw;
@@ -138,7 +142,7 @@ export function TrendChart({ data, ariaLabel }: { data: TrendChartData; ariaLabe
           {labels.map(
             (l, i) =>
               showLabel(i) && (
-                <text key={i} x={x(i)} y={H - 24} textAnchor="middle" className="axis-text">
+                <text key={i} x={x(i)} y={H - m.b + 22} textAnchor="middle" className="axis-text">
                   <tspan x={x(i)}>{l.day}</tspan>
                   {l.weekday && (
                     <tspan x={x(i)} dy="14">
