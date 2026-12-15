@@ -33,17 +33,18 @@ export function TopBar({
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:gap-x-6 sm:gap-y-3">
         {/* Phone: icon, title and a short description (up to two lines, so it is never cut mid-sentence) in a compact row. With nothing but a small action beside it, the action shares the row (left grows from a small basis);
             with a picker or filters, the title takes its own row and those follow in a second compact row. */}
-        <div className={cn("flex min-w-0 items-center gap-2.5 sm:min-w-[min(260px,100%)] sm:gap-4", center ? "shrink max-sm:basis-full" : "flex-1 max-sm:basis-[9.5rem]")}>
-          <span className="glass-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-xl max-sm:[&_svg]:h-[18px] max-sm:[&_svg]:w-[18px] sm:h-[52px] sm:w-[52px] sm:rounded-2xl shadow-[0_10px_24px_rgba(41,123,85,0.18),inset_0_1px_0_#fff]">
+        <div className={cn("grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 sm:min-w-[min(260px,100%)] sm:gap-x-4", center ? "shrink max-sm:basis-full" : "flex-1 max-sm:basis-[9.5rem]")}>
+          {/* The icon tile and the title share the first row and are centred on each other, on every page. The description sits under the title, in the same column. */}
+          <span className="glass-tile col-start-1 row-start-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl max-sm:[&_svg]:h-[18px] max-sm:[&_svg]:w-[18px] sm:h-[52px] sm:w-[52px] sm:rounded-2xl shadow-[0_10px_24px_rgba(41,123,85,0.18),inset_0_1px_0_#fff]">
             {icon ?? <LayoutDashboard size={22} strokeWidth={2} />}
           </span>
-          <div className="min-w-0">
+          <div className="col-start-2 row-start-1 min-w-0">
             {breadcrumb && <div className="[&_nav]:gap-2 [&_nav]:pl-0 [&_nav]:text-[13px] max-sm:[&_nav]:text-[12px] [&_svg]:h-[14px] [&_svg]:w-[14px] sm:mb-0.5">{breadcrumb}</div>}
             <h1 className="font-display text-[19px] font-bold leading-[1.15] tracking-[-0.03em] text-ink sm:text-[30px] sm:leading-[1.1]">
               {title}
             </h1>
-            {subtitle && <p title={subtitle} className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-ink-muted sm:mt-1 sm:line-clamp-none sm:text-[13.5px]">{subtitle}</p>}
           </div>
+          {subtitle && <p title={subtitle} className="col-start-2 row-start-2 line-clamp-2 text-[12px] leading-snug text-ink-muted max-sm:mt-0.5 sm:-mt-1 sm:line-clamp-none sm:text-[13.5px]">{subtitle}</p>}
         </div>
         {center && (
           <>

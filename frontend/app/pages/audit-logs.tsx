@@ -11,10 +11,12 @@ import { EMPTY_FILTERS, filtersQuery, verifyMessage, type AuditFilters } from "@
 import { TopBar } from "@/app/components/layout/top-bar";
 import { listTenants, type Tenant } from "@/app/components/tenants/tenant-api";
 import { BlueButton } from "@/app/components/ui/blue-button";
-import { DEFAULT_PAGE_SIZE, PaginationBar } from "@/app/components/ui/pagination-bar";
+import { PaginationBar } from "@/app/components/ui/pagination-bar";
 
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 const SEARCH_PAUSE_MS = 350;
+/** Rows on one page. The log is read 50 at a time, so this is two pages per read. */
+const AUDIT_PAGE_SIZE = 25;
 
 /** What the list shows. `key` says which question it answers, so a newer question shows "Loading" until its answer arrives. */
 interface ListResult {
@@ -91,7 +93,7 @@ export default function AuditLogsPage() {
     scrollRef.current?.scrollTo({ top: 0 });
   };
 
-  // The log is read 50 rows at a time and shown 10 to a page. Next on the last page reads the next 50.
+  // The log is read 50 rows at a time and shown 25 to a page. Next on the last page reads the next 50.
   const loadMore = async () => {
     if (!result || !result.hasMore || result.next === null) return;
     const from = result;
@@ -146,9 +148,9 @@ export default function AuditLogsPage() {
   };
 
   const rows = loading ? [] : (result?.items ?? []);
-  const pageCount = Math.max(1, Math.ceil(rows.length / DEFAULT_PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(rows.length / AUDIT_PAGE_SIZE));
   const current = Math.min(pageAt.key === key ? pageAt.page : 1, pageCount);
-  const pageRows = rows.slice((current - 1) * DEFAULT_PAGE_SIZE, current * DEFAULT_PAGE_SIZE);
+  const pageRows = rows.slice((current - 1) * AUDIT_PAGE_SIZE, current * AUDIT_PAGE_SIZE);
   const error = !loading && result?.error ? result.error : null;
 
   return (
@@ -182,9 +184,9 @@ export default function AuditLogsPage() {
           </div>
         }
       />
-      <div className="flex min-h-0 flex-1 flex-col px-2.5 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4">
+      <div className="flex min-h-0 flex-1 flex-col px-2.5 pb-3 pt-3 sm:px-4 sm:pb-3 sm:pt-3">
         {/* max-w: on a very wide screen the card stays one readable block, centred, and the table is not stretched edge to edge. */}
-        <div className="mx-auto flex min-h-0 w-full max-w-[1760px] flex-1 flex-col gap-3 sm:gap-4">
+        <div className="mx-auto flex min-h-0 w-full max-w-[1760px] flex-1 flex-col gap-3">
           {verify.state === "done" && (
             <div
               role="status"
@@ -206,7 +208,7 @@ export default function AuditLogsPage() {
 
           <section aria-label={t("superAdmin.audit.list", "Audit log")} className="flex min-h-0 min-w-0 flex-1 flex-col rounded-[22px] bg-white/90 shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]">
             {/* Fixed: the filters stay at the top of the card. On a phone or a short window they get their own scroll, so they never push the table out. */}
-            <div className="scrollbar-thin shrink-0 border-b border-ink/10 pb-1.5 max-sm:max-h-[28dvh] max-sm:overflow-y-auto [@media(max-height:640px)]:max-h-[40dvh] [@media(max-height:640px)]:overflow-y-auto">
+            <div className="scrollbar-thin shrink-0 border-b border-ink/10 max-sm:pb-1.5 max-sm:max-h-[28dvh] max-sm:overflow-y-auto [@media(max-height:640px)]:max-h-[40dvh] [@media(max-height:640px)]:overflow-y-auto">
               <AuditFilterBar filters={filters} onQuery={typeQuery} onChange={change} meta={meta} tenants={tenants} />
             </div>
 
@@ -222,12 +224,12 @@ export default function AuditLogsPage() {
 
             {/* Fixed: the count and the page controls stay at the bottom of the card while the rows scroll. Same bar as Support Tickets. */}
             {rows.length > 0 && (
-              <div className="shrink-0 rounded-b-[22px] border-t border-ink/10 bg-white/70 px-3 py-2.5 sm:px-5 sm:py-3">
+              <div className="shrink-0 rounded-b-[22px] border-t border-ink/10 bg-white/70 px-3 py-2 sm:px-5 sm:py-2">
                 <PaginationBar
                   total={rows.length}
                   totalAll={rows.length}
                   page={current}
-                  pageSize={DEFAULT_PAGE_SIZE}
+                  pageSize={AUDIT_PAGE_SIZE}
                   onPage={goTo}
                   more={!!result?.hasMore}
                   onMore={() => void loadMore()}

@@ -7,18 +7,18 @@ import { Tag } from "@/app/components/agent-studio/controls";
 import type { AuditMeta, AuditRow } from "@/app/components/audit/audit-api";
 import { formatLocal, formatUtc, outcomeLabel, outcomeTone } from "@/app/components/audit/audit-view";
 
-const TH = "bg-[#F1F6F3] px-3 py-3.5 [.au-wide_&]:sticky [.au-wide_&]:top-0 [.au-wide_&]:z-[2] text-left text-[13.5px] font-bold text-ink";
+const TH = "bg-[#F1F6F3] px-3 py-2.5 [.au-wide_&]:sticky [.au-wide_&]:top-0 [.au-wide_&]:z-[2] text-left text-[13.5px] font-bold text-ink";
 
 /** Narrow (the table's own box is under about 1010px: the sidebar takes room as well as the screen) a row is a small card (same cells, regrouped in a grid): the number, the time and the result on top, then what
  *  happened, who, and the area with the View button. Wider, it is a table row. Row 1: seq, when, result. Row 2: what. Row 3: who. Row 4: area, view. */
 const CELL = {
-  seq: "whitespace-nowrap py-3.5 pl-4 pr-3 font-medium text-ink-muted [.au-narrow_&]:col-start-1 [.au-narrow_&]:row-start-1 [.au-narrow_&]:p-0 [.au-narrow_&]:text-[14.5px] [.au-narrow_&]:font-semibold",
-  when: "px-3 py-3.5 [.au-narrow_&]:col-start-2 [.au-narrow_&]:row-start-1 [.au-narrow_&]:p-0",
-  who: "px-3 py-3.5 [.au-narrow_&]:col-span-3 [.au-narrow_&]:row-start-3 [.au-narrow_&]:min-w-0 [.au-narrow_&]:p-0",
-  what: "px-3 py-3.5 [.au-narrow_&]:col-span-3 [.au-narrow_&]:row-start-2 [.au-narrow_&]:min-w-0 [.au-narrow_&]:p-0",
-  area: "px-3 py-3.5 [.au-narrow_&]:col-span-2 [.au-narrow_&]:row-start-4 [.au-narrow_&]:min-w-0 [.au-narrow_&]:self-center [.au-narrow_&]:p-0 [.au-narrow_&]:[&>span]:max-w-full [.au-narrow_&]:[&>span]:whitespace-normal",
-  result: "px-3 py-3.5 [.au-narrow_&]:col-start-3 [.au-narrow_&]:row-start-1 [.au-narrow_&]:justify-self-end [.au-narrow_&]:p-0",
-  action: "px-3 py-2.5 text-center [.au-narrow_&]:col-start-3 [.au-narrow_&]:row-start-4 [.au-narrow_&]:justify-self-end [.au-narrow_&]:p-0",
+  seq: "whitespace-nowrap py-2 pl-4 pr-3 font-medium text-ink-muted [.au-narrow_&]:col-start-1 [.au-narrow_&]:row-start-1 [.au-narrow_&]:p-0 [.au-narrow_&]:text-[14.5px] [.au-narrow_&]:font-semibold",
+  when: "px-3 py-2 [.au-narrow_&]:col-start-2 [.au-narrow_&]:row-start-1 [.au-narrow_&]:p-0",
+  who: "px-3 py-2 [.au-narrow_&]:col-span-3 [.au-narrow_&]:row-start-3 [.au-narrow_&]:min-w-0 [.au-narrow_&]:p-0",
+  what: "px-3 py-2 [.au-narrow_&]:col-span-3 [.au-narrow_&]:row-start-2 [.au-narrow_&]:min-w-0 [.au-narrow_&]:p-0",
+  area: "px-3 py-2 [.au-narrow_&]:col-span-2 [.au-narrow_&]:row-start-4 [.au-narrow_&]:min-w-0 [.au-narrow_&]:self-center [.au-narrow_&]:p-0 [.au-narrow_&]:[&>span]:max-w-full [.au-narrow_&]:[&>span]:whitespace-normal",
+  result: "px-3 py-2 [.au-narrow_&]:col-start-3 [.au-narrow_&]:row-start-1 [.au-narrow_&]:justify-self-end [.au-narrow_&]:p-0",
+  action: "px-3 py-1.5 text-center [.au-narrow_&]:col-start-3 [.au-narrow_&]:row-start-4 [.au-narrow_&]:justify-self-end [.au-narrow_&]:p-0",
 };
 
 /** The table's scroll box. It decides from its own width, not the window's, whether the rows are a table or small cards: the sidebar takes
@@ -50,7 +50,7 @@ function ScrollRegion({ label, children }: { label: string; children: React.Reac
     <div
       ref={ref}
       {...(scrolls ? { tabIndex: 0, role: "region", "aria-label": label } : {})}
-      className={`scrollbar-thin px-2 pb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-violet-500 sm:px-4 sm:pb-4 ${wide ? "au-wide flex-1 [min-height:0] [overflow:auto]" : "au-narrow shrink-0"}`}
+      className={`scrollbar-thin px-2 pb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-violet-500 sm:px-4 sm:pb-2 ${wide ? "au-wide flex-1 [min-height:0] [overflow:auto]" : "au-narrow shrink-0"}`}
     >
       {children}
     </div>
@@ -67,12 +67,12 @@ export function AuditTable({ rows, meta, onView }: { rows: AuditRow[]; meta: Aud
     <ScrollRegion label={t("superAdmin.audit.tableScroll", "Audit rows, scroll sideways to see every column")}>
       <table role="table" className="w-full border-collapse text-[13.5px] [.au-narrow_&]:block [.au-wide_&]:min-w-[980px] [.au-wide_&]:table-fixed">
         <colgroup className="[.au-narrow_&]:hidden">
-          <col className="w-[64px]" />
-          <col className="w-[170px]" />
-          <col className="w-[200px]" />
+          <col className="w-[56px]" />
+          <col className="w-[132px]" />
+          <col className="w-[184px]" />
           <col />
           <col className="w-[150px]" />
-          <col className="w-[96px]" />
+          <col className="w-[88px]" />
           <col className="w-[110px]" />
         </colgroup>
         <thead role="rowgroup" className="[.au-narrow_&]:sr-only">
@@ -91,7 +91,7 @@ export function AuditTable({ rows, meta, onView }: { rows: AuditRow[]; meta: Aud
             <tr key={row.id} role="row" className="border-b border-[#EDF3EF] align-top text-ink transition-colors last:border-b-0 hover:bg-[#F4FAF7] [.au-narrow_&]:grid [.au-narrow_&]:grid-cols-[auto_minmax(0,1fr)_auto] [.au-narrow_&]:items-start [.au-narrow_&]:gap-x-3 [.au-narrow_&]:gap-y-1.5 [.au-narrow_&]:px-2 [.au-narrow_&]:py-3.5">
               <td role="cell" className={CELL.seq}><span className="[.au-wide_&]:hidden" aria-hidden="true">#</span>{row.seq}</td>
               <td role="cell" className={CELL.when}>
-                <time dateTime={row.occurred_at} title={formatUtc(row.occurred_at)} className="block text-[13px] [.au-narrow_&]:text-[14.5px]">
+                <time dateTime={row.occurred_at} title={formatUtc(row.occurred_at)} className="block text-[13px] [.au-wide_&]:leading-snug [.au-narrow_&]:text-[14.5px]">
                   {formatLocal(row.occurred_at, locale)}
                 </time>
               </td>
@@ -100,8 +100,12 @@ export function AuditTable({ rows, meta, onView }: { rows: AuditRow[]; meta: Aud
                 {row.is_legacy && <span className="text-[11.5px] [.au-narrow_&]:text-[13px] text-ink-muted">{t("superAdmin.audit.legacy", "Written before the audit upgrade")}</span>}
               </td>
               <td role="cell" className={CELL.what}>
-                <span className="line-clamp-3 [.au-narrow_&]:text-[15.5px] [.au-narrow_&]:leading-snug [.au-narrow_&]:font-medium" title={row.summary}>{row.summary}</span>
-                {row.tenant_name && <span className="mt-0.5 block text-[12px] [.au-narrow_&]:text-[13.5px] text-ink-muted">{t("superAdmin.audit.tenant", "Tenant")}: {row.tenant_name}</span>}
+                <span className="line-clamp-2 leading-snug [.au-narrow_&]:line-clamp-3 [.au-narrow_&]:text-[15.5px] [.au-narrow_&]:font-medium" title={row.summary}>
+                  {row.summary}
+                  {/* Wide: the tenant follows the sentence on the same lines, so a row stays two lines tall. */}
+                  {row.tenant_name && <span className="text-[12px] text-ink-muted [.au-narrow_&]:hidden"> · {t("superAdmin.audit.tenant", "Tenant")}: {row.tenant_name}</span>}
+                </span>
+                {row.tenant_name && <span className="mt-0.5 block text-[12px] [.au-wide_&]:hidden [.au-narrow_&]:text-[13.5px] text-ink-muted">{t("superAdmin.audit.tenant", "Tenant")}: {row.tenant_name}</span>}
               </td>
               <td role="cell" className={CELL.area}><Tag tone="muted">{(row.category && categoryLabel.get(row.category)) || row.category || "-"}</Tag></td>
               <td role="cell" className={CELL.result}><Tag tone={outcomeTone(row.outcome)}>{outcomeLabel(row.outcome)}</Tag></td>
