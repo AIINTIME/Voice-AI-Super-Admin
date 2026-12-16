@@ -44,7 +44,7 @@ export type FilterOption = string | { value: string; label: string; disabled?: b
 
 /** Pill dropdown. Options are plain strings (the string is the value) or { value, label } pairs.
  *  `fixedWidth` (for example "w-[210px]") locks the button and list to one size; long labels are cut with an ellipsis. `tall` uses the 52px height of the page header fields. */
-export function FilterSelect({ value, onChange, options, label, icon, className, fixedWidth, tall, field, toneClass, openUp, buttonLabel, rootClassName }: { value: string; onChange: (v: string) => void; options: readonly FilterOption[]; label: string; icon?: ReactNode; className?: string; fixedWidth?: string; tall?: boolean; /** The size of a form field (40px, 48px on a phone, 13px text) for a dropdown that sits in a form beside text inputs. Pair it with fixedWidth="w-full" to fill the row. */ field?: boolean; /** Colours the button (fill, border, text) in place of the default white glass. */ toneClass?: string; /** Open the list above the button, for a button at the bottom of a panel. */ openUp?: boolean; /** Text on the button in place of the chosen option, for an action menu such as "Update Status". */ buttonLabel?: string; /** Classes for the outer box, for example "w-full" with fixedWidth "w-full" to fill a row. */ rootClassName?: string }) {
+export function FilterSelect({ value, onChange, options, label, icon, className, fixedWidth, tall, field, toneClass, openUp, buttonLabel, rootClassName, listWidth }: { value: string; onChange: (v: string) => void; options: readonly FilterOption[]; label: string; icon?: ReactNode; className?: string; fixedWidth?: string; tall?: boolean; /** The size of a form field (40px, 48px on a phone, 13px text) for a dropdown that sits in a form beside text inputs. Pair it with fixedWidth="w-full" to fill the row. */ field?: boolean; /** Colours the button (fill, border, text) in place of the default white glass. */ toneClass?: string; /** Open the list above the button, for a button at the bottom of a panel. */ openUp?: boolean; /** Text on the button in place of the chosen option, for an action menu such as "Update Status". */ buttonLabel?: string; /** Classes for the outer box, for example "w-full" with fixedWidth "w-full" to fill a row. */ rootClassName?: string; /** With fixedWidth: the least width of the list in px, for a button squeezed narrower than its longest option. */ listWidth?: number }) {
   const [open, setOpen] = useState(false);
   const items = options.map((o): { value: string; label: string; disabled?: boolean } => (typeof o === "string" ? { value: o, label: o } : o));
   const current = buttonLabel ?? items.find((o) => o.value === value)?.label ?? value;
@@ -75,7 +75,7 @@ export function FilterSelect({ value, onChange, options, label, icon, className,
       const vw = document.documentElement.clientWidth;
       const vh = window.innerHeight;
       list.style.minWidth = `${r.width}px`;
-      list.style.width = fixedWidth ? `${r.width}px` : "";
+      list.style.width = fixedWidth ? `${Math.max(r.width, listWidth ?? 0)}px` : "";
       list.style.maxWidth = `${vw - 16}px`;
       list.style.maxHeight = "320px";
       const w = list.offsetWidth;
@@ -99,7 +99,7 @@ export function FilterSelect({ value, onChange, options, label, icon, className,
       window.removeEventListener("scroll", follow, true);
       window.removeEventListener("resize", follow);
     };
-  }, [open, openUp, fixedWidth]);
+  }, [open, openUp, fixedWidth, listWidth]);
 
   return (
     <div ref={root} className={cn("relative", rootClassName)} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>

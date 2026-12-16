@@ -84,6 +84,7 @@ export function SttModelsCard({
 
   return (
     <SettingsCard
+      searchTarget="studio-stt-card"
       icon={Mic}
       title={t("superAdmin.agentStudio.stt.title", "Speech to text (STT)")}
       hint={t("superAdmin.agentStudio.stt.hintTenant", "Pick a provider, then choose which of its models this tenant can use in Voice & Models. A disabled model is hidden from the dropdown.")}

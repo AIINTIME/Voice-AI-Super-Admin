@@ -6,7 +6,7 @@ import { languageOptions, localeLabels } from "@/app/common/lib/i18n/config";
 import { useLanguage } from "@/app/common/lib/i18n/language-provider";
 
 const pillBtn =
-  "glass-pill flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full pl-3.5 pr-3 max-sm:h-9 max-sm:gap-1 max-sm:pl-2.5 max-sm:pr-2 text-[13px] text-ink transition-shadow hover:shadow-neu-raised";
+  "flex h-10 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[14px] border border-[#BFE5CE] bg-[#D9F3E4] px-3.5 text-[13px] text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] transition-colors hover:bg-[#CDEEDB] max-sm:h-9 max-sm:gap-1 max-sm:px-2.5";
 
 export function LanguageMenu() {
   const { locale, setLocale } = useLanguage();
@@ -32,7 +32,6 @@ export function LanguageMenu() {
       <button type="button" className={pillBtn} aria-label="Language" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Globe size={18} />
         <span className="hidden text-[13.5px] font-medium text-ink sm:inline">{localeLabels[locale].replace(/\s*\(.*\)$/, "")}</span>
-        <span className="h-5 w-px shrink-0 bg-[#CDEFDB] max-sm:hidden" aria-hidden="true" />
         <ChevronDown size={16} className={open ? "shrink-0 rotate-180 transition-transform" : "shrink-0 transition-transform"} />
       </button>
       {open && (

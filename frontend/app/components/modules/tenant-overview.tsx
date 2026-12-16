@@ -5,13 +5,15 @@ import { CircleCheck, Eye, Layers, Pencil } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 
 /** One figure of the strip: an icon tile, the number, and its label. */
-function Stat({ tile, value, label }: { tile: ReactNode; value: number; label: string }) {
+function Stat({ tile, value, label, className, hero }: { tile: ReactNode; value: number; label: string; className?: string; hero?: boolean }) {
   return (
-    <div className="flex items-center justify-center gap-3">
+    <div
+      className={`flex items-center justify-center gap-3 max-sm:justify-start max-sm:gap-3 max-sm:rounded-2xl max-sm:border max-sm:border-white max-sm:bg-gradient-to-br max-sm:p-3 max-sm:shadow-[0_3px_10px_rgba(41,123,85,0.08)] ${hero ? "max-sm:p-3.5" : ""} ${className ?? ""}`}
+    >
       {tile}
-      <div className="leading-tight">
-        <p className="text-[23px] font-bold leading-[25px] tracking-[-0.02em] text-ink">{value}</p>
-        <p className="mt-0.5 text-[12px] leading-[15px] text-ink-muted">{label}</p>
+      <div className="min-w-0 leading-tight">
+        <p className={`text-[23px] font-bold leading-[25px] tracking-[-0.02em] text-ink ${hero ? "max-sm:text-[30px] max-sm:leading-[32px]" : "max-sm:text-[22px]"}`}>{value}</p>
+        <p className={`mt-0.5 text-[12px] leading-[15px] text-ink-muted ${hero ? "max-sm:text-[13px]" : "max-sm:text-[12px]"}`}>{label}</p>
       </div>
     </div>
   );
@@ -29,7 +31,8 @@ export function TenantOverview({ total, enabled, editable, viewOnly }: { total: 
   return (
     <section
       aria-label={t("superAdmin.modules.overview.title", "Tenant Overview")}
-      className="relative min-h-[172px] overflow-hidden rounded-[16px] border border-[#EDF2EF] bg-gradient-to-br from-[#FCFDFC] via-[#F6FAF8] to-[#E8F7EF] px-4 pb-4 pt-[19px] shadow-[0_5px_16px_rgba(41,123,85,0.045)]"
+      data-search-target="modules-overview"
+      className="relative min-h-[172px] overflow-hidden rounded-[16px] border border-[#EDF2EF] bg-gradient-to-br from-[#FCFDFC] via-[#F6FAF8] to-[#E8F7EF] px-4 pb-4 pt-[19px] max-sm:min-h-0 max-sm:px-3 max-sm:pb-3 max-sm:pt-4 shadow-[0_5px_16px_rgba(41,123,85,0.045)]"
     >
       <svg aria-hidden="true" viewBox="0 0 600 160" preserveAspectRatio="none" className="pointer-events-none absolute bottom-0 right-0 h-full w-3/5">
         <defs>
@@ -57,12 +60,14 @@ export function TenantOverview({ total, enabled, editable, viewOnly }: { total: 
       </svg>
 
       <div className="relative">
-        <h2 className="text-[20px] font-bold leading-6 tracking-[-0.02em] text-ink">{t("superAdmin.modules.overview.title", "Tenant Overview")}</h2>
+        <h2 className="text-[18px] font-bold leading-6 sm:text-[20px] tracking-[-0.02em] text-ink">{t("superAdmin.modules.overview.title", "Tenant Overview")}</h2>
         <p className="mt-0.5 text-[12.5px] leading-4 text-ink-muted">{t("superAdmin.modules.overview.subtitle", "The home screen of the tenant app.")}</p>
 
-        <div className="mt-[27px] grid min-h-[66px] grid-cols-2 items-center gap-y-3 rounded-[14px] border border-white/90 bg-white/80 px-3 py-2 shadow-[0_3px_12px_rgba(41,123,85,0.045)] backdrop-blur-[2px] sm:grid-cols-5 sm:gap-y-0 sm:divide-x sm:divide-[#DCE3DF] sm:px-2 sm:py-1 [&>*]:sm:min-h-[34px]">
+        <div className="mt-3.5 grid min-h-[66px] grid-cols-2 items-stretch gap-2.5 rounded-[14px] sm:mt-[27px] sm:items-center sm:border sm:border-white/90 sm:bg-white/80 sm:shadow-[0_3px_12px_rgba(41,123,85,0.045)] sm:backdrop-blur-[2px] sm:grid-cols-5 sm:gap-x-0 sm:gap-y-0 sm:divide-x sm:divide-[#DCE3DF] sm:px-2 sm:py-1 [&>*]:sm:min-h-[34px]">
           <Stat
             value={total}
+            className="col-span-2 sm:col-span-1 max-sm:from-white max-sm:to-[#DDF3E6]"
+            hero
             label={t("superAdmin.modules.overview.total", "Total Modules")}
             tile={
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E9FBEF] text-[#176B40]">
@@ -72,6 +77,7 @@ export function TenantOverview({ total, enabled, editable, viewOnly }: { total: 
           />
           <Stat
             value={enabled}
+            className="sm:col-span-1 max-sm:from-white max-sm:to-[#E4F6EB]"
             label={t("superAdmin.modules.overview.enabled", "Enabled")}
             tile={
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EAF9E7] text-[#168638]">
@@ -81,6 +87,7 @@ export function TenantOverview({ total, enabled, editable, viewOnly }: { total: 
           />
           <Stat
             value={disabled}
+            className="sm:col-span-1 max-sm:from-white max-sm:to-[#E9EEEC]"
             label={t("superAdmin.modules.overview.disabled", "Disabled")}
             tile={
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F0F3F2] text-[#5B6B63]">
@@ -90,6 +97,7 @@ export function TenantOverview({ total, enabled, editable, viewOnly }: { total: 
           />
           <Stat
             value={editable}
+            className="sm:col-span-1 max-sm:from-white max-sm:to-[#E1F0FB]"
             label={t("superAdmin.modules.overview.editAccess", "Edit Access")}
             tile={
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E3F4EA] text-[#176B40]">
@@ -99,6 +107,7 @@ export function TenantOverview({ total, enabled, editable, viewOnly }: { total: 
           />
           <Stat
             value={viewOnly}
+            className="sm:col-span-1 max-sm:from-white max-sm:to-[#FCEFD4]"
             label={t("superAdmin.modules.overview.viewOnly", "View Only")}
             tile={
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-status-warning-bg text-status-warning-text">

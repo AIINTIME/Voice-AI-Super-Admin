@@ -63,7 +63,7 @@ export function LevelPicker({
             onClick={() => !selected && onChange(choice.id)}
             className={cn(
               "rounded-full px-3 py-1 transition-colors disabled:cursor-not-allowed",
-              split && cn("border shadow-[0_1px_3px_rgba(19,43,32,0.08)]", compact ? "px-3 py-1" : "px-4 py-1.5"),
+              split && cn("border shadow-[0_1px_3px_rgba(19,43,32,0.08)]", compact ? "px-3 py-1 max-sm:py-1.5" : "px-4 py-1.5 max-sm:py-2 max-sm:text-[13px]"),
               selected
                 ? choice.id === "view"
                   ? cn("bg-status-warning-bg text-status-warning-text", split && "border-status-warning/40")

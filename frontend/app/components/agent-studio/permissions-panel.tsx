@@ -85,6 +85,7 @@ export function PermissionsPanel({
             <>
               {llmCard ?? (
               <SettingsCard
+                searchTarget="studio-llm-card"
                 icon={Cpu}
                 title={t("superAdmin.agentStudio.models.title", "Language models (LLM)")}
                 hint={t(
@@ -109,6 +110,7 @@ export function PermissionsPanel({
               <div className={sttCard || ttsCard ? "grid items-start gap-4 min-[1900px]:grid-cols-2 [&>*]:min-w-0" : "grid gap-4 lg:grid-cols-2"}>
                 {sttCard ?? (
                 <SettingsCard
+                  searchTarget="studio-stt-card"
                   icon={Mic}
                   title={t("superAdmin.agentStudio.stt.title", "Speech to text (STT)")}
                   hint={t(
@@ -129,6 +131,7 @@ export function PermissionsPanel({
 
                 {ttsCard ?? (
                 <SettingsCard
+                  searchTarget="studio-tts-card"
                   icon={AudioLines}
                   title={t("superAdmin.agentStudio.tts.title", "Text to speech (TTS)")}
                   hint={t(
@@ -153,6 +156,7 @@ export function PermissionsPanel({
           {/* Tools: Tools and Regression Tests */}
           {tab === "tools" && (
             <SettingsCard
+              searchTarget="studio-tools-card"
               icon={Wrench}
               title={t("superAdmin.agentStudio.features.title", "Tools and Regression Tests")}
               hint={t("superAdmin.agentStudio.features.hint", "Switch a whole area of Agent Studio on or off for this admin.")}

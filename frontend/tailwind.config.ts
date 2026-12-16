@@ -170,6 +170,23 @@ const config: Config = {
           "0%": { opacity: "0", transform: "translateY(-4px)" },
           "100%": { opacity: "1", transform: "translateY(0)" },
         },
+        // A bottom sheet on a phone (the tenant picker's list): slides up from the bottom edge, leaves a little faster. The backdrop fades.
+        sheetIn: {
+          "0%": { transform: "translateY(100%)" },
+          "100%": { transform: "translateY(0)" },
+        },
+        sheetOut: {
+          "0%": { transform: "translateY(0)" },
+          "100%": { transform: "translateY(100%)" },
+        },
+        fadeIn: {
+          "0%": { opacity: "0" },
+          "100%": { opacity: "1" },
+        },
+        fadeOut: {
+          "0%": { opacity: "1" },
+          "100%": { opacity: "0" },
+        },
         // Enable Modules: an outer card grows in from its top left corner, and the cards inside rise one after another.
         panelIn: {
           "0%": { opacity: "0", transform: "translateY(10px) scale(0.965)" },
@@ -184,6 +201,10 @@ const config: Config = {
         "dropdown-in": "dropdownIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both",
         "dropdown-out": "dropdownOut 130ms cubic-bezier(0.4, 0, 1, 1) both",
         "dropdown-item": "dropdownItem 170ms cubic-bezier(0.16, 1, 0.3, 1) both",
+        "sheet-in": "sheetIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both",
+        "sheet-out": "sheetOut 130ms cubic-bezier(0.4, 0, 1, 1) both",
+        "fade-in": "fadeIn 200ms ease-out both",
+        "fade-out": "fadeOut 130ms ease-in both",
         "panel-in": "panelIn 380ms cubic-bezier(0.16, 1, 0.3, 1) both",
         "card-rise": "cardRise 420ms cubic-bezier(0.16, 1, 0.3, 1) both",
       },

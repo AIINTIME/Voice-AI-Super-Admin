@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronRight, ChevronsRight, House, Search } from "lucide-react";
+import { ChevronRight, ChevronsRight, House } from "lucide-react";
 import { AccountMenu } from "@/app/components/layout/account-menu";
 import { RightDock } from "@/app/components/dashboard/right-dock";
+import { GlobalSearch } from "@/app/components/layout/global-search";
+import { useSearchFocus } from "@/app/components/layout/use-search-focus";
 import { LanguageMenu } from "@/app/components/layout/language-menu";
 import { NotificationMenu } from "@/app/components/layout/notification-menu";
 import { toggleMobileNav, useMobileNavOpen } from "@/app/components/layout/mobile-nav";
@@ -45,19 +47,6 @@ export function FounderBreadcrumb({ current, extra, home = true }: { current: st
   );
 }
 
-/** The full-width search box in the top bar. Sample only: it does not search anything yet. */
-function TopSearch({ className }: { className?: string }) {
-  const t = useT();
-  // On a phone the box shares its row with the menu button and three controls, so the hint shortens to one word.
-  const phone = useMediaQuery("(max-width: 479.98px)");
-  return (
-    <label className={cn("glass-pill flex h-10 min-w-0 items-center gap-2.5 rounded-full px-3.5 text-ink-muted focus-within:ring-2 focus-within:ring-[#1E9E5A]/40 sm:h-[46px] sm:gap-3 sm:px-4", className ?? "flex-1")}>
-      <Search size={18} strokeWidth={2} aria-hidden="true" className="shrink-0" />
-      <input type="search" aria-label={t("founder.search", "Search")} placeholder={phone ? t("founder.search", "Search") : t("founder.search.placeholder", "Search tenants, agents, calls")} className="min-w-0 flex-1 text-ellipsis bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-muted" />
-    </label>
-  );
-}
-
 /** The Super Admin top bar: on the left the admin picker (instead of the admin dashboard's search box), or the page's own
  *  heading where PAGE_HEADINGS has one, then language, notifications and the account menu. The Dashboard has no admin in
  *  focus, so its left side is the search box. */
@@ -85,18 +74,18 @@ function SuperAdminTopBar() {
       )}
       {pathname === SUPER_ADMIN_PATH ? (
         // The Dashboard has no admin in focus, so the top bar holds just the search.
-        <TopSearch />
+        <GlobalSearch />
       ) : pathname === FOUNDER_CLIENT_PORTFOLIO_PATH ? (
         // The trail for this page sits inside the page header; the top bar holds a full-width search.
-        <TopSearch />
+        <GlobalSearch />
       ) : pathname === FOUNDER_REVENUE_PATH ? (
         // Revenue & Usage has no trail; the top bar holds just the search.
-        <TopSearch />
+        <GlobalSearch />
       ) : FOUNDER_PATHS.includes(pathname) ? (
         <FounderBreadcrumb current={t(`founder.crumb.${pathname}`, FOUNDER_CRUMBS[pathname])} extra={FOUNDER_EXTRA_CRUMB[pathname]} />
       ) : (
         // The tenant picker sits in the page header (TopBar center); the top bar holds the search.
-        <TopSearch />
+        <GlobalSearch />
       )}
       <div className="relative ml-auto flex shrink-0 items-center gap-1 sm:gap-2.5">
         {/* relative: below sm the three menus open from this block, not from their own small buttons, so they stay inside the window. */}
@@ -112,6 +101,8 @@ function SuperAdminTopBar() {
 /** The area right of the Super Admin sidebar: its top bar, then the rounded glass content shell (same shell as AppFrame). Dialogs centre on it (data-modal-area). */
 export function SuperAdminFrame({ children }: { children: ReactNode }) {
   const mainRef = useRef<HTMLElement>(null);
+  // A result of the top search opens its page with ?focus=...: scroll to that part and flash it.
+  useSearchFocus();
   // The Dashboard's Add KPI panel becomes a bottom sheet on small screens. It is fixed to the window, so it needs to know where this
   // area starts (right of the sidebar) to stay clear of the sidebar. Published as --sa-main-left; it follows the sidebar opening or closing.
   useEffect(() => {

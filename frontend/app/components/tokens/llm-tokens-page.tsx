@@ -218,7 +218,7 @@ export function LlmTokensPage({ tabs, panelId, labelledBy }: { tabs: ReactNode; 
                 <TokenSummaryCard label={t("superAdmin.tokens.allocatedProviders", "Allocated providers")} value={`${formatNumber(given)} / ${formatNumber(providers.length)}`} caption={t("superAdmin.tokens.providersCaption", "Providers with a token allocation")} icon={Network} tone="orange" />
               </ul>
 
-              <section aria-label={t("superAdmin.tokens.providers", "LLM providers")} className="grow-unless-roomy flex shrink-0 basis-auto [@media(min-width:900px)_and_(min-height:720px)]:basis-full min-h-[320px] flex-col overflow-hidden rounded-[26px] border border-white bg-white/60 shadow-[0_8px_24px_rgba(41,123,85,0.07)]">
+              <section data-search-target="credits-llm-providers" aria-label={t("superAdmin.tokens.providers", "LLM providers")} className="grow-unless-roomy flex shrink-0 basis-auto [@media(min-width:900px)_and_(min-height:720px)]:basis-full min-h-[320px] flex-col overflow-hidden rounded-[26px] border border-white bg-white/60 shadow-[0_8px_24px_rgba(41,123,85,0.07)]">
                 <div className="shrink-0 px-3 pt-3 sm:px-5 sm:pt-5">
                   <div className="border-b border-ink/10 pb-3 sm:pb-5">
                     {/* A grid: on a phone the hint takes the full width under the icon and title, so it is not squeezed beside the icon. */}

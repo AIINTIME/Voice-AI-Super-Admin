@@ -242,6 +242,25 @@
     -webkit-backdrop-filter: blur(14px) saturate(150%);
     backdrop-filter: blur(14px) saturate(150%);
   }
+  /* From a tablet up the shell, and the page header that sits at its top, take a rounder corner. */
+  @media (min-width: 640px) { .glass-shell { border-radius: 36px; } }
+
+  /* The highlight of the part a top-search result opened (search-focus.ts): a box laid over it, outside the page's own boxes, so nothing clips it and
+     React cannot redraw it away. A green ring with a white ring around it and a soft glow, so it shows on a light or a dark background. */
+  .search-focus-ring {
+    position: fixed;
+    z-index: 75;
+    box-sizing: border-box;
+    pointer-events: none;
+    border: 4px solid #0F8A4B;
+    background: rgba(30, 158, 90, 0.14);
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 0 8px rgba(30, 158, 90, 0.38), 0 14px 38px rgba(30, 158, 90, 0.45);
+    opacity: 1;
+    transition: opacity 0.6s ease;
+    animation: search-focus-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), search-focus-pulse 0.9s ease-in-out 0.45s 2;
+  }
+  .search-focus-ring.is-out { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { .search-focus-ring { animation: none; } }
 
   .glass-sidebar {
     border-radius: 28px;
@@ -661,4 +680,14 @@
   .glass-header :is(.min-h-\[52px\]) { min-height: 2.75rem; }
   .glass-header button, .glass-header label { font-size: 13px; }
   .glass-header :is(.h-11, .h-12, .h-14, .h-\[52px\]) { padding-top: 0; padding-bottom: 0; }
+}
+
+/* Outside the layers, so it is always kept. Used by .search-focus-ring. */
+@keyframes search-focus-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 0 8px rgba(30, 158, 90, 0.38), 0 14px 38px rgba(30, 158, 90, 0.45); }
+  50% { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 0 16px rgba(30, 158, 90, 0.2), 0 14px 46px rgba(30, 158, 90, 0.6); }
+}
+@keyframes search-focus-in {
+  from { opacity: 0; transform: scale(1.03); }
+  to { opacity: 1; transform: none; }
 }

@@ -13,15 +13,18 @@ export function SettingsCard({
   hint,
   badge,
   children,
+  searchTarget,
 }: {
   icon: LucideIcon;
   title: string;
   hint: string;
   badge?: ReactNode;
   children: ReactNode;
+  /** Marks the card for the top search (data-search-target), so it can be scrolled to and flashed. */
+  searchTarget?: string;
 }) {
   return (
-    <section className="rounded-2xl border border-white bg-white/70 p-3.5 shadow-[0_6px_18px_rgba(41,123,85,0.07)] sm:p-5">
+    <section data-search-target={searchTarget} className="rounded-2xl border border-white bg-white/70 p-3.5 shadow-[0_6px_18px_rgba(41,123,85,0.07)] sm:p-5">
       {/* A grid, so on a phone the count badge sits under the title (the title keeps the whole width) and on a wider card it sits at the right. */}
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-3.5 sm:gap-y-0">
         <span className="glass-tile col-start-1 row-span-2 row-start-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:row-span-2 sm:h-10 sm:w-10">

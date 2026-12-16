@@ -35,6 +35,8 @@ export interface AuditPage {
   has_more: boolean;
   /** Pass as before_seq to read the next, older page. */
   next_before_seq: number | null;
+  /** Rows that match the filters, in all. Sent with the first page only. */
+  total?: number | null;
 }
 
 export interface AuditMeta {

@@ -42,6 +42,14 @@ const RISE = "animate-card-rise motion-reduce:animate-none";
 /** True when a click came from a control inside the card (arrow, switch, Edit or View, a list under it), which does its own job. */
 const fromControl = (e: MouseEvent) => !!(e.target as HTMLElement).closest("button, a, input, [role=radiogroup], [data-no-toggle]");
 
+/** On a phone a card is a grid: icon tile, text and arrow in one row, and the controls full width under them. */
+const TILE_PHONE = "max-sm:col-start-1 max-sm:row-start-1 max-sm:flex max-sm:h-11 max-sm:w-11 max-sm:items-center max-sm:justify-center max-sm:rounded-xl";
+const CHEVRON_PHONE = "max-sm:col-start-3 max-sm:row-start-1 max-sm:-m-2 max-sm:p-2";
+/** The row of Edit and View under a card on a phone: full width, the two pills the same size. */
+const PHONE_LEVEL_ROW =
+  "max-sm:col-span-3 max-sm:row-start-2 max-sm:border-t max-sm:border-ink/10 max-sm:pt-3 max-sm:[&>[role=radiogroup]]:flex max-sm:[&>[role=radiogroup]]:flex-1 max-sm:[&>[role=radiogroup]]:gap-3 max-sm:[&_[role=radio]]:min-h-[42px] max-sm:[&_[role=radio]]:flex-1 max-sm:[&_[role=radio]]:text-[13.5px]";
+const CONTROLS_PHONE = "max-sm:col-span-3 max-sm:row-start-2 max-sm:mt-3 max-sm:h-auto max-sm:min-h-[44px] max-sm:border-t max-sm:border-ink/10 max-sm:pt-3";
+
 const CARD_ON = "border-white bg-[linear-gradient(135deg,#FFFFFF_0%,#FFFFFF_55%,#E4F6EB_100%)] shadow-[0_6px_18px_rgba(41,123,85,0.09)]";
 const CARD_OFF = "border-white/80 bg-[linear-gradient(135deg,#FBFCFB_0%,#F3F6F4_100%)] shadow-[0_3px_10px_rgba(19,43,32,0.04)]";
 
@@ -88,37 +96,55 @@ export function ModuleCard({
       onClick={(e) => canOpen && !fromControl(e) && onOpen?.()}
       className={cn(
         "relative flex flex-col overflow-hidden rounded-2xl border p-4 transition-[background,box-shadow] duration-200 motion-reduce:transition-none",
+        "max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-x-3 max-sm:p-3.5",
         RISE,
         checked ? CARD_ON : CARD_OFF,
         canOpen && "cursor-pointer hover:shadow-[0_10px_26px_rgba(41,123,85,0.17)]"
       )}
     >
-      <div className="flex items-start justify-between">
-        <Icon size={28} strokeWidth={1.75} aria-hidden="true" className={cn("transition-colors", checked ? "text-accent-violet-600" : "text-ink-muted/70")} />
+      <div className="flex items-start justify-between max-sm:contents">
+        <span className={cn(TILE_PHONE, checked ? "max-sm:bg-[#DDF5E6]" : "max-sm:bg-ink/5")}>
+          <Icon size={28} strokeWidth={1.75} aria-hidden="true" className={cn("transition-colors", checked ? "text-accent-violet-600" : "text-ink-muted/70")} />
+        </span>
         {onOpen &&
           (checked ? (
             <button
               type="button"
               aria-label={`${t("superAdmin.modules.open", "Open")} ${name}`}
               onClick={onOpen}
-              className="-m-1 rounded-lg p-1 text-ink transition-colors hover:bg-ink/5"
+              className="-m-1 rounded-lg p-1 text-ink transition-colors hover:bg-ink/5 max-sm:hidden"
             >
               <ChevronRight size={26} aria-hidden="true" />
             </button>
           ) : (
-            <ChevronRight size={26} aria-hidden="true" className="text-ink-muted/40" />
+            <ChevronRight size={26} aria-hidden="true" className="text-ink-muted/40 max-sm:hidden" />
           ))}
       </div>
 
-      <div className={cn("mt-3 min-w-0 flex-1 transition-opacity", !checked && "opacity-70")}>
+      <div className={cn("mt-3 min-w-0 flex-1 transition-opacity max-sm:col-start-2 max-sm:row-start-1 max-sm:mt-0", !checked && "opacity-70")}>
         <p className="text-[16px] font-bold tracking-[-0.01em] text-ink">{name}</p>
-        <p className="mt-1 max-w-[220px] text-[13.5px] leading-snug text-ink-muted">{description}</p>
+        <p className="mt-1 max-w-[220px] text-[13.5px] leading-snug text-ink-muted max-sm:max-w-none max-sm:text-[13px]">{description}</p>
       </div>
 
       {/* The text above takes the spare height, so this row sits at the bottom of every card and lines up across a row of cards. */}
-      <div className="mt-4 flex h-9 shrink-0 items-center justify-between gap-3">
-        <div className="min-w-0">{checked ? level : null}</div>
-        <ToggleSwitch checked={checked} onChange={onChange} label={name} disabled={disabled} title={disabled ? lockedHint : undefined} />
+      {/* Phone: the switch sits at the top right, beside the name. Edit, View and the open arrow share a full-width row under a divider. */}
+      <div className="mt-4 flex h-9 shrink-0 items-center justify-between gap-3 max-sm:contents">
+        <div className={cn("min-w-0", PHONE_LEVEL_ROW, "max-sm:flex max-sm:items-center max-sm:gap-3 max-sm:empty:hidden")}>
+          {checked ? level : null}
+          {canOpen && (
+            <button
+              type="button"
+              aria-label={`${t("superAdmin.modules.open", "Open")} ${name}`}
+              onClick={onOpen}
+              className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-ink/15 bg-white text-ink shadow-[0_1px_3px_rgba(19,43,32,0.08)] transition-colors hover:bg-ink/5 sm:hidden"
+            >
+              <ChevronRight size={20} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <div className="max-sm:col-start-3 max-sm:row-start-1">
+          <ToggleSwitch checked={checked} onChange={onChange} label={name} disabled={disabled} title={disabled ? lockedHint : undefined} />
+        </div>
       </div>
     </li>
   );
@@ -149,29 +175,32 @@ export function ModuleRowCard({
   /** The Edit or View control. Drawn only while the module is on. */
   level?: ReactNode;
 }) {
-  const t = useT();
   return (
     <div
       style={riseStyle(0)}
       className={cn(
-        "flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border px-5 py-3.5 transition-[background,box-shadow] duration-200 motion-reduce:transition-none",
+        "flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border px-5 py-3.5 transition-[background,box-shadow] duration-200 motion-reduce:transition-none max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-3 max-sm:p-3.5",
         RISE,
         checked ? CARD_ON : CARD_OFF
       )}
     >
-      <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-colors", checked ? "bg-[#DDF5E6] text-accent-violet-600" : "bg-ink/5 text-ink-muted/70")}>
+      <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-colors max-sm:col-start-1 max-sm:row-start-1", checked ? "bg-[#DDF5E6] text-accent-violet-600" : "bg-ink/5 text-ink-muted/70")}>
         <Icon size={28} strokeWidth={1.75} aria-hidden="true" />
       </span>
-      <div className={cn("min-w-[180px] flex-1 transition-opacity", !checked && "opacity-70")}>
+      <div className={cn("min-w-[180px] flex-1 transition-opacity max-sm:col-start-2 max-sm:row-start-1 max-sm:min-w-0", !checked && "opacity-70")}>
         <p className="text-[16px] font-bold tracking-[-0.01em] text-ink">{name}</p>
         <p className="mt-0.5 text-[13.5px] leading-snug text-ink-muted">{description}</p>
       </div>
-      <div className="flex items-center gap-5">
-        {checked && level}
-        <span className="w-[68px] text-right text-[14px] font-medium text-ink">
-          {checked ? t("superAdmin.agentStudio.state.on", "Enabled") : t("superAdmin.agentStudio.state.off", "Disabled")}
-        </span>
-        <ToggleSwitch checked={checked} onChange={onChange} label={name} disabled={disabled} title={disabled ? lockedHint : undefined} />
+      {/* Phone: the switch sits at the top right, beside the name, with no state word. Edit and View share a full-width row under a divider. */}
+      <div className="flex items-center gap-5 max-sm:contents">
+        {checked && level && (
+          <div className={cn(PHONE_LEVEL_ROW, "max-sm:flex")}>
+            {level}
+          </div>
+        )}
+        <div className="flex items-center gap-5 max-sm:col-start-3 max-sm:row-start-1">
+          <ToggleSwitch checked={checked} onChange={onChange} label={name} disabled={disabled} title={disabled ? lockedHint : undefined} />
+        </div>
       </div>
     </div>
   );
@@ -251,28 +280,31 @@ export function SubPageCard({
       onClick={(e) => expandable && !fromControl(e) && onOpen()}
       className={cn(
         "relative flex flex-col overflow-hidden rounded-2xl border p-4",
+        "max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-x-3 max-sm:p-3.5",
         RISE,
         CARD_ON,
         expandable && "cursor-pointer transition-shadow duration-200 hover:shadow-[0_10px_26px_rgba(41,123,85,0.17)]"
       )}
     >
-      <div className="flex items-start justify-between">
-        <SubPageIcon name={subPage.name} className="text-accent-violet-600" />
+      <div className="flex items-start justify-between max-sm:contents">
+        <span className={cn(TILE_PHONE, "max-sm:bg-[#DDF5E6]")}>
+          <SubPageIcon name={subPage.name} className="text-accent-violet-600" />
+        </span>
         {expandable && (
           <button
             type="button"
             aria-label={`${t("superAdmin.modules.open", "Open")} ${subPage.name}`}
             onClick={onOpen}
-            className="-m-1 rounded-lg p-1 text-ink transition-colors hover:bg-ink/5"
+            className={cn("-m-1 rounded-lg p-1 text-ink transition-colors hover:bg-ink/5", CHEVRON_PHONE)}
           >
             <ChevronRight size={26} aria-hidden="true" />
           </button>
         )}
       </div>
 
-      <div className="mt-3 min-w-0 flex-1">
+      <div className="mt-3 min-w-0 flex-1 max-sm:col-start-2 max-sm:row-start-1 max-sm:mt-0">
         <p className="text-[16px] font-bold tracking-[-0.01em] text-ink">{subPage.name}</p>
-        <p className="mt-1 text-[13.5px] leading-snug text-ink-muted">
+        <p className="mt-1 text-[13.5px] leading-snug text-ink-muted max-sm:text-[13px]">
           {summary || t("superAdmin.modules.noTabs", "No tabs or buttons.")}
           {atView > 0 && (
             <span className="ml-2 rounded-full bg-status-warning-bg px-2 py-0.5 text-[11.5px] font-semibold text-status-warning-text">
@@ -282,7 +314,7 @@ export function SubPageCard({
         </p>
       </div>
 
-      <div className="mt-4 flex h-9 shrink-0 items-center">
+      <div className={cn("mt-4 flex h-9 shrink-0 items-center", CONTROLS_PHONE, "max-sm:[&>[role=radiogroup]]:flex max-sm:[&>[role=radiogroup]]:flex-1 max-sm:[&>[role=radiogroup]]:gap-3 max-sm:[&_[role=radio]]:min-h-[42px] max-sm:[&_[role=radio]]:flex-1 max-sm:[&_[role=radio]]:text-[13.5px]")}>
         <LevelPicker
           split
           value={subPageLocked ? "view" : levelOf(subPage.key)}
@@ -417,41 +449,44 @@ export function ModuleGroupCard({
 }) {
   const t = useT();
   return (
-    <section className="origin-top-left animate-panel-in rounded-2xl border border-white bg-white/70 p-5 shadow-[0_6px_18px_rgba(41,123,85,0.07)] motion-reduce:animate-none">
-      <div className="flex items-center gap-5">
+    <section className="origin-top-left animate-panel-in rounded-2xl border border-white bg-white/70 p-3.5 shadow-[0_6px_18px_rgba(41,123,85,0.07)] motion-reduce:animate-none sm:p-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 sm:flex-nowrap sm:gap-5">
         {onBack && (
           <button
             type="button"
             onClick={onBack}
             aria-label={t("superAdmin.modules.back", "Back to modules")}
             title={t("superAdmin.modules.back", "Back to modules")}
-            className="-mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/40 bg-gradient-accent text-white shadow-[0_6px_14px_rgba(41,123,85,0.3)] transition-[filter,transform] hover:brightness-110 active:scale-95 motion-reduce:transition-none"
+            className="order-1 -mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/40 bg-gradient-accent text-white shadow-[0_6px_14px_rgba(41,123,85,0.3)] transition-[filter,transform] hover:brightness-110 active:scale-95 motion-reduce:transition-none"
           >
             <ArrowLeft size={18} aria-hidden="true" />
           </button>
         )}
-        <span className="glass-tile flex h-16 w-16 shrink-0 items-center justify-center rounded-[20px]">
+        <span className="glass-tile order-2 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl sm:h-16 sm:w-16 sm:rounded-[20px]">
           <Icon size={28} strokeWidth={1.9} aria-hidden="true" />
         </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="text-[24px] font-bold leading-tight tracking-[-0.02em] text-ink">{title}</h3>
-          <p className="mt-1 text-[14px] leading-snug text-ink-muted">{hint}</p>
+        <div className="min-w-0 text-left max-sm:contents sm:order-3 sm:flex-1">
+          <h3 className="text-[19px] font-bold leading-tight tracking-[-0.02em] text-ink max-sm:order-3 max-sm:min-w-0 max-sm:flex-1 sm:text-[24px]">{title}</h3>
+          <p className="text-[13px] leading-snug text-ink-muted max-sm:order-5 max-sm:w-full sm:mt-1 sm:text-[14px]">{hint}</p>
         </div>
-        {badge}
-        {control}
+        {/* On a phone the cross stays beside the title and the badge and switch drop to a row of their own, so nothing is squeezed. */}
+        <div className="order-6 flex w-full items-center justify-between gap-3 border-t border-ink/10 pt-3 empty:hidden sm:order-4 sm:w-auto sm:gap-5 sm:border-0 sm:pt-0">
+          {badge}
+          {control}
+        </div>
         {onClose && (
           <button
             type="button"
             onClick={onClose}
             aria-label={t("superAdmin.modules.closeToMain", "Close and go back to the main card")}
             title={t("superAdmin.modules.closeToMain", "Close and go back to the main card")}
-            className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-status-danger bg-transparent text-status-danger-text transition-colors hover:bg-status-danger hover:text-white active:scale-95 motion-reduce:transition-none"
+            className="group order-4 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-status-danger sm:order-5 bg-transparent text-status-danger-text transition-colors hover:bg-status-danger hover:text-white active:scale-95 motion-reduce:transition-none"
           >
             <X size={20} strokeWidth={2.5} aria-hidden="true" className="transition-transform duration-300 ease-soft group-hover:rotate-90 motion-reduce:transition-none" />
           </button>
         )}
       </div>
-      <div className="mt-5">{children}</div>
+      <div className="mt-4 sm:mt-5">{children}</div>
     </section>
   );
 }

@@ -58,7 +58,7 @@ export default function SettingsPage() {
         </div>
       </div>
       <section aria-label={t("sidebar.nav.aiServiceConsole", "AI Service Console")} className="sa-scroll scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-1 sm:px-4 sm:pb-4">
-        <div role="tabpanel" className="mx-auto w-full max-w-[1760px]" id={tabPanelId(SETTINGS_TABS_ID, tab)} aria-labelledby={tabButtonId(SETTINGS_TABS_ID, tab)}>
+        <div role="tabpanel" data-search-target={`console-panel-${tab}`} className="mx-auto w-full max-w-[1760px]" id={tabPanelId(SETTINGS_TABS_ID, tab)} aria-labelledby={tabButtonId(SETTINGS_TABS_ID, tab)}>
           {/* key: each tab starts from its own state, so a form left open in one never shows in another. */}
           {tab === "llm" && <ProviderSettingsTab key="llm" kind="llm" api={llmApi} addOpen={adding} onAddClose={() => setAdding(false)} />}
           {tab === "stt" && <SttSettingsTab key="stt" addOpen={adding} onAddClose={() => setAdding(false)} />}

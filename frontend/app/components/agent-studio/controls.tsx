@@ -45,7 +45,7 @@ export function ToggleSwitch({
 }
 
 /** Round initials badge for an admin. */
-export function AdminAvatar({ name, size = "md" }: { name: string; size?: "md" | "lg" }) {
+export function AdminAvatar({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg" }) {
   const initials = name
     .split(/\s+/)
     .filter(Boolean)
@@ -57,7 +57,7 @@ export function AdminAvatar({ name, size = "md" }: { name: string; size?: "md" |
       aria-hidden="true"
       className={cn(
         "flex shrink-0 items-center justify-center rounded-full border border-white/50 bg-gradient-accent font-semibold text-white shadow-[0_6px_14px_rgba(41,123,85,0.25)]",
-        size === "lg" ? "h-12 w-12 text-[16px]" : "h-10 w-10 text-[13.5px]"
+        size === "lg" ? "h-12 w-12 text-[16px]" : size === "sm" ? "h-9 w-9 text-[13px]" : "h-10 w-10 text-[13.5px]"
       )}
     >
       {initials}

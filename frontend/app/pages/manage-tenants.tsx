@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Building2, Eye, EyeClosed } from "lucide-react";
 import { AdminAvatar, SearchField } from "@/app/components/agent-studio/controls";
+import { useDeepLink } from "@/app/components/layout/deep-link";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
 import { FilterSelect } from "@/app/components/founder/ui";
@@ -80,6 +81,9 @@ export default function ManageTenantsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Opened from the top search: show that tenant's panel once the list is here.
+  useDeepLink("open", !loading, (id) => setViewId(id));
 
   const counts = useMemo(() => {
     const byStatus = Object.fromEntries(TENANT_DB_STATUSES.map((s) => [s, tenants.filter((x) => x.status === s).length])) as Record<TenantDbStatus, number>;

@@ -1,13 +1,25 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { Eye, EyeClosed } from "lucide-react";
+import { Blocks, Building2, Coins, Cpu, Eye, EyeClosed, KeyRound, Plug, ScrollText, SlidersHorizontal, Tag as TagIcon, type LucideIcon } from "lucide-react";
 import { useLanguage, useT } from "@/app/common/lib/i18n/language-provider";
 import { Tag } from "@/app/components/agent-studio/controls";
 import type { AuditMeta, AuditRow } from "@/app/components/audit/audit-api";
-import { formatLocal, formatUtc, outcomeLabel, outcomeTone } from "@/app/components/audit/audit-view";
+import { areaStyle, formatLocal, formatUtc, outcomeLabel, outcomeTone } from "@/app/components/audit/audit-view";
 
 const TH = "bg-[#F1F6F3] px-3 py-2.5 [.au-wide_&]:sticky [.au-wide_&]:top-0 [.au-wide_&]:z-[2] text-left text-[13.5px] font-bold text-ink";
+
+/** The icon of each area, beside its name, like the ticket category on Support Tickets. An area the list does not know gets the tag icon. */
+const AREA_ICON: Record<string, LucideIcon> = {
+  tenant: Building2,
+  access: Blocks,
+  allocation: SlidersHorizontal,
+  tokens: Coins,
+  provider: Plug,
+  model: Cpu,
+  key: KeyRound,
+  audit: ScrollText,
+};
 
 /** Narrow (the table's own box is under about 1010px: the sidebar takes room as well as the screen) a row is a small card (same cells, regrouped in a grid): the number, the time and the result on top, then what
  *  happened, who, and the area with the View button. Wider, it is a table row. Row 1: seq, when, result. Row 2: what. Row 3: who. Row 4: area, view. */
@@ -57,8 +69,19 @@ function ScrollRegion({ label, children }: { label: string; children: React.Reac
   );
 }
 
-/** The rows, newest first. Each row has one readable sentence; the View button opens everything the log holds about it. */
-export function AuditTable({ rows, meta, onView }: { rows: AuditRow[]; meta: AuditMeta | null; onView: (row: AuditRow) => void }) {
+function AreaTag({ category, label }: { category: string | null; label: string }) {
+  const Icon = (category && AREA_ICON[category]) || TagIcon;
+  return (
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-[3px] text-[11px] font-semibold max-sm:text-[12.5px] ${areaStyle(category)}`}>
+      <Icon size={13} strokeWidth={2.2} aria-hidden="true" className="shrink-0" />
+      {label}
+    </span>
+  );
+}
+
+/** The rows, newest first. Each row has one readable sentence; the View button opens everything the log holds about it.
+ *  The first column is SL, the serial number: `serialFrom` is the number of the first row shown (so page 2 of 25 starts at 26). Without it the column shows the log's own row number. */
+export function AuditTable({ rows, meta, onView, serialFrom }: { rows: AuditRow[]; meta: AuditMeta | null; onView: (row: AuditRow) => void; serialFrom?: number }) {
   const t = useT();
   const { locale } = useLanguage();
   const categoryLabel = new Map((meta?.categories ?? []).map((c) => [c.key, c.label]));
@@ -71,13 +94,13 @@ export function AuditTable({ rows, meta, onView }: { rows: AuditRow[]; meta: Aud
           <col className="w-[132px]" />
           <col className="w-[184px]" />
           <col />
-          <col className="w-[150px]" />
+          <col className="w-[176px]" />
           <col className="w-[88px]" />
           <col className="w-[110px]" />
         </colgroup>
         <thead role="rowgroup" className="[.au-narrow_&]:sr-only">
           <tr role="row">
-            <th role="columnheader" scope="col" className={`${TH} rounded-l-xl pl-4`}>#</th>
+            <th role="columnheader" scope="col" className={`${TH} rounded-l-xl pl-4`}>{t("superAdmin.audit.col.sl", "SL")}</th>
             <th role="columnheader" scope="col" className={TH}>{t("superAdmin.audit.col.when", "When")}</th>
             <th role="columnheader" scope="col" className={TH}>{t("superAdmin.audit.col.who", "Who")}</th>
             <th role="columnheader" scope="col" className={TH}>{t("superAdmin.audit.col.what", "What happened")}</th>
@@ -87,9 +110,9 @@ export function AuditTable({ rows, meta, onView }: { rows: AuditRow[]; meta: Aud
           </tr>
         </thead>
         <tbody role="rowgroup" className="[.au-narrow_&]:block">
-          {rows.map((row) => (
+          {rows.map((row, index) => (
             <tr key={row.id} role="row" className="border-b border-[#EDF3EF] align-top text-ink transition-colors last:border-b-0 hover:bg-[#F4FAF7] [.au-narrow_&]:grid [.au-narrow_&]:grid-cols-[auto_minmax(0,1fr)_auto] [.au-narrow_&]:items-start [.au-narrow_&]:gap-x-3 [.au-narrow_&]:gap-y-1.5 [.au-narrow_&]:px-2 [.au-narrow_&]:py-3.5">
-              <td role="cell" className={CELL.seq}><span className="[.au-wide_&]:hidden" aria-hidden="true">#</span>{row.seq}</td>
+              <td role="cell" className={CELL.seq}><span className="[.au-wide_&]:hidden" aria-hidden="true">{t("superAdmin.audit.col.sl", "SL")} </span>{serialFrom === undefined ? row.seq : serialFrom + index}</td>
               <td role="cell" className={CELL.when}>
                 <time dateTime={row.occurred_at} title={formatUtc(row.occurred_at)} className="block text-[13px] [.au-wide_&]:leading-snug [.au-narrow_&]:text-[14.5px]">
                   {formatLocal(row.occurred_at, locale)}
@@ -107,7 +130,7 @@ export function AuditTable({ rows, meta, onView }: { rows: AuditRow[]; meta: Aud
                 </span>
                 {row.tenant_name && <span className="mt-0.5 block text-[12px] [.au-wide_&]:hidden [.au-narrow_&]:text-[13.5px] text-ink-muted">{t("superAdmin.audit.tenant", "Tenant")}: {row.tenant_name}</span>}
               </td>
-              <td role="cell" className={CELL.area}><Tag tone="muted">{(row.category && categoryLabel.get(row.category)) || row.category || "-"}</Tag></td>
+              <td role="cell" className={CELL.area}><AreaTag category={row.category} label={(row.category && categoryLabel.get(row.category)) || row.category || "-"} /></td>
               <td role="cell" className={CELL.result}><Tag tone={outcomeTone(row.outcome)}>{outcomeLabel(row.outcome)}</Tag></td>
               <td role="cell" className={CELL.action}>
                 {/* Same View button as Manage Tenants and Support Tickets. */}

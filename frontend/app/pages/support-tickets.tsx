@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Eye, EyeClosed, Headset } from "lucide-react";
+import { useDeepLink } from "@/app/components/layout/deep-link";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
 import { TopBar } from "@/app/components/layout/top-bar";
@@ -160,6 +161,8 @@ export default function SupportTicketsPage() {
       if (openId.current === id) setDetailLoading(false);
     }
   }, []);
+  // Opened from the top search: open that ticket once the list is here.
+  useDeepLink("open", tickets !== null, (id) => void openTicket(id));
   const closeTicket = () => {
     openId.current = null;
     setViewId(null);

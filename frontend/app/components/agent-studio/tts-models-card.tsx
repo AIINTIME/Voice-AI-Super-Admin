@@ -84,6 +84,7 @@ export function TtsModelsCard({
 
   return (
     <SettingsCard
+      searchTarget="studio-tts-card"
       icon={AudioLines}
       title={t("superAdmin.agentStudio.tts.title", "Text to speech (TTS)")}
       hint={t("superAdmin.agentStudio.tts.hintTenant", "Pick a provider, then choose which of its models this tenant can use in Voice & Models. A disabled model is hidden from the dropdown.")}

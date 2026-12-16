@@ -63,6 +63,14 @@ test("the number of active filters, for the Clear button", () => {
   assert.strictEqual(v.activeFilterCount({ ...v.EMPTY_FILTERS, q: "x", tenantId: "t", category: "c", action: "a", outcome: "o", dateFrom: "d", dateTo: "e", requestId: "r" }), 8);
 });
 
+test("the list starts on the current month, and that month is not counted as a filter", () => {
+  const base = v.defaultFilters(new Date(2026, 11, 16));
+  assert.deepStrictEqual({ from: base.dateFrom, to: base.dateTo }, { from: "2026-12-01", to: "2026-12-16" });
+  assert.strictEqual(v.filtersQuery(base), "?date_from=2026-12-01&date_to=2026-12-16");
+  assert.strictEqual(v.activeFilterCount(base, base), 0);
+  assert.strictEqual(v.activeFilterCount({ ...base, outcome: "failure", dateFrom: "2026-11-01" }, base), 2);
+});
+
 test("picking another area drops an action that belongs to the old area", () => {
   const area = (a) => ({ palloc: "tokens", alloc: "allocation" })[a];
   const base = { ...v.EMPTY_FILTERS, category: "tokens", action: "palloc" };

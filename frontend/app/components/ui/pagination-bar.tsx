@@ -28,6 +28,7 @@ export function PaginationBar({
   more = false,
   onMore,
   busy = false,
+  exactTotal,
 }: {
   /** Rows that match the filters. */
   total: number;
@@ -46,16 +47,20 @@ export function PaginationBar({
   onMore?: () => void;
   /** The next piece is being read: Next waits. */
   busy?: boolean;
+  /** The real number of rows that match, when the server knows it although only part of the list is here. The count and the last page are then exact (no "+"), and onPage may be asked for a page that is not loaded yet. */
+  exactTotal?: number;
 }) {
   const t = useT();
   // While typing, the box shows what was typed (it may be empty or out of range). Otherwise it shows the real page.
   const [typed, setTyped] = useState<string | null>(null);
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const exact = exactTotal !== undefined;
+  const all = exact ? exactTotal : total;
+  const pageCount = Math.max(1, Math.ceil(all / pageSize));
   const first = (page - 1) * pageSize;
-  const shown = Math.max(0, Math.min(pageSize, total - first));
-  const plus = more ? "+" : "";
+  const shown = Math.max(0, Math.min(pageSize, all - first));
+  const plus = more && !exact ? "+" : "";
   const go = (next: number) => {
-    if (next > pageCount && more) {
+    if (!exact && next > pageCount && more) {
       if (!busy) onMore?.();
       return;
     }
@@ -69,12 +74,12 @@ export function PaginationBar({
   return (
     <div className={cn("flex items-center justify-between gap-x-3", className)}>
       <p aria-live="polite" className="min-w-0 flex-1 truncate whitespace-nowrap text-[12.5px] leading-snug text-ink-muted">
-        {total === 0
+        {all === 0
           ? <><span className="max-sm:sr-only">{t("superAdmin.support.showing", "Showing")} </span>0 {t("superAdmin.support.of", "of")} {totalAll} {noun}</>
           : (
             <>
-              <span className="max-sm:sr-only">{t("superAdmin.support.showing", "Showing")} </span>{first + 1}-{first + shown} {t("superAdmin.support.of", "of")} {total}{plus} {noun}
-              {total !== totalAll ? <span className="max-sm:sr-only">{` (${totalAll} ${t("superAdmin.tenants.inTotal", "in total")})`}</span> : null}
+              <span className="max-sm:sr-only">{t("superAdmin.support.showing", "Showing")} </span>{first + 1}-{first + shown} {t("superAdmin.support.of", "of")} {all}{plus} {noun}
+              {all !== totalAll ? <span className="max-sm:sr-only">{` (${totalAll} ${t("superAdmin.tenants.inTotal", "in total")})`}</span> : null}
             </>
           )}
       </p>
@@ -105,7 +110,7 @@ export function PaginationBar({
         <span className="whitespace-nowrap text-[12px] text-ink-muted sm:text-[12.5px]">
           {t("superAdmin.support.of", "of")} {pageCount}{plus}
         </span>
-        <button type="button" onClick={() => go(page + 1)} disabled={(page >= pageCount && !more) || busy} aria-label={t("superAdmin.tenants.nextPage", "Next page")} className={stepBtn}>
+        <button type="button" onClick={() => go(page + 1)} disabled={(page >= pageCount && (exact || !more)) || busy} aria-label={t("superAdmin.tenants.nextPage", "Next page")} className={stepBtn}>
           <ChevronRight size={16} aria-hidden="true" />
         </button>
       </nav>

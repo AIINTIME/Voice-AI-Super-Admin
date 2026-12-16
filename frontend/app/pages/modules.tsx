@@ -364,10 +364,11 @@ export default function ModulesPage() {
         subtitle={t("superAdmin.modules.subtitle", "Choose which modules the selected tenant can use.")}
         icon={<Blocks size={22} strokeWidth={2} />}
         center={picker}
+        rightClassName="w-full sm:w-auto sm:max-w-full sm:shrink-0"
         actions={<PermissionActions dirty={dirty} atDefaults={atDefaults} savedThisSession={savedOnce && !dirty} onReset={reset} onSave={requestSave} disabled={locked} />}
       />
-      <section aria-label={t("superAdmin.modules.label", "Module access")} className="scrollbar-thin viewport-fit-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">
-        <div className="flex flex-col gap-4">
+      <section aria-label={t("superAdmin.modules.label", "Module access")} className="scrollbar-thin viewport-fit-scroll min-h-0 flex-1 overflow-y-auto px-2.5 pb-4 pt-3 sm:px-4 sm:pt-4">
+        <div className="flex flex-col gap-3 sm:gap-4">
           {error && (
             <p role="alert" className="rounded-2xl border border-status-danger/30 bg-status-danger-bg px-4 py-3 text-[13px] text-status-danger-text">
               {error}
@@ -413,7 +414,7 @@ export default function ModulesPage() {
                       {sections.map((section) => (
                         <div key={section.title}>
                           <p className="mb-3 text-[12px] font-bold uppercase tracking-wide text-ink-muted">{section.title}</p>
-                          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{section.items.map(renderAccessCard)}</ul>
+                          <ul className="grid gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">{section.items.map(renderAccessCard)}</ul>
                         </div>
                       ))}
                     </div>
@@ -443,7 +444,7 @@ export default function ModulesPage() {
                       </Tag>
                     }
                   >
-                    <ul className={`grid gap-4 sm:grid-cols-2 ${columnsFor(subPageCount)}`}>{renderItemGroups(openedItems)}</ul>
+                    <ul className={`grid gap-3 sm:gap-4 sm:grid-cols-2 ${columnsFor(subPageCount)}`}>{renderItemGroups(openedItems)}</ul>
                   </ModuleGroupCard>
                 );
               }
@@ -488,7 +489,7 @@ export default function ModulesPage() {
                     </Tag>
                   }
                 >
-                  <ul className={`grid gap-4 sm:grid-cols-2 ${columnsFor(group.modules.length)}`}>
+                  <ul className={`grid gap-3 sm:gap-4 sm:grid-cols-2 ${columnsFor(group.modules.length)}`}>
                     {group.modules.map((module, index) => {
                       const pageKey = pageKeyOf(module.id);
                       const items = server.pages.find((p) => p.key === pageKey)?.items ?? [];
@@ -573,7 +574,7 @@ export default function ModulesPage() {
       {toast && (
         <div
           role={toast.tone === "error" ? "alert" : "status"}
-          className={`fixed bottom-6 right-6 z-50 flex max-w-sm animate-dropdown-in items-start gap-3 rounded-2xl border px-4 py-3.5 text-[13.5px] leading-snug shadow-glass-lg motion-reduce:animate-none ${
+          className={`fixed bottom-3 left-3 right-3 z-50 flex sm:bottom-6 sm:left-auto sm:right-6 sm:max-w-sm animate-dropdown-in items-start gap-3 rounded-2xl border px-4 py-3.5 text-[13.5px] leading-snug shadow-glass-lg motion-reduce:animate-none ${
             toast.tone === "error" ? "border-status-danger/30 bg-status-danger-bg text-status-danger-text" : "border-status-success/30 bg-white text-ink"
           }`}
         >

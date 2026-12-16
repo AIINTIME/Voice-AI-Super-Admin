@@ -36,6 +36,7 @@ export function KbCard({
 
   return (
     <SettingsCard
+      searchTarget="studio-kb-card"
       icon={Database}
       title={title}
       hint={t(

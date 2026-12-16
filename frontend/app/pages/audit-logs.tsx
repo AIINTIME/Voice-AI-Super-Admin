@@ -2,21 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, RefreshCw, ScrollText, ShieldCheck } from "lucide-react";
+import { useDeepLink } from "@/app/components/layout/deep-link";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { AuditDrawer } from "@/app/components/audit/audit-drawer";
 import { AuditFilterBar } from "@/app/components/audit/audit-filters";
 import { AuditTable } from "@/app/components/audit/audit-table";
 import { exportAuditLog, getAuditMeta, listAuditLogs, verifyAuditLog, type AuditMeta, type AuditRow, type AuditVerify } from "@/app/components/audit/audit-api";
-import { EMPTY_FILTERS, filtersQuery, verifyMessage, type AuditFilters } from "@/app/components/audit/audit-view";
+import { AUDIT_PAGE_SIZE, defaultFilters, filtersQuery, verifyMessage, type AuditFilters } from "@/app/components/audit/audit-view";
 import { TopBar } from "@/app/components/layout/top-bar";
-import { listTenants, type Tenant } from "@/app/components/tenants/tenant-api";
 import { BlueButton } from "@/app/components/ui/blue-button";
 import { PaginationBar } from "@/app/components/ui/pagination-bar";
 
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 const SEARCH_PAUSE_MS = 350;
-/** Rows on one page. The log is read 50 at a time, so this is two pages per read. */
-const AUDIT_PAGE_SIZE = 25;
 
 /** What the list shows. `key` says which question it answers, so a newer question shows "Loading" until its answer arrives. */
 interface ListResult {
@@ -24,6 +22,8 @@ interface ListResult {
   items: AuditRow[];
   hasMore: boolean;
   next: number | null;
+  /** The number of rows that match, from the first page. */
+  total: number | null;
   error: string | null;
 }
 
@@ -36,13 +36,12 @@ type VerifyState = { state: "idle" } | { state: "running" } | { state: "done"; r
 export default function AuditLogsPage() {
   const t = useT();
   /** What the boxes show. */
-  const [filters, setFilters] = useState<AuditFilters>(EMPTY_FILTERS);
+  const [filters, setFilters] = useState<AuditFilters>(() => defaultFilters());
   /** What the list was asked for. The search box joins it after a short pause; every other filter joins at once. */
-  const [applied, setApplied] = useState<AuditFilters>(EMPTY_FILTERS);
+  const [applied, setApplied] = useState<AuditFilters>(() => defaultFilters());
   const [reload, setReload] = useState(0);
   const [result, setResult] = useState<ListResult | null>(null);
   const [meta, setMeta] = useState<AuditMeta | null>(null);
-  const [tenants, setTenants] = useState<Tenant[]>([]);
   const [selected, setSelected] = useState<AuditRow | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [verify, setVerify] = useState<VerifyState>({ state: "idle" });
@@ -59,7 +58,6 @@ export default function AuditLogsPage() {
   useEffect(() => {
     let cancelled = false;
     getAuditMeta().then((m) => !cancelled && setMeta(m)).catch(() => undefined);
-    listTenants().then((list) => !cancelled && setTenants(list)).catch(() => undefined);
     return () => {
       cancelled = true;
       window.clearTimeout(timer.current);
@@ -69,8 +67,8 @@ export default function AuditLogsPage() {
   useEffect(() => {
     let cancelled = false;
     listAuditLogs(applied)
-      .then((page) => !cancelled && setResult({ key, items: page.items, hasMore: page.has_more, next: page.next_before_seq, error: null }))
-      .catch((e) => !cancelled && setResult({ key, items: [], hasMore: false, next: null, error: messageOf(e, t("superAdmin.audit.loadFailed", "Could not load the audit log.")) }));
+      .then((page) => !cancelled && setResult({ key, items: page.items, hasMore: page.has_more, next: page.next_before_seq, total: page.total ?? null, error: null }))
+      .catch((e) => !cancelled && setResult({ key, items: [], hasMore: false, next: null, total: null, error: messageOf(e, t("superAdmin.audit.loadFailed", "Could not load the audit log.")) }));
     return () => {
       cancelled = true;
     };
@@ -81,6 +79,9 @@ export default function AuditLogsPage() {
     setFilters(next);
     setApplied(next);
   };
+
+  // Opened from the top search: the words typed there fill this page's search box.
+  useDeepLink("q", true, (q) => change({ ...filters, q: q.slice(0, 100) }));
 
   const typeQuery = (q: string) => {
     setFilters((f) => ({ ...f, q }));
@@ -93,22 +94,34 @@ export default function AuditLogsPage() {
     scrollRef.current?.scrollTo({ top: 0 });
   };
 
-  // The log is read 50 rows at a time and shown 25 to a page. Next on the last page reads the next 50.
-  const loadMore = async () => {
-    if (!result || !result.hasMore || result.next === null) return;
+  // The log is read 50 rows at a time and shown 20 to a page (AUDIT_PAGE_SIZE). A page that is not read yet (Next on the last read page, or a number typed in the page box) reads as many more as it needs.
+  const goToPage = async (target: number) => {
+    if (!result) return;
     const from = result;
-    const nextPage = (pageAt.key === key ? pageAt.page : 1) + 1;
-    setLoadingMore(true);
-    setNotice(null);
-    try {
-      const page = await listAuditLogs(applied, from.next);
-      setResult((r) => (r && r.key === from.key ? { ...r, items: [...r.items, ...page.items], hasMore: page.has_more, next: page.next_before_seq } : r));
-      if (page.items.length > 0) goTo(nextPage);
-    } catch (e) {
-      setNotice(messageOf(e, t("superAdmin.audit.loadFailed", "Could not load the audit log.")));
-    } finally {
-      setLoadingMore(false);
+    const need = target * AUDIT_PAGE_SIZE;
+    let items = from.items;
+    let hasMore = from.hasMore;
+    let next = from.next;
+    if (items.length < need && hasMore) {
+      setLoadingMore(true);
+      setNotice(null);
+      try {
+        while (items.length < need && hasMore && next !== null) {
+          const page = await listAuditLogs(applied, next);
+          items = [...items, ...page.items];
+          hasMore = page.has_more;
+          next = page.next_before_seq;
+          if (page.items.length === 0) break;
+        }
+        setResult((r) => (r && r.key === from.key ? { ...r, items, hasMore, next } : r));
+      } catch (e) {
+        setNotice(messageOf(e, t("superAdmin.audit.loadFailed", "Could not load the audit log.")));
+        return;
+      } finally {
+        setLoadingMore(false);
+      }
     }
+    goTo(Math.min(target, Math.max(1, Math.ceil(items.length / AUDIT_PAGE_SIZE))));
   };
 
   const runVerify = async () => {
@@ -148,7 +161,10 @@ export default function AuditLogsPage() {
   };
 
   const rows = loading ? [] : (result?.items ?? []);
-  const pageCount = Math.max(1, Math.ceil(rows.length / AUDIT_PAGE_SIZE));
+  // The page count is the real one when the server sent the total; the pages that are read so far are only the ones that can be shown.
+  const readPages = Math.max(1, Math.ceil(rows.length / AUDIT_PAGE_SIZE));
+  const exactTotal = !loading && result?.total != null && result.total >= rows.length ? result.total : undefined;
+  const pageCount = readPages;
   const current = Math.min(pageAt.key === key ? pageAt.page : 1, pageCount);
   const pageRows = rows.slice((current - 1) * AUDIT_PAGE_SIZE, current * AUDIT_PAGE_SIZE);
   const error = !loading && result?.error ? result.error : null;
@@ -209,7 +225,7 @@ export default function AuditLogsPage() {
           <section aria-label={t("superAdmin.audit.list", "Audit log")} className="flex min-h-0 min-w-0 flex-1 flex-col rounded-[22px] bg-white/90 shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]">
             {/* Fixed: the filters stay at the top of the card. On a phone or a short window they get their own scroll, so they never push the table out. */}
             <div className="scrollbar-thin shrink-0 border-b border-ink/10 max-sm:pb-1.5 max-sm:max-h-[28dvh] max-sm:overflow-y-auto [@media(max-height:640px)]:max-h-[40dvh] [@media(max-height:640px)]:overflow-y-auto">
-              <AuditFilterBar filters={filters} onQuery={typeQuery} onChange={change} meta={meta} tenants={tenants} />
+              <AuditFilterBar filters={filters} onQuery={typeQuery} onChange={change} meta={meta} />
             </div>
 
             {/* The one scroll box: only the rows move. */}
@@ -219,7 +235,7 @@ export default function AuditLogsPage() {
             {!loading && !error && rows.length === 0 && (
               <p className="px-5 py-12 text-center text-[14px] max-sm:text-[16px] font-semibold text-ink">{t("superAdmin.audit.empty", "No rows match these filters.")}</p>
             )}
-            {rows.length > 0 && <AuditTable rows={pageRows} meta={meta} onView={setSelected} />}
+            {rows.length > 0 && <AuditTable rows={pageRows} meta={meta} onView={setSelected} serialFrom={(current - 1) * AUDIT_PAGE_SIZE + 1} />}
             </div>
 
             {/* Fixed: the count and the page controls stay at the bottom of the card while the rows scroll. Same bar as Support Tickets. */}
@@ -230,9 +246,10 @@ export default function AuditLogsPage() {
                   totalAll={rows.length}
                   page={current}
                   pageSize={AUDIT_PAGE_SIZE}
-                  onPage={goTo}
+                  onPage={(n) => void goToPage(n)}
                   more={!!result?.hasMore}
-                  onMore={() => void loadMore()}
+                  onMore={() => void goToPage(current + 1)}
+                  exactTotal={exactTotal}
                   busy={loadingMore}
                   noun={t("superAdmin.audit.rowsNoun", "rows")}
                   label={t("superAdmin.audit.pagination", "Audit log pages")}

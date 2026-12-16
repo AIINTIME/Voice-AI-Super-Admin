@@ -80,6 +80,7 @@ export function LlmModelsCard({
 
   return (
     <SettingsCard
+      searchTarget="studio-llm-card"
       icon={Cpu}
       title={t("superAdmin.agentStudio.models.title", "Language models (LLM)")}
       hint={t(

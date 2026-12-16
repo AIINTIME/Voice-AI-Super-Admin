@@ -33,6 +33,7 @@ export function AgentLimitsCard({
 
   return (
     <SettingsCard
+      searchTarget="studio-agent-limits-card"
       icon={Bot}
       title={t("superAdmin.agentStudio.agentConfig.title", "Agent limits")}
       hint={t("superAdmin.agentStudio.agentConfig.liveHint", "Set how many agents this admin can create, and how many versions each agent can have.")}

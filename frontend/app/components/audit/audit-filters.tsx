@@ -3,16 +3,17 @@
 import { useMemo, useState } from "react";
 import { Calendar, Search, SlidersHorizontal, X } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
+import { currentMonthToDateLabel, DateRangePicker } from "@/app/components/founder/date-range-picker";
 import { FilterSelect } from "@/app/components/founder/ui";
 import type { AuditMeta } from "@/app/components/audit/audit-api";
-import { activeFilterCount, withCategory, type AuditFilters } from "@/app/components/audit/audit-view";
-import type { Tenant } from "@/app/components/tenants/tenant-api";
+import { activeFilterCount, defaultFilters, withCategory, type AuditFilters } from "@/app/components/audit/audit-view";
 
 const TONE = "border-[#BFD9CA] bg-white text-ink max-sm:text-[16px]";
 /** One-line bar on desktop: the select buttons drop to 40px and 13px text. */
 const COMPACT = "sm:!h-10 sm:!pl-3.5 sm:!pr-2.5 sm:!text-[13px]";
-const DATE_INPUT =
-  "h-11 min-w-0 rounded-xl border border-[#BFD9CA] bg-white px-3 text-[13.5px] sm:h-10 sm:w-[134px] sm:px-2.5 sm:text-[13px] max-sm:text-[16px] max-sm:h-12 max-sm:w-full text-ink outline-none transition-shadow focus:border-[#1E9E5A] focus:shadow-[0_0_0_4px_rgba(30,158,90,0.12)]";
+const pad = (n: number) => String(n).padStart(2, "0");
+/** A picked calendar day as the YYYY-MM-DD the server takes. */
+const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 /**
  * The filters above the list. Every pick applies at once; the search box applies when typing pauses (the page does that).
@@ -23,14 +24,12 @@ export function AuditFilterBar({
   onQuery,
   onChange,
   meta,
-  tenants,
 }: {
   filters: AuditFilters;
   /** Typing in the search box. The page waits for a pause before it asks the server. */
   onQuery: (q: string) => void;
   onChange: (next: AuditFilters) => void;
   meta: AuditMeta | null;
-  tenants: Tenant[];
 }) {
   const t = useT();
   const categoryOf = useMemo(() => new Map((meta?.actions ?? []).map((a) => [a.action, a.category])), [meta]);
@@ -41,13 +40,17 @@ export function AuditFilterBar({
     ],
     [meta, filters.category, t]
   );
-  const count = activeFilterCount(filters);
+  const count = activeFilterCount(filters, defaultFilters());
   /** Phone only: the search box stays in view and the other filters open from a Filters button, so they do not push the table down. */
   const [more, setMore] = useState(false);
+  /** The date button keeps its own picked range, so the bar keeps the label and restarts the picker (key) when the filters are cleared. */
+  const [rangeLabel, setRangeLabel] = useState(currentMonthToDateLabel);
+  const [rangeKey, setRangeKey] = useState(0);
 
+  // One line on a desktop, whatever is picked: the search and the dropdowns give up width before anything wraps. A window narrower than that (under 1280px) lets the bar wrap.
   return (
-    <div className="flex flex-wrap items-center gap-2.5 px-3 py-3 sm:px-4 sm:py-3">
-      <label className="flex h-11 min-w-0 flex-1 items-center max-sm:h-11 sm:h-10 sm:w-auto sm:min-w-[180px] gap-2.5 rounded-xl border border-[#BFD9CA] bg-white px-3.5 text-ink-muted transition-shadow focus-within:border-[#1E9E5A] focus-within:shadow-[0_0_0_4px_rgba(30,158,90,0.12)]">
+    <div className="flex flex-wrap items-center gap-2.5 px-3 py-3 xl:flex-nowrap sm:px-4 sm:py-3">
+      <label className="flex h-11 min-w-0 flex-1 items-center max-sm:h-11 sm:h-10 sm:w-auto sm:min-w-[140px] gap-2.5 rounded-xl border border-[#BFD9CA] bg-white px-3.5 text-ink-muted transition-shadow focus-within:border-[#1E9E5A] focus-within:shadow-[0_0_0_4px_rgba(30,158,90,0.12)]">
         <Search size={17} aria-hidden="true" className="shrink-0" />
         <input
           type="search"
@@ -72,22 +75,13 @@ export function AuditFilterBar({
       </button>
       <div id="audit-filters-more" className={more ? "contents" : "hidden sm:contents"}>
       <FilterSelect
-        label={t("superAdmin.audit.filters.tenant", "Tenant")}
-        value={filters.tenantId}
-        onChange={(tenantId) => onChange({ ...filters, tenantId })}
-        options={[{ value: "", label: t("superAdmin.audit.filters.allTenants", "Tenant: All") }, ...tenants.map((x) => ({ value: x.id, label: x.name }))]}
-        fixedWidth="w-full max-w-full sm:w-[160px]"
-        rootClassName="w-full max-w-full sm:w-auto"
-        toneClass={TONE}
-        className={COMPACT}
-      />
-      <FilterSelect
         label={t("superAdmin.audit.filters.category", "Area")}
         value={filters.category}
         onChange={(category) => onChange(withCategory(filters, category, (a) => categoryOf.get(a)))}
         options={[{ value: "", label: t("superAdmin.audit.filters.anyCategory", "Area: All") }, ...(meta?.categories ?? []).map((c) => ({ value: c.key, label: c.label }))]}
-        fixedWidth="w-full max-w-full sm:w-[150px]"
-        rootClassName="w-full max-w-full sm:w-auto"
+        fixedWidth="w-full max-w-full"
+        listWidth={220}
+        rootClassName="w-full max-w-full sm:min-w-[88px] sm:flex-[0_1_150px]"
         toneClass={TONE}
         className={COMPACT}
       />
@@ -97,8 +91,9 @@ export function AuditFilterBar({
           value={filters.action}
           onChange={(action) => onChange({ ...filters, action })}
           options={actionOptions}
-          fixedWidth="w-full max-w-full sm:w-[200px]"
-        rootClassName="w-full max-w-full sm:w-auto"
+          fixedWidth="w-full max-w-full"
+        listWidth={220}
+        rootClassName="w-full max-w-full sm:min-w-[88px] sm:flex-[0_1_200px]"
           toneClass={TONE}
           className={COMPACT}
         />
@@ -108,23 +103,29 @@ export function AuditFilterBar({
         value={filters.outcome}
         onChange={(outcome) => onChange({ ...filters, outcome })}
         options={[{ value: "", label: t("superAdmin.audit.filters.anyOutcome", "Result: All") }, ...(meta?.outcomes ?? []).map((o) => ({ value: o.key, label: o.label }))]}
-        fixedWidth="w-full max-w-full sm:w-[130px]"
-        rootClassName="w-full max-w-full sm:w-auto"
+        fixedWidth="w-full max-w-full"
+        listWidth={220}
+        rootClassName="w-full max-w-full sm:min-w-[88px] sm:flex-[0_1_130px]"
         toneClass={TONE}
         className={COMPACT}
       />
-      <label className="flex shrink-0 items-center gap-2 text-[13px] max-sm:text-[15px] font-medium text-ink-muted max-sm:grid max-sm:w-full max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-y-2">
-        <Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />
-        <span className="sr-only">{t("superAdmin.audit.filters.from", "From (UTC date)")}</span>
-        <input type="date" value={filters.dateFrom} max={filters.dateTo || undefined} onChange={(e) => onChange({ ...filters, dateFrom: e.target.value })} aria-label={t("superAdmin.audit.filters.from", "From (UTC date)")} className={DATE_INPUT} />
-        <span aria-hidden="true">{t("superAdmin.audit.filters.to", "to")}</span>
-        <input type="date" value={filters.dateTo} min={filters.dateFrom || undefined} onChange={(e) => onChange({ ...filters, dateTo: e.target.value })} aria-label={t("superAdmin.audit.filters.toLabel", "To (UTC date)")} className={DATE_INPUT} />
-      </label>
+      <DateRangePicker
+        key={rangeKey}
+        label={t("superAdmin.audit.filters.range", "Date range")}
+        value={rangeLabel}
+        onChange={setRangeLabel}
+        onRange={(days) => onChange({ ...filters, dateFrom: days ? dayKey(days.start) : "", dateTo: days ? dayKey(days.end) : "" })}
+        defaultValue={currentMonthToDateLabel()}
+        className="!border-[#BFD9CA] w-full min-w-0 sm:!h-10 sm:w-fit sm:!min-w-[160px] sm:!px-3 sm:!text-[13px]"
+        rootClassName="w-full sm:w-auto sm:flex-none sm:shrink-0"
+        clearClassName="h-11 w-11 sm:h-10 sm:w-10"
+        icon={<Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />}
+      />
       {filters.requestId && (
         <button
           type="button"
           onClick={() => onChange({ ...filters, requestId: "" })}
-          className="inline-flex h-11 items-center gap-2 sm:h-10 rounded-xl border border-accent-violet-500/40 bg-white/70 px-3.5 text-[13px] max-sm:text-[15px] font-semibold text-accent-violet-600"
+          className="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap sm:h-10 rounded-xl border border-accent-violet-500/40 bg-white/70 px-3.5 text-[13px] max-sm:text-[15px] font-semibold text-accent-violet-600"
         >
           {t("superAdmin.audit.filters.oneRequest", "One request only")}
           <X size={15} aria-hidden="true" className="max-sm:text-[#dc2626]" />
@@ -133,8 +134,12 @@ export function AuditFilterBar({
       {count > 0 && (
         <button
           type="button"
-          onClick={() => onChange({ q: "", tenantId: "", category: "", action: "", outcome: "", dateFrom: "", dateTo: "", requestId: "" })}
-          className="inline-flex h-11 items-center gap-2 sm:h-10 rounded-xl px-3 text-[13.5px] max-sm:text-[15px] font-semibold text-accent-violet-600 hover:underline"
+          onClick={() => {
+            setRangeLabel(currentMonthToDateLabel());
+            setRangeKey((k) => k + 1);
+            onChange(defaultFilters());
+          }}
+          className="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap sm:h-10 rounded-xl px-3 text-[13.5px] max-sm:text-[15px] font-semibold text-accent-violet-600 hover:underline"
         >
           {t("superAdmin.audit.filters.clear", "Clear filters")} ({count})
         </button>

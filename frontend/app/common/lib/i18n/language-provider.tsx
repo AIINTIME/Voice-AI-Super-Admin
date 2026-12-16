@@ -4,17 +4,15 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { defaultLocale, locales, type Locale } from "./config";
 import enUS from "./locales/en-US.json";
 
+// Each language has two files: the short, nested common set (hi.json) and the flat one for the rest of the app (hi-app.json, key -> text).
+// A key that is missing from a language shows its English text, so a gap never shows a raw key.
+const load = (nested: Promise<{ default: unknown }>, flat: Promise<{ default: unknown }>) =>
+  Promise.all([nested, flat]).then(([n, f]) => ({ default: { ...(n.default as Messages), ...(f.default as Messages) } as Messages }));
+
 const messageModules: Record<Locale, () => Promise<{ default: Messages }>> = {
   "en-US": () => Promise.resolve({ default: enUS as Messages }),
-  "en-GB": () => import("./locales/en-GB.json").then((m) => ({ default: m.default as Messages })),
-  hi: () => import("./locales/hi.json").then((m) => ({ default: m.default as Messages })),
-  bn: () => import("./locales/bn.json").then((m) => ({ default: m.default as Messages })),
-  ta: () => import("./locales/ta.json").then((m) => ({ default: m.default as Messages })),
-  te: () => import("./locales/te.json").then((m) => ({ default: m.default as Messages })),
-  mr: () => import("./locales/mr.json").then((m) => ({ default: m.default as Messages })),
-  es: () => import("./locales/es.json").then((m) => ({ default: m.default as Messages })),
-  fr: () => import("./locales/fr.json").then((m) => ({ default: m.default as Messages })),
-  de: () => import("./locales/de.json").then((m) => ({ default: m.default as Messages })),
+  hi: () => load(import("./locales/hi.json"), import("./locales/hi-app.json")),
+  bn: () => load(import("./locales/bn.json"), import("./locales/bn-app.json")),
 };
 
 type Messages = { [key: string]: string | Messages };
@@ -22,6 +20,8 @@ type Messages = { [key: string]: string | Messages };
 const STORAGE_KEY = "intime-locale";
 
 function lookup(messages: Messages, key: string): string | undefined {
+  const flat = messages[key];
+  if (typeof flat === "string") return flat;
   let node: string | Messages = messages;
   for (const part of key.split(".")) {
     if (typeof node !== "object" || node === null || !(part in node)) return undefined;
@@ -60,6 +60,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
+  }, [locale]);
+
+  useEffect(() => {
+    document.documentElement.lang = locale === "en-US" ? "en" : locale;
   }, [locale]);
 
   const setLocale = (next: Locale) => {

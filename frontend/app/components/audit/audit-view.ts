@@ -15,7 +15,18 @@ export interface AuditFilters {
   requestId: string;
 }
 
+/** Rows on one page of Audit Logs and of Tenants Activity: one number for both pages, so they always show the same count. */
+export const AUDIT_PAGE_SIZE = 20;
+
 export const EMPTY_FILTERS: AuditFilters = { q: "", tenantId: "", category: "", action: "", outcome: "", dateFrom: "", dateTo: "", requestId: "" };
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const dayText = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+/** What the list starts with, and what Clear filters returns to: nothing set, except the dates, which are the 1st of this month up to today (the date picker's default). */
+export function defaultFilters(now: Date = new Date()): AuditFilters {
+  return { ...EMPTY_FILTERS, dateFrom: dayText(new Date(now.getFullYear(), now.getMonth(), 1)), dateTo: dayText(now) };
+}
 
 const PARAM_OF: Record<keyof AuditFilters, string> = {
   q: "q",
@@ -42,8 +53,8 @@ export function filtersQuery(filters: AuditFilters, extra: Record<string, string
   return text ? `?${text}` : "";
 }
 
-/** How many filters are set, for the "Clear filters" button. */
-export const activeFilterCount = (filters: AuditFilters): number => (Object.keys(PARAM_OF) as (keyof AuditFilters)[]).filter((key) => filters[key].trim() !== "").length;
+/** How many filters differ from the starting point (`base`), for the "Clear filters" button. The default month is not counted. */
+export const activeFilterCount = (filters: AuditFilters, base: AuditFilters = EMPTY_FILTERS): number => (Object.keys(PARAM_OF) as (keyof AuditFilters)[]).filter((key) => filters[key].trim() !== base[key]).length;
 
 /** Picking another category drops an action that belongs to the old one. */
 export function withCategory(filters: AuditFilters, category: string, actionCategory: (action: string) => string | undefined): AuditFilters {
@@ -54,6 +65,20 @@ export function withCategory(filters: AuditFilters, category: string, actionCate
 export type OutcomeTone = "success" | "warning" | "danger";
 export const OUTCOME_TONE: Record<string, OutcomeTone> = { success: "success", refused: "warning", failure: "danger" };
 export const OUTCOME_LABEL: Record<string, string> = { success: "Done", refused: "Refused", failure: "Failed" };
+
+/** One colour per area, so a column of rows reads at a glance. None of them is green, amber or red: those three belong to the Result column.
+ *  Light fill, dark text (contrast above 4.5:1). An area the list does not know gets the grey one. */
+export const AREA_STYLE: Record<string, string> = {
+  tenant: "bg-sky-100 text-sky-800",
+  access: "bg-violet-100 text-violet-800",
+  allocation: "bg-teal-100 text-teal-800",
+  tokens: "bg-fuchsia-100 text-fuchsia-800",
+  provider: "bg-indigo-100 text-indigo-800",
+  model: "bg-cyan-100 text-cyan-800",
+  key: "bg-pink-100 text-pink-800",
+  audit: "bg-slate-200 text-slate-700",
+};
+export const areaStyle = (category: string | null): string => (category && AREA_STYLE[category]) || "bg-ink/10 text-ink-muted";
 
 export const outcomeTone = (outcome: string): OutcomeTone => OUTCOME_TONE[outcome] ?? "warning";
 export const outcomeLabel = (outcome: string): string => OUTCOME_LABEL[outcome] ?? outcome;
