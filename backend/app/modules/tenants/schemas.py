@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.modules.tenants.retention import RETENTION_DEFAULT, RETENTION_MAX, RETENTION_MIN, RETENTION_STEP
+from app.modules.tenants.retention import RETENTION_CHOICES, RETENTION_DEFAULT, RETENTION_MAX, RETENTION_MIN
 
 TenantStatus = Literal["onboarding", "active", "suspended"]
 
@@ -34,8 +34,8 @@ class SaveRequest(BaseModel):
     @field_validator("retention_days")
     @classmethod
     def _in_steps(cls, value: int | None) -> int | None:
-        if value is not None and value % RETENTION_STEP != 0:
-            raise ValueError(f"Data retention moves in steps of {RETENTION_STEP} days")
+        if value is not None and value not in RETENTION_CHOICES:
+            raise ValueError("Data retention must be one of " + ", ".join(str(d) for d in RETENTION_CHOICES) + " days")
         return value
 
 

@@ -1,4 +1,4 @@
-// The Data retention slider in the Tenant profile panel: 30 to 180 days in steps of 30, default 90, staged until Save changes.
+// The Data retention slider in the Tenant profile panel: 1 day, then 30 to 180 days in steps of 30, default 90, staged until Save changes.
 // The server holds the same rules (backend/app/modules/tenants/retention.py). Run with: npm test
 const fs = require("fs");
 const path = require("path");
@@ -8,19 +8,21 @@ const { test } = require("node:test");
 const root = path.join(__dirname, "..");
 const read = (...parts) => fs.readFileSync(path.join(root, ...parts), "utf8");
 
-test("the slider runs 30 to 180 in steps of 30 with a default of 90", () => {
+test("the slider has seven stops: 1 day, then 30 to 180 in steps of 30, with a default of 90", () => {
   const slider = read("app/components/tenants/retention-slider.tsx");
-  assert.match(slider, /RETENTION_MIN\s*=\s*30/);
+  assert.match(slider, /RETENTION_MIN\s*=\s*1;/);
   assert.match(slider, /RETENTION_MAX\s*=\s*180/);
   assert.match(slider, /RETENTION_STEP\s*=\s*30/);
   assert.match(slider, /RETENTION_DEFAULT\s*=\s*90/);
+  assert.match(slider, /RETENTION_CHOICES\s*=\s*\[1, 30, 60, 90, 120, 150, 180\]/);
   assert.match(slider, /type="range"/);
-  assert.match(slider, /step=\{RETENTION_STEP\}/);
+  assert.match(slider, /max=\{RETENTION_CHOICES\.length - 1\}/);
+  assert.match(slider, /onChange\(RETENTION_CHOICES\[Number\(e\.target\.value\)\]\)/);
 });
 
 test("the numbers match the backend rules", () => {
   const backend = read("..", "backend", "app", "modules", "tenants", "retention.py");
-  assert.match(backend, /RETENTION_MIN, RETENTION_MAX, RETENTION_STEP, RETENTION_DEFAULT = 30, 180, 30, 90/);
+  assert.match(backend, /RETENTION_MIN, RETENTION_MAX, RETENTION_STEP, RETENTION_DEFAULT = 1, 180, 30, 90/);
 });
 
 test("the panel shows the slider after the Tenant admin card and before the buttons", () => {

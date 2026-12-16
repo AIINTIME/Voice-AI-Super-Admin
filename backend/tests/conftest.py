@@ -64,6 +64,8 @@ LATER_MIGRATIONS = [
     VERSIONS / "g7b3d9e1c580_sa_tenant_agent_config_limits_100.py",
     # Data retention: the table, the audit action and the category function. Needs sa_audit_category() from p8b3d5f7a621.
     VERSIONS / "i9d5f1a3e702_sa_tenant_data_retention.py",
+    # Data retention: 1 day is allowed as the lowest value.
+    VERSIONS / "j0e6a2b4c813_sa_tenant_data_retention_one_day.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (

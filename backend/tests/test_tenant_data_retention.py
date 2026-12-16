@@ -1,4 +1,4 @@
-"""sa_tenant_data_retention and the Tenant profile save: default 90, 30 to 180 in steps of 30, one row per tenant, audit, rollback."""
+"""sa_tenant_data_retention and the Tenant profile save: default 90, 1 day or 30 to 180 in steps of 30, one row per tenant, audit, rollback."""
 
 import pytest
 from sqlalchemy import text
@@ -52,14 +52,14 @@ def test_a_row_with_only_a_tenant_gets_90_days(engine):
     assert _rows(engine) == [(tenant, 90)]
 
 
-@pytest.mark.parametrize("days", [0, 29, 31, 45, 100, 181, 210, -30])
+@pytest.mark.parametrize("days", [0, 2, 29, 31, 45, 100, 181, 210, -30, -1])
 def test_the_database_refuses_days_outside_the_rules(engine, days):
     tenant = _tenant(engine)
     with pytest.raises(IntegrityError), engine.begin() as c:
         c.execute(text("INSERT INTO sa_tenant_data_retention (tenant_id, retention_days) VALUES (:t, :d)"), {"t": tenant, "d": days})
 
 
-@pytest.mark.parametrize("days", [30, 60, 90, 120, 150, 180])
+@pytest.mark.parametrize("days", [1, 30, 60, 90, 120, 150, 180])
 def test_every_step_is_allowed(engine, days):
     tenant = _tenant(engine)
     with engine.begin() as c:
@@ -115,7 +115,7 @@ def test_each_tenant_has_its_own_row(engine, app_client):
     assert app_client.get(_url(a)).json()["retention_days"] == 180 and app_client.get(_url(b)).json()["retention_days"] == 30
 
 
-@pytest.mark.parametrize("bad", [0, 29, 45, 100, 181, 210, -30, 90.5, "90", True])
+@pytest.mark.parametrize("bad", [0, 2, 29, 45, 100, 181, 210, -30, -1, 90.5, "90", True])
 def test_a_wrong_value_is_refused_and_nothing_is_saved(engine, app_client, bad):
     tenant = _tenant(engine)
     assert app_client.patch(_url(tenant), json={"retention_days": bad}).status_code == 422
@@ -205,6 +205,37 @@ def test_the_audit_screen_files_the_action_under_tenant(engine):
         assert c.execute(text("SELECT sa_audit_category('agent_alloc_limits')")).scalar() == "allocation"
     assert category_for("data_retention_changed") == "tenant"
     assert "data_retention_changed" in registry.LABELS
+
+
+def test_one_day_is_saved_through_the_api(engine, app_client):
+    tenant = _tenant(engine)
+    assert app_client.patch(_url(tenant), json={"retention_days": 1}).status_code == 200
+    body = app_client.get(_url(tenant)).json()
+    assert body["retention_days"] == 1 and body["retention_saved"] is True
+    assert _rows(engine) == [(tenant, 1)]
+
+
+def test_the_one_day_migration_refuses_to_go_down_while_a_tenant_is_on_1_day(make_database):
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+
+    engine = make_database("onedaydown")
+    tenant = _tenant(engine)
+    with engine.begin() as c:
+        c.execute(text("INSERT INTO sa_tenant_data_retention (tenant_id, retention_days) VALUES (:t, 1)"), {"t": tenant})
+    migration = load_migration(VERSIONS / "j0e6a2b4c813_sa_tenant_data_retention_one_day.py")
+    with pytest.raises(RuntimeError), engine.begin() as c, Operations.context(MigrationContext.configure(c)):
+        migration.downgrade()
+    with engine.begin() as c:
+        c.execute(text("UPDATE sa_tenant_data_retention SET retention_days = 30"))
+    with engine.begin() as c, Operations.context(MigrationContext.configure(c)):
+        migration.downgrade()
+    with pytest.raises(IntegrityError), engine.begin() as c:
+        c.execute(text("UPDATE sa_tenant_data_retention SET retention_days = 1"))
+    with engine.begin() as c, Operations.context(MigrationContext.configure(c)):
+        migration.upgrade()
+    with engine.begin() as c:
+        c.execute(text("UPDATE sa_tenant_data_retention SET retention_days = 1"))
 
 
 def test_the_migration_adds_exactly_the_actions_the_model_lists():
