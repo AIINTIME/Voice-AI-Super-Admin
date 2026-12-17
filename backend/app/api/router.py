@@ -9,6 +9,7 @@ from app.modules.profile.router import router as profile_router
 from app.modules.stt.router import router as stt_router
 from app.modules.stt_allocations.router import router as stt_allocations_router
 from app.modules.support.router import router as support_router
+from app.modules.telephony.router import router as telephony_router
 from app.modules.tenant_config.router import router as tenant_config_router
 from app.modules.tenant_modules.router import router as tenant_modules_router
 from app.modules.tenants.router import router as tenants_router
@@ -27,6 +28,7 @@ api_router.include_router(stt_router, prefix="/stt", tags=["stt registry"])
 api_router.include_router(stt_allocations_router, tags=["stt allocations"])
 api_router.include_router(tts_router, prefix="/tts", tags=["tts registry"])
 api_router.include_router(tts_allocations_router, tags=["tts allocations"])
+api_router.include_router(telephony_router, prefix="/telephony", tags=["telephony providers"])
 api_router.include_router(support_router, prefix="/support", tags=["support tickets"])
 api_router.include_router(audit_router, prefix="/audit-logs", tags=["audit log"])
 api_router.include_router(profile_router, prefix="/profile", tags=["profile"])

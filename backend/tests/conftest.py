@@ -66,6 +66,8 @@ LATER_MIGRATIONS = [
     VERSIONS / "i9d5f1a3e702_sa_tenant_data_retention.py",
     # Data retention: 1 day is allowed as the lowest value.
     VERSIONS / "j0e6a2b4c813_sa_tenant_data_retention_one_day.py",
+    # Telephony providers (Twilio, Vobiz, AVOXI, Telnyx): one row per carrier, off, no credentials, plus the 7 new audit actions.
+    VERSIONS / "n2b6d4f8a913_sa_telephony_providers.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (
@@ -77,6 +79,7 @@ STT_SEED_NAME_OF = dict(STT_SEED_NAMES)
 # TTS is seeded with the same nine provider names.
 TTS_SEED_NAMES = STT_SEED_NAMES
 TTS_SEED_NAME_OF = STT_SEED_NAME_OF
+TELEPHONY_SEED = (("twilio", "Twilio", 10), ("vobiz", "Vobiz", 20), ("avoxi", "AVOXI", 30), ("telnyx", "Telnyx", 40))
 ACTOR = "super@example.com"
 # The balance every test provider starts with, so a test about something else is not stopped by the "balance is needed" rule.
 DEFAULT_BALANCE = {"unit": "credits", "value": "100", "amount_paid": "10", "currency": "USD"}
@@ -238,6 +241,15 @@ def clean(engine):
                 "('groq','Groq',40,false),"
                 "('openrouter','OpenRouter',50,false) "
                 "ON CONFLICT (provider_code) DO UPDATE SET display_name = EXCLUDED.display_name, sort_order = EXCLUDED.sort_order"
+            )
+        )
+        # The four fixed carriers are made again, off, with no credential and in their original order. A test may have
+        # renamed, disabled-with-creds or hard-deleted one, so all of them are replaced.
+        connection.execute(text("DELETE FROM sa_telephony_providers"))
+        connection.execute(
+            text(
+                "INSERT INTO sa_telephony_providers (provider_key, display_name, sort_order, is_active) VALUES "
+                + ",".join(f"('{key}','{name}',{order},false)" for key, name, order in TELEPHONY_SEED)
             )
         )
 
@@ -558,3 +570,57 @@ def tts_usable(s, tenant, model_id) -> bool:
 
     with Session(s.engine) as db:
         return access.is_tts_model_allowed(db, uuid.UUID(str(tenant)), uuid.UUID(str(model_id)))
+
+
+# ------------------------------------------------------------- telephony helpers
+# One secret string, reused for whichever field a test cares about, so assert_no_secret-style checks have one thing to grep for.
+TELEPHONY_SECRET = "tok-telephony-SECRETVALUE-123456"
+# Every field a carrier needs to become ready, keyed by provider_key (see schemas.PROVIDER_FIELD_SPECS).
+TELEPHONY_READY_FIELDS = {
+    "twilio": {"account_sid": "AC1234567890", "auth_token": TELEPHONY_SECRET},
+    "vobiz": {"auth_id": "MA_X", "auth_token": TELEPHONY_SECRET},
+    "avoxi": {"api_token": TELEPHONY_SECRET, "contact_name": "Ops Team"},
+    "telnyx": {"api_key": TELEPHONY_SECRET},
+}
+
+
+@pytest.fixture()
+def telephony(engine, app_client):
+    """Builders for the telephony provider registry: four fixed carriers, no per-tenant allocation, no provider is ever called."""
+
+    class Telephony:
+        pass
+
+    t = Telephony()
+    t.engine, t.client, t.SECRET = engine, app_client, TELEPHONY_SECRET
+
+    def pid(key):
+        with engine.connect() as connection:
+            return connection.execute(text("SELECT id FROM sa_telephony_providers WHERE provider_key = :k"), {"k": key}).scalar()
+
+    def provider_state(key):
+        with engine.connect() as connection:
+            return dict(connection.execute(text("SELECT * FROM sa_telephony_providers WHERE provider_key = :k"), {"k": key}).mappings().one())
+
+    def set_credentials(key, fields=None, credential_label=None, **extra):
+        body = {"fields": fields if fields is not None else TELEPHONY_READY_FIELDS[key], **extra}
+        if credential_label is not None:
+            body["credential_label"] = credential_label
+        return app_client.put(f"/api/telephony/providers/{pid(key)}/credentials", json=body)
+
+    def remove_credentials(key):
+        return app_client.delete(f"/api/telephony/providers/{pid(key)}/credentials")
+
+    def set_status(key, is_active):
+        return app_client.patch(f"/api/telephony/providers/{pid(key)}/status", json={"is_active": is_active})
+
+    def ready(key):
+        """Every required field saved, so the carrier is on. Returns its id."""
+        response = set_credentials(key)
+        assert response.status_code == 200, response.text
+        return pid(key)
+
+    t.pid, t.provider_state, t.set_credentials, t.remove_credentials, t.set_status, t.ready = (
+        pid, provider_state, set_credentials, remove_credentials, set_status, ready
+    )
+    return t
