@@ -1,7 +1,8 @@
 """Request and reply shapes for the telephony provider registry.
 
-No reply schema has a field for a credential value, the ciphertext or the nonce - a provider shows which field NAMES are set
-(`configured_fields`) and which required ones are still missing (`missing_fields`). Nothing here is checked with the carrier:
+Only one reply schema holds credential values: CredentialsOut, sent by GET /providers/{id}/credentials to the Super Admin when the
+Edit credentials form opens (audited each time, never cached). Every other schema has no field for a value, the ciphertext or the
+nonce - a provider shows which field NAMES are set (`configured_fields`) and which required ones are still missing (`missing_fields`). Nothing here is checked with the carrier:
 the screen saves whatever was typed, exactly as typed.
 
 PROVIDER_FIELD_SPECS is the one place that says which fields each carrier takes and which of them are required before the
@@ -12,10 +13,15 @@ tenant app reads from its credentials dict.
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 MAX_FIELD_VALUE = 4096
 MAX_FIELDS_PER_REQUEST = 20
+# Concurrent calls: any whole number from 1 up, no upper limit chosen by the product (the cap is the database integer).
+CONCURRENT_CALLS_DEFAULT = 3
+CONCURRENT_CALLS_MAX = 2_147_483_647
 
 # provider_key -> [(field_name, required), ...], in the order shown on the Edit credentials form.
 PROVIDER_FIELD_SPECS: dict[str, list[tuple[str, bool]]] = {
@@ -53,8 +59,16 @@ class CredentialsSet(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    fields: dict[str, str] = Field(min_length=1, max_length=MAX_FIELDS_PER_REQUEST, repr=False)
+    fields: dict[str, str] = Field(default_factory=dict, max_length=MAX_FIELDS_PER_REQUEST, repr=False)
     credential_label: str | None = Field(default=None, max_length=100)
+    # Not a secret. Sent alone it changes only the limit and leaves the credentials as they are.
+    concurrent_calls: Annotated[int, Field(strict=True, ge=1, le=CONCURRENT_CALLS_MAX)] | None = None
+
+    @model_validator(mode="after")
+    def _something_to_save(self) -> "CredentialsSet":
+        if not self.fields and self.concurrent_calls is None:
+            raise ValueError("Send at least one field or concurrent_calls")
+        return self
 
     @field_validator("fields")
     @classmethod
@@ -86,6 +100,13 @@ class ProviderCreate(BaseModel):
         return key
 
 
+class CredentialsOut(BaseModel):
+    """The saved field values of one carrier, decrypted. Sent only by GET /providers/{id}/credentials, to the Super Admin, when the
+    Edit credentials form opens. Every call is audited (telephony_cred_viewed). Only the carrier's own field names are included."""
+
+    fields: dict[str, str] = Field(repr=False)
+
+
 class ProviderOut(BaseModel):
     id: UUID
     provider_key: str
@@ -93,6 +114,8 @@ class ProviderOut(BaseModel):
     is_active: bool
     sort_order: int
     credential_label: str | None
+    # How many calls this carrier may run at once. 3 until it is set. Not a secret.
+    concurrent_calls: int
     # Which of this carrier's fields are set - never the values.
     configured_fields: list[str]
     # Required fields not yet set. Empty means the carrier is ready to switch on.

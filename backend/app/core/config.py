@@ -53,6 +53,9 @@ class Settings:
     trust_proxy_headers: bool = _as_bool(os.getenv("TRUST_PROXY_HEADERS"))
     # Base64 of exactly 32 random bytes. Locks the provider API keys stored in sa_llm_providers. Never store it in the database.
     llm_key_encryption_key: str = os.getenv("LLM_KEY_ENCRYPTION_KEY", "")
+    # Base64 of exactly 32 random bytes. Locks the telephony carrier credentials stored in sa_telephony_providers. Separate from the LLM
+    # key on purpose. The tenant app needs the same value to read them. Never store it in the database.
+    telephony_encryption_key: str = os.getenv("TELEPHONY_ENCRYPTION_KEY", "")
     # Base64 (standard or URL-safe) of exactly 32 random bytes. Locks personal data stored for a tenant (support ticket chat and file keys).
     # A separate key is derived from it for every tenant. Never store it in the database.
     pii_encryption_master_key: str = os.getenv("PII_ENCRYPTION_MASTER_KEY", "")

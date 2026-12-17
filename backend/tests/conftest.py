@@ -68,6 +68,10 @@ LATER_MIGRATIONS = [
     VERSIONS / "j0e6a2b4c813_sa_tenant_data_retention_one_day.py",
     # Telephony providers (Twilio, Vobiz, AVOXI, Telnyx): one row per carrier, off, no credentials, plus the 7 new audit actions.
     VERSIONS / "n2b6d4f8a913_sa_telephony_providers.py",
+    # Telephony: concurrent_calls on every carrier, default 3. Needs the table above.
+    VERSIONS / "l2c8e4a0f957_sa_telephony_concurrent_calls.py",
+    # Telephony: the audit action telephony_cred_viewed (the form shows saved values).
+    VERSIONS / "m3d9f5b1c068_sa_telephony_cred_viewed_audit.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (
@@ -88,6 +92,8 @@ DEFAULT_URL = "https://api.example.com/v1"
 POOL = 10**15
 TEST_KEY = base64.b64encode(bytes(range(32))).decode()
 # A different key for personal data (support ticket chat and file keys), in the URL-safe spelling the real key uses.
+# A different key from TEST_KEY on purpose: telephony credentials must not open with the LLM key.
+TEST_TELEPHONY_KEY = base64.b64encode(bytes(range(50, 82))).decode()
 TEST_PII_KEY = base64.urlsafe_b64encode(bytes(range(100, 132))).decode()
 
 # What exists before the migration: the SaaS tenants table and sa_audit_log as the previous revision left it. The admin app's ticket tables
@@ -282,7 +288,11 @@ def master_key(monkeypatch):
     from app.core import crypto
 
     monkeypatch.setattr(
-        crypto, "settings", dataclasses.replace(crypto.settings, llm_key_encryption_key=TEST_KEY, pii_encryption_master_key=TEST_PII_KEY)
+        crypto,
+        "settings",
+        dataclasses.replace(
+            crypto.settings, llm_key_encryption_key=TEST_KEY, pii_encryption_master_key=TEST_PII_KEY, telephony_encryption_key=TEST_TELEPHONY_KEY
+        ),
     )
 
 

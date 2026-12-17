@@ -29,6 +29,7 @@ class TelephonyProvider(Base):
             "OR (encrypted_credentials IS NOT NULL AND encryption_nonce IS NOT NULL AND octet_length(encryption_nonce) = 12)",
             name="ck_sa_telephony_providers_cred_pair",
         ),
+        CheckConstraint("concurrent_calls >= 1", name="ck_sa_telephony_providers_concurrent_calls"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
@@ -37,6 +38,8 @@ class TelephonyProvider(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     credential_label: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # How many calls this carrier may run at once. Not a secret, so it is returned to the screen. 3 until the Super Admin sets it.
+    concurrent_calls: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("3"))
     encrypted_credentials: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     encryption_nonce: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
