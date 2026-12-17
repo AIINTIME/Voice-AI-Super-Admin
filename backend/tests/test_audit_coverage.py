@@ -51,6 +51,13 @@ MANIFEST: dict[str, tuple[str, ...] | tuple[str, str]] = {
     "PUT /api/tenants/{tenant_id}/llm-limits": ("llm_palloc_limit",),
     "PATCH /api/llm-allocations/{allocation_id}": ("llm_alloc_updated",),
     "PATCH /api/llm-allocations/{allocation_id}/status": ("llm_alloc_enabled", "llm_alloc_disabled"),
+    # Telephony carrier credentials (Settings), platform-wide - no models, versions or allocations
+    "POST /api/telephony/providers": ("telephony_provider_created",),
+    "PATCH /api/telephony/providers/{provider_id}": ("telephony_provider_updated",),
+    "PATCH /api/telephony/providers/{provider_id}/status": ("telephony_provider_enabled", "telephony_provider_disabled"),
+    "DELETE /api/telephony/providers/{provider_id}": ("telephony_provider_deleted",),
+    "PUT /api/telephony/providers/{provider_id}/credentials": ("telephony_cred_set", "telephony_provider_enabled"),
+    "DELETE /api/telephony/providers/{provider_id}/credentials": ("telephony_cred_removed", "telephony_provider_disabled"),
 }
 
 for _kind, _key, _creds in (("stt", "cred", "credentials"), ("tts", "cred", "credentials")):

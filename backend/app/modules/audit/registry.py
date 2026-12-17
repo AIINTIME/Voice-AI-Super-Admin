@@ -103,6 +103,14 @@ _OWN = {
     "ticket_priority_changed": "changed the priority of support ticket",
     "ticket_chat_sent": "sent a chat message on support ticket",
     "ticket_remark_added": "added a remark to support ticket",
+    # Telephony carrier credentials (platform-wide, not per-tenant)
+    "telephony_provider_created": "added a telephony carrier",
+    "telephony_provider_updated": "edited a telephony carrier",
+    "telephony_provider_enabled": "switched a telephony carrier on in Settings",
+    "telephony_provider_disabled": "switched a telephony carrier off in Settings",
+    "telephony_provider_deleted": "deleted a telephony carrier",
+    "telephony_cred_set": "saved the credentials of a telephony carrier",
+    "telephony_cred_removed": "removed the credentials of a telephony carrier",
     # tokens, credits and minutes
     "llm_palloc_limit": "set the token total of the LLM provider for {tenant}",
     "llm_balance_updated": "set the token limit of the LLM provider",

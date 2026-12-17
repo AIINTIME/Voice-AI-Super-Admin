@@ -160,7 +160,21 @@ SUPPORT_ACTIONS = (
     "ticket_remark_added",
 )
 
-ALL_ACTIONS = TENANT_ACTIONS + LLM_ACTIONS + STT_ACTIONS + TTS_ACTIONS + AUDIT_ACTIONS + KB_ACTIONS + SUPPORT_ACTIONS + AGENT_CONFIG_ACTIONS + ACCESS_ACTIONS + DATA_RETENTION_ACTIONS
+# Telephony carrier credentials (Twilio, Vobiz, AVOXI, Telnyx). Platform-wide, not per-tenant - see app/modules/telephony/.
+TELEPHONY_ACTIONS = (
+    "telephony_provider_created",
+    "telephony_provider_updated",
+    "telephony_provider_enabled",
+    "telephony_provider_disabled",
+    "telephony_provider_deleted",
+    "telephony_cred_set",
+    "telephony_cred_removed",
+)
+
+ALL_ACTIONS = (
+    TENANT_ACTIONS + LLM_ACTIONS + STT_ACTIONS + TTS_ACTIONS + AUDIT_ACTIONS + KB_ACTIONS + SUPPORT_ACTIONS
+    + AGENT_CONFIG_ACTIONS + ACCESS_ACTIONS + DATA_RETENTION_ACTIONS + TELEPHONY_ACTIONS
+)
 _ACTION_CHECK = "action IN (" + ",".join(f"'{a}'" for a in ALL_ACTIONS) + ")"
 
 OUTCOMES = ("success", "refused", "failure")
