@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { KeyRound } from "lucide-react";
+import { Eye, EyeOff, KeyRound } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { Tag, ToggleSwitch } from "@/app/components/agent-studio/controls";
 import { ProviderMark } from "@/app/components/agent-studio/provider-icon";
 import { Modal } from "@/app/components/modal";
 import { BlueButton } from "@/app/components/ui/blue-button";
 import {
+  CONCURRENT_CALLS_MAX,
   TELEPHONY_FIELD_SPECS,
   removeTelephonyCredentials,
   setTelephonyCredentials,
@@ -122,18 +123,29 @@ function CredentialsModal({
   const specs = TELEPHONY_FIELD_SPECS[provider.provider_key] ?? [];
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(specs.map((f) => [f.name, ""])));
   const [label, setLabel] = useState(provider.credential_label ?? "");
+  // Shown as saved (it is not a secret). Cleared means "keep the saved number".
+  const [concurrent, setConcurrent] = useState(String(provider.concurrent_calls));
+  // Secret fields are dots until the eye is pressed. The eye shows only what is typed now: a saved secret is never sent back.
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
 
   const save = async () => {
     const fields = Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim() !== ""));
-    if (Object.keys(fields).length === 0) {
+    const typed = concurrent.trim();
+    const calls = typed === "" ? undefined : Number(typed);
+    if (calls !== undefined && (!Number.isInteger(calls) || calls < 1 || calls > CONCURRENT_CALLS_MAX)) {
+      onNotify({ tone: "error", text: t("superAdmin.telephony.concurrentInvalid", "Concurrent Calls must be a whole number, 1 or more.") });
+      return;
+    }
+    const callsChanged = calls !== undefined && calls !== provider.concurrent_calls;
+    if (Object.keys(fields).length === 0 && !callsChanged) {
       onNotify({ tone: "error", text: t("superAdmin.telephony.nothingTyped", "Type at least one field.") });
       return;
     }
     setSaving(true);
     try {
-      const next = await setTelephonyCredentials(provider.id, fields, label);
+      const next = await setTelephonyCredentials(provider.id, fields, label, callsChanged ? calls : undefined);
       onSaved(next);
     } catch (e) {
       onNotify({ tone: "error", text: messageOf(e, t("superAdmin.llms.failed", "That did not work. Try again.")) });
@@ -189,17 +201,45 @@ function CredentialsModal({
                 <span className="ml-2 text-[11px] font-normal text-ink-muted">{t("superAdmin.telephony.alreadySet", "already set")}</span>
               )}
             </span>
-            <input
-              type={field.secret ? "password" : "text"}
-              autoComplete="off"
-              data-autofocus={field === specs[0] ? true : undefined}
-              value={values[field.name]}
-              onChange={(e) => setValues((v) => ({ ...v, [field.name]: e.target.value }))}
-              placeholder={provider.configured_fields.includes(field.name) ? "••••••••" : ""}
-              className="h-10 rounded-xl border border-ink/15 bg-white/80 px-3 text-[13.5px] text-ink outline-none focus:border-accent-violet-500"
-            />
+            <span className="relative block">
+              <input
+                type={field.secret && !revealed[field.name] ? "password" : "text"}
+                autoComplete="off"
+                data-autofocus={field === specs[0] ? true : undefined}
+                value={values[field.name]}
+                onChange={(e) => setValues((v) => ({ ...v, [field.name]: e.target.value }))}
+                placeholder={provider.configured_fields.includes(field.name) ? "••••••••" : ""}
+                className={`h-10 w-full rounded-xl border border-ink/15 bg-white/80 px-3 text-[13.5px] text-ink outline-none focus:border-accent-violet-500 ${field.secret ? "pr-11" : ""}`}
+              />
+              {field.secret && (
+                <button
+                  type="button"
+                  onClick={() => setRevealed((r) => ({ ...r, [field.name]: !r[field.name] }))}
+                  aria-label={`${revealed[field.name] ? t("superAdmin.telephony.hide", "Hide") : t("superAdmin.telephony.show", "Show")} ${field.label}`}
+                  aria-pressed={!!revealed[field.name]}
+                  className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-violet-500"
+                >
+                  {revealed[field.name] ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+                </button>
+              )}
+            </span>
           </label>
         ))}
+        <label className="flex flex-col gap-1.5 text-[13px]">
+          <span className="font-semibold text-ink">{t("superAdmin.telephony.concurrentCalls", "Concurrent Calls")}</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            value={concurrent}
+            onChange={(e) => setConcurrent(e.target.value.replace(/\D/g, ""))}
+            placeholder="3"
+            className="h-10 rounded-xl border border-ink/15 bg-white/80 px-3 text-[13.5px] tabular-nums text-ink outline-none focus:border-accent-violet-500"
+          />
+          <span className="text-[11.5px] text-ink-muted">
+            {t("superAdmin.telephony.concurrentHint", "How many calls this carrier can run at once. Blank keeps the saved number. The default is 3.")}
+          </span>
+        </label>
         <label className="flex flex-col gap-1.5 text-[13px]">
           <span className="font-semibold text-ink">{t("superAdmin.telephony.labelField", "Note (optional)")}</span>
           <input

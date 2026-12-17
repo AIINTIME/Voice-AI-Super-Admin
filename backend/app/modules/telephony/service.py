@@ -5,7 +5,7 @@ registries): the tenant app has no per-tenant carrier choice today, every tenant
 
 Rules this module keeps:
 - Nothing is checked with the carrier. Field values are saved exactly as typed. This module makes no network call at all.
-- The credentials are encrypted before they are stored (app/core/crypto.py, the same AES-256-GCM and master key as the LLM/STT/TTS
+- The credentials are encrypted before they are stored (app/core/crypto.py, AES-256-GCM like the LLM/STT/TTS keys, but under its own key, TELEPHONY_ENCRYPTION_KEY,
   keys), decrypted only by the tenant app that calls the carrier, and never returned or logged.
 - A carrier can be switched on only while every field app/modules/telephony/schemas.py::PROVIDER_FIELD_SPECS marks required is set.
   The first save that makes a carrier ready switches it on by itself.
@@ -21,7 +21,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import diff_fields, write_audit
-from app.core.crypto import CryptoError, decrypt_secret, encrypt_secret
+from app.core.crypto import CryptoError, decrypt_telephony_secret, encrypt_telephony_secret
 from app.modules.telephony.models import TelephonyProvider
 from app.modules.telephony.schemas import (
     PROVIDER_FIELD_SPECS,
@@ -65,7 +65,7 @@ def _decoded_fields(provider: TelephonyProvider) -> dict[str, str]:
     if not provider.encrypted_credentials or not provider.encryption_nonce:
         return {}
     try:
-        plaintext = decrypt_secret(provider.encrypted_credentials, provider.encryption_nonce, aad=str(provider.id))
+        plaintext = decrypt_telephony_secret(provider.encrypted_credentials, provider.encryption_nonce, aad=str(provider.id))
     except CryptoError:
         return {}
     try:
@@ -87,7 +87,7 @@ def provider_out(db: Session, p: TelephonyProvider) -> ProviderOut:
     missing = [name for name in required_fields(p.provider_key) if not data.get(name)]
     return ProviderOut(
         id=p.id, provider_key=p.provider_key, display_name=p.display_name, is_active=p.is_active, sort_order=p.sort_order,
-        credential_label=p.credential_label, configured_fields=configured, missing_fields=missing,
+        credential_label=p.credential_label, concurrent_calls=p.concurrent_calls, configured_fields=configured, missing_fields=missing,
         created_at=p.created_at, updated_at=p.updated_at,
     )
 
@@ -173,16 +173,25 @@ def set_credentials(db: Session, provider_id: UUID, payload: CredentialsSet, act
         raise _fail(status.HTTP_422_UNPROCESSABLE_ENTITY, f"'{provider.provider_key}' does not take: {', '.join(unknown)}")
     data = _decoded_fields(provider)
     was_ready = is_ready(provider, data)
-    data.update(payload.fields)
-    try:
-        provider.encrypted_credentials, provider.encryption_nonce = encrypt_secret(json.dumps(data), aad=str(provider.id))
-    except CryptoError:
-        raise _fail(status.HTTP_503_SERVICE_UNAVAILABLE, "Credential encryption is not configured on the server") from None
+    if payload.fields:
+        data.update(payload.fields)
+        try:
+            provider.encrypted_credentials, provider.encryption_nonce = encrypt_telephony_secret(json.dumps(data), aad=str(provider.id))
+        except CryptoError:
+            raise _fail(status.HTTP_503_SERVICE_UNAVAILABLE, "Telephony credential encryption is not configured on the server (TELEPHONY_ENCRYPTION_KEY)") from None
     if payload.credential_label is not None:
         provider.credential_label = payload.credential_label.strip() or None
     provider.updated_at = _now()
-    write_audit(db, actor, "telephony_cred_set", entity_type="telephony_provider", entity_id=provider.id, new=provider.display_name)
-    if not was_ready and is_ready(provider, data) and not provider.is_active:
+    if payload.fields:
+        write_audit(db, actor, "telephony_cred_set", entity_type="telephony_provider", entity_id=provider.id, new=provider.display_name)
+    if payload.concurrent_calls is not None and payload.concurrent_calls != provider.concurrent_calls:
+        before = {"concurrent_calls": provider.concurrent_calls}
+        provider.concurrent_calls = payload.concurrent_calls
+        write_audit(
+            db, actor, "telephony_provider_updated", entity_type="telephony_provider", entity_id=provider.id, new="concurrent_calls",
+            details={"target": provider.display_name, "changed": diff_fields(before, {"concurrent_calls": payload.concurrent_calls})},
+        )
+    if payload.fields and not was_ready and is_ready(provider, data) and not provider.is_active:
         provider.is_active = True
         write_audit(db, actor, "telephony_provider_enabled", entity_type="telephony_provider", entity_id=provider.id, old="off", new="on")
     _commit(db)

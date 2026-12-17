@@ -4,6 +4,8 @@
     plain = decrypt_secret(ciphertext, nonce, aad=str(provider_id))
 
 - One fixed master key from LLM_KEY_ENCRYPTION_KEY (base64 of 32 bytes). It is never stored in the database.
+- Telephony carrier credentials use their own key, TELEPHONY_ENCRYPTION_KEY, through encrypt_telephony_secret / decrypt_telephony_secret.
+  Same cipher and format, different key: a ciphertext made with one key cannot be opened with the other.
 - A new random 12-byte nonce for every encryption. The nonce is not secret: store it next to the ciphertext.
 - `aad` (associated data) is bound into the tag. Use the row id, so a ciphertext copied to another row fails to decrypt.
 - No key versioning, by design for this phase. Losing the master key means stored keys must be entered again.
@@ -34,34 +36,59 @@ def generate_master_key() -> str:
     return base64.b64encode(os.urandom(KEY_BYTES)).decode("ascii")
 
 
-def _master_key() -> bytes:
-    raw = settings.llm_key_encryption_key.strip()
+def _key_from(raw: str, name: str) -> bytes:
+    """Decode one base64 master key setting. `name` is the environment variable, used only in the error text."""
+    raw = raw.strip()
     if not raw:
-        raise CryptoError("LLM_KEY_ENCRYPTION_KEY is not set")
+        raise CryptoError(f"{name} is not set")
     try:
         key = base64.b64decode(raw, validate=True)
     except (binascii.Error, ValueError):
-        raise CryptoError("LLM_KEY_ENCRYPTION_KEY is not valid base64") from None
+        raise CryptoError(f"{name} is not valid base64") from None
     if len(key) != KEY_BYTES:
-        raise CryptoError("LLM_KEY_ENCRYPTION_KEY must decode to exactly 32 bytes")
+        raise CryptoError(f"{name} must decode to exactly 32 bytes")
     return key
 
 
-def encrypt_secret(plaintext: str, aad: str) -> tuple[bytes, bytes]:
-    """Return (ciphertext with tag, nonce). A fresh nonce is drawn on every call."""
+def _master_key() -> bytes:
+    return _key_from(settings.llm_key_encryption_key, "LLM_KEY_ENCRYPTION_KEY")
+
+
+def _telephony_key() -> bytes:
+    return _key_from(settings.telephony_encryption_key, "TELEPHONY_ENCRYPTION_KEY")
+
+
+def _seal(key: bytes, plaintext: str, aad: str) -> tuple[bytes, bytes]:
     if not plaintext:
         raise CryptoError("Nothing to encrypt")
     nonce = os.urandom(NONCE_BYTES)
-    ciphertext = AESGCM(_master_key()).encrypt(nonce, plaintext.encode("utf-8"), aad.encode("utf-8"))
-    return ciphertext, nonce
+    return AESGCM(key).encrypt(nonce, plaintext.encode("utf-8"), aad.encode("utf-8")), nonce
 
 
-def decrypt_secret(ciphertext: bytes, nonce: bytes, aad: str) -> str:
+def _open(key: bytes, ciphertext: bytes, nonce: bytes, aad: str) -> str:
     try:
-        return AESGCM(_master_key()).decrypt(bytes(nonce), bytes(ciphertext), aad.encode("utf-8")).decode("utf-8")
+        return AESGCM(key).decrypt(bytes(nonce), bytes(ciphertext), aad.encode("utf-8")).decode("utf-8")
     except (InvalidTag, ValueError):
         # Wrong master key, wrong row, or tampered data. Do not say which.
         raise CryptoError("The stored secret could not be decrypted") from None
+
+
+def encrypt_secret(plaintext: str, aad: str) -> tuple[bytes, bytes]:
+    """Return (ciphertext with tag, nonce) under LLM_KEY_ENCRYPTION_KEY. A fresh nonce is drawn on every call."""
+    return _seal(_master_key(), plaintext, aad)
+
+
+def decrypt_secret(ciphertext: bytes, nonce: bytes, aad: str) -> str:
+    return _open(_master_key(), ciphertext, nonce, aad)
+
+
+def encrypt_telephony_secret(plaintext: str, aad: str) -> tuple[bytes, bytes]:
+    """Same as encrypt_secret, under TELEPHONY_ENCRYPTION_KEY. For carrier credentials only."""
+    return _seal(_telephony_key(), plaintext, aad)
+
+
+def decrypt_telephony_secret(ciphertext: bytes, nonce: bytes, aad: str) -> str:
+    return _open(_telephony_key(), ciphertext, nonce, aad)
 
 
 # ---------------------------------------------------------------------------------------------- personal data (PII), per tenant

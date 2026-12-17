@@ -12,10 +12,15 @@ tenant app reads from its credentials dict.
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 MAX_FIELD_VALUE = 4096
 MAX_FIELDS_PER_REQUEST = 20
+# Concurrent calls: any whole number from 1 up, no upper limit chosen by the product (the cap is the database integer).
+CONCURRENT_CALLS_DEFAULT = 3
+CONCURRENT_CALLS_MAX = 2_147_483_647
 
 # provider_key -> [(field_name, required), ...], in the order shown on the Edit credentials form.
 PROVIDER_FIELD_SPECS: dict[str, list[tuple[str, bool]]] = {
@@ -53,8 +58,16 @@ class CredentialsSet(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    fields: dict[str, str] = Field(min_length=1, max_length=MAX_FIELDS_PER_REQUEST, repr=False)
+    fields: dict[str, str] = Field(default_factory=dict, max_length=MAX_FIELDS_PER_REQUEST, repr=False)
     credential_label: str | None = Field(default=None, max_length=100)
+    # Not a secret. Sent alone it changes only the limit and leaves the credentials as they are.
+    concurrent_calls: Annotated[int, Field(strict=True, ge=1, le=CONCURRENT_CALLS_MAX)] | None = None
+
+    @model_validator(mode="after")
+    def _something_to_save(self) -> "CredentialsSet":
+        if not self.fields and self.concurrent_calls is None:
+            raise ValueError("Send at least one field or concurrent_calls")
+        return self
 
     @field_validator("fields")
     @classmethod
@@ -93,6 +106,8 @@ class ProviderOut(BaseModel):
     is_active: bool
     sort_order: int
     credential_label: str | None
+    # How many calls this carrier may run at once. 3 until it is set. Not a secret.
+    concurrent_calls: int
     # Which of this carrier's fields are set - never the values.
     configured_fields: list[str]
     # Required fields not yet set. Empty means the carrier is ready to switch on.

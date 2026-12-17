@@ -1,7 +1,7 @@
 """Telephony carrier credentials (Twilio, Vobiz, AVOXI, Telnyx): a field is saved exactly as typed, stored encrypted, never
 shown, and never checked with the carrier - this module makes no network call at all.
 
-The encryption is the real one from app/core/crypto.py, with the same master key setting (LLM_KEY_ENCRYPTION_KEY) the LLM/STT/TTS
+The encryption is the real one from app/core/crypto.py, with its own master key setting (TELEPHONY_ENCRYPTION_KEY), not the LLM/STT/TTS key (LLM_KEY_ENCRYPTION_KEY). The LLM/STT/TTS
 keys use.
 """
 
@@ -31,7 +31,7 @@ def _actions(telephony):
 
 
 def _decrypt(row):
-    return json.loads(crypto.decrypt_secret(bytes(row["encrypted_credentials"]), bytes(row["encryption_nonce"]), aad=str(row["id"])))
+    return json.loads(crypto.decrypt_telephony_secret(bytes(row["encrypted_credentials"]), bytes(row["encryption_nonce"]), aad=str(row["id"])))
 
 
 # ------------------------------------------------------------------- seeded
@@ -42,9 +42,82 @@ def test_the_four_carriers_start_off_with_no_credentials(telephony):
     twilio = next(r for r in rows if r["provider_key"] == "twilio")
     assert twilio["missing_fields"] == ["account_sid", "auth_token"]  # sip_trunk_sid is optional
     assert set(rows[0]) == {
-        "id", "provider_key", "display_name", "is_active", "sort_order", "credential_label",
+        "id", "provider_key", "display_name", "is_active", "sort_order", "credential_label", "concurrent_calls",
         "configured_fields", "missing_fields", "created_at", "updated_at",
     }
+
+
+# --------------------------------------------------------------- concurrent calls
+def _put(telephony, key, body):
+    return telephony.client.put(f"/api/telephony/providers/{telephony.pid(key)}/credentials", json=body)
+
+
+@pytest.mark.parametrize("key", ["twilio", "vobiz", "avoxi", "telnyx"])
+def test_every_carrier_starts_with_3_concurrent_calls(telephony, key):
+    row = next(r for r in telephony.client.get("/api/telephony/providers").json() if r["provider_key"] == key)
+    assert row["concurrent_calls"] == 3 and telephony.provider_state(key)["concurrent_calls"] == 3
+
+
+def test_credentials_saved_without_a_number_keep_the_default_3(telephony):
+    assert telephony.set_credentials("vobiz").json()["concurrent_calls"] == 3
+
+
+@pytest.mark.parametrize("days", [1, 3, 10, 500, 100000])
+def test_any_whole_number_from_1_up_is_saved_and_returned(telephony, days):
+    response = _put(telephony, "vobiz", {"concurrent_calls": days})
+    assert response.status_code == 200, response.text
+    assert response.json()["concurrent_calls"] == days and telephony.provider_state("vobiz")["concurrent_calls"] == days
+
+
+def test_the_number_can_be_saved_alone_and_leaves_the_credentials_alone(telephony):
+    telephony.set_credentials("vobiz")
+    before = telephony.provider_state("vobiz")
+    body = _put(telephony, "vobiz", {"concurrent_calls": 12}).json()
+    after = telephony.provider_state("vobiz")
+    assert body["concurrent_calls"] == 12 and body["is_active"] is True and body["missing_fields"] == []
+    assert bytes(after["encrypted_credentials"]) == bytes(before["encrypted_credentials"])
+
+
+def test_the_number_and_the_fields_can_be_saved_together(telephony):
+    body = telephony.set_credentials("twilio", concurrent_calls=7).json()
+    assert body["concurrent_calls"] == 7 and body["is_active"] is True
+
+
+def test_a_save_without_the_number_keeps_the_saved_one(telephony):
+    _put(telephony, "avoxi", {"concurrent_calls": 9})
+    assert telephony.set_credentials("avoxi").json()["concurrent_calls"] == 9
+
+
+@pytest.mark.parametrize("bad", [0, -1, -50, 2.5, "3", "", True, 2_147_483_648])
+def test_a_wrong_number_is_refused_and_nothing_is_saved(telephony, bad):
+    response = _put(telephony, "vobiz", {"concurrent_calls": bad})
+    assert response.status_code == 422
+    assert telephony.provider_state("vobiz")["concurrent_calls"] == 3 and _actions(telephony) == []
+
+
+def test_a_save_with_neither_fields_nor_a_number_is_refused(telephony):
+    assert _put(telephony, "vobiz", {}).status_code == 422
+    assert _put(telephony, "vobiz", {"credential_label": "x"}).status_code == 422
+
+
+def test_the_database_refuses_zero(telephony):
+    from sqlalchemy.exc import IntegrityError
+
+    with pytest.raises(IntegrityError), telephony.engine.begin() as connection:
+        connection.execute(text("UPDATE sa_telephony_providers SET concurrent_calls = 0 WHERE provider_key = 'vobiz'"))
+
+
+def test_a_changed_number_is_audited_once_with_old_and_new_and_an_unchanged_one_is_not(telephony):
+    _put(telephony, "vobiz", {"concurrent_calls": 8})
+    _put(telephony, "vobiz", {"concurrent_calls": 8})
+    with telephony.engine.connect() as connection:
+        rows = connection.execute(text("SELECT action, details FROM sa_audit_log WHERE action = 'telephony_provider_updated'")).all()
+    assert len(rows) == 1 and "concurrent_calls" in json.dumps(rows[0][1]) and "telephony_cred_set" not in _actions(telephony)
+
+
+def test_removing_the_credentials_keeps_the_number(telephony):
+    telephony.set_credentials("vobiz", concurrent_calls=6)
+    assert telephony.remove_credentials("vobiz").json()["concurrent_calls"] == 6
 
 
 # --------------------------------------------------------------- saving credentials
@@ -60,7 +133,7 @@ def test_credentials_are_saved_encrypted_and_the_carrier_switches_on(telephony):
     assert TELEPHONY_SECRET.encode() not in bytes(row["encrypted_credentials"]) and len(row["encryption_nonce"]) == 12
     assert _decrypt(row) == TELEPHONY_READY_FIELDS["twilio"]
     with pytest.raises(crypto.CryptoError):
-        crypto.decrypt_secret(bytes(row["encrypted_credentials"]), bytes(row["encryption_nonce"]), aad=str(uuid.uuid4()))
+        crypto.decrypt_telephony_secret(bytes(row["encrypted_credentials"]), bytes(row["encryption_nonce"]), aad=str(uuid.uuid4()))
     assert {"telephony_cred_set", "telephony_provider_enabled"} <= set(_actions(telephony))
     assert_no_secret(telephony)
 
@@ -88,10 +161,36 @@ def test_bad_credential_shapes_are_refused(telephony, body):
 
 def test_unknown_provider_and_missing_encryption_key(telephony, monkeypatch):
     assert telephony.client.put(f"/api/telephony/providers/{uuid.uuid4()}/credentials", json={"fields": {"account_sid": "AC1"}}).status_code == 404
-    monkeypatch.setattr(crypto, "settings", dataclasses.replace(crypto.settings, llm_key_encryption_key=""))
+    monkeypatch.setattr(crypto, "settings", dataclasses.replace(crypto.settings, telephony_encryption_key=""))
     response = telephony.set_credentials("twilio")
-    assert response.status_code == 503 and "encryption" in response.json()["detail"].lower()
+    assert response.status_code == 503 and "TELEPHONY_ENCRYPTION_KEY" in response.json()["detail"]
     assert telephony.provider_state("twilio")["encrypted_credentials"] is None  # nothing half saved
+
+
+def test_carrier_credentials_use_the_telephony_key_and_not_the_llm_key(telephony, monkeypatch):
+    telephony.set_credentials("twilio")
+    row = telephony.provider_state("twilio")
+    args = (bytes(row["encrypted_credentials"]), bytes(row["encryption_nonce"]))
+    assert json.loads(crypto.decrypt_telephony_secret(*args, aad=str(row["id"]))) == TELEPHONY_READY_FIELDS["twilio"]
+    with pytest.raises(crypto.CryptoError):  # the LLM key cannot open it
+        crypto.decrypt_secret(*args, aad=str(row["id"]))
+
+
+def test_the_llm_key_being_unset_does_not_stop_telephony_and_the_other_way_round(telephony, monkeypatch):
+    monkeypatch.setattr(crypto, "settings", dataclasses.replace(crypto.settings, llm_key_encryption_key=""))
+    assert telephony.set_credentials("vobiz").status_code == 200
+    ciphertext, nonce = crypto.encrypt_telephony_secret("x", aad="a")
+    monkeypatch.setattr(crypto, "settings", dataclasses.replace(crypto.settings, telephony_encryption_key="", llm_key_encryption_key=crypto.settings.llm_key_encryption_key or "x"))
+    with pytest.raises(crypto.CryptoError, match="TELEPHONY_ENCRYPTION_KEY"):
+        crypto.decrypt_telephony_secret(ciphertext, nonce, aad="a")
+
+
+def test_a_wrong_telephony_key_makes_saved_credentials_read_as_not_set(telephony, monkeypatch):
+    telephony.set_credentials("twilio")
+    other = __import__("base64").b64encode(bytes(range(200, 232))).decode()
+    monkeypatch.setattr(crypto, "settings", dataclasses.replace(crypto.settings, telephony_encryption_key=other))
+    row = next(r for r in telephony.client.get("/api/telephony/providers").json() if r["provider_key"] == "twilio")
+    assert row["configured_fields"] == [] and row["missing_fields"] == ["account_sid", "auth_token"]
 
 
 def test_no_reply_ever_holds_a_field_value(telephony):
