@@ -17,6 +17,8 @@ export type KpiDesign =
   | "area" | "split" | "versus" | "podium" | "columns" | "donut";
 
 /** "kpi" = a small card in the KPI row; "widget" = a large chart or table in the area below it. */
+import { fetchLayout, putLayout, signedInAs, type RemoteLayout } from "@/app/components/dashboard/layout-sync";
+
 export type DashboardZone = "kpi" | "widget";
 
 export interface KpiMeta {
@@ -241,28 +243,35 @@ export interface BoardCatalog {
   meta: Record<string, KpiMeta>;
 }
 
-// ---- persistence (browser-local, per device) -------------------------------------------------
-// An external store, so a page can read it with useSyncExternalStore: the server render sees `undefined`
-// ("not read yet") and the client then swaps in the saved layout without a hydration mismatch.
-// One store per board, each with its own storage key.
+// ---- persistence (on the server per person, with a copy in this browser) --------------------------------------
+// The layout belongs to the signed-in person, so it is kept on the server (sa_ui_preference) and every device shows the same cards. The browser
+// keeps a copy so the page opens at once and still works offline. On every page open, tab focus and return to the tab, the server's copy is
+// read and, when it differs, replaces the copy. A change made here is sent to the server a moment after it is made.
+// An external store, so a page can read it with useSyncExternalStore: the server render sees `undefined` ("not read yet") and the client then swaps
+// in the saved layout without a hydration mismatch. A device with no copy also reads `undefined` until the server has answered once (or failed), so
+// the default cards never flash before the person's own. One store per board, each with its own storage key and its own name on the server.
 
-export function createLayoutStore(storageKey: string, meta: Record<string, KpiMeta>, defaults: DashboardLayout) {
+const PUSH_DELAY_MS = 700; // wait for a burst of edits (dragging cards) to finish before sending
+const RETRY_MS = 10_000; // a save that failed is tried again
+const PULL_GAP_MS = 5_000; // do not ask the server again within this time
+const ANSWER_WAIT_MS = 6_000; // how long a device with no copy waits for the first answer before it shows the defaults
+
+export function createLayoutStore(storageKey: string, meta: Record<string, KpiMeta>, defaults: DashboardLayout, remoteName?: string) {
   const listeners = new Set<() => void>();
   let memoryRaw: string | null = null; // fallback when localStorage is blocked (private mode, policy)
+  const ownerKey = `${storageKey}.owner`;
+  // Sync state. `edits` counts changes made here; `sent` is the count the server has. They differ while a change is waiting to go.
+  let answered = !remoteName; // the server has answered (or failed) once
+  let edits = 0;
+  let sent = 0;
+  let pushing = false;
+  let pulling = false;
+  let lastPull = 0;
+  let timer: number | undefined;
 
-  const subscribe = (onChange: () => void): (() => void) => {
-    listeners.add(onChange);
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === storageKey) onChange();
-    };
-    window.addEventListener("storage", onStorage);
-    return () => {
-      listeners.delete(onChange);
-      window.removeEventListener("storage", onStorage);
-    };
-  };
+  const notify = () => listeners.forEach((l) => l());
 
-  const getSnapshot = (): string | null => {
+  const readLocal = (): string | null => {
     try {
       const current = window.localStorage.getItem(storageKey);
       if (current) return current;
@@ -271,8 +280,37 @@ export function createLayoutStore(storageKey: string, meta: Record<string, KpiMe
     }
     return memoryRaw;
   };
-
-  const getServerSnapshot = (): undefined => undefined;
+  const writeLocal = (raw: string): void => {
+    memoryRaw = raw;
+    try {
+      window.localStorage.setItem(storageKey, raw);
+    } catch {
+      // keep the in-memory copy
+    }
+  };
+  const clearLocal = (): void => {
+    memoryRaw = null;
+    try {
+      window.localStorage.removeItem(storageKey);
+    } catch {
+      // nothing to remove
+    }
+  };
+  const readOwner = (): string | null => {
+    try {
+      return window.localStorage.getItem(ownerKey);
+    } catch {
+      return null;
+    }
+  };
+  const writeOwner = (who: string | null): void => {
+    if (!who) return;
+    try {
+      window.localStorage.setItem(ownerKey, who);
+    } catch {
+      // the owner mark is only a safeguard
+    }
+  };
 
   const cleanIds = (value: unknown, zone: DashboardZone, fallback: string[]): string[] => {
     if (!Array.isArray(value)) return fallback;
@@ -294,21 +332,105 @@ export function createLayoutStore(storageKey: string, meta: Record<string, KpiMe
     }
   };
 
-  const save = (layout: DashboardLayout): void => {
-    const raw = JSON.stringify(layout);
-    memoryRaw = raw;
+  /** One text for one layout, whatever the key order or an empty `order`, so two copies of the same layout compare equal. */
+  const same = (a: string | null, b: string | null): boolean => !!a && !!b && JSON.stringify(parse(a)) === JSON.stringify(parse(b));
+  const wire = (layout: DashboardLayout): RemoteLayout => ({ kpis: layout.kpis, widgets: layout.widgets, ...(layout.order ? { order: layout.order } : {}) });
+
+  const getSnapshot = (): string | null | undefined => readLocal() ?? (answered ? null : undefined);
+  const getServerSnapshot = (): undefined => undefined;
+
+  /** Sends the latest change. A change made while sending goes in the next round. */
+  const flush = async (keepalive = false): Promise<void> => {
+    if (!remoteName || pushing || edits === sent) return;
+    window.clearTimeout(timer);
+    pushing = true;
+    const sending = edits;
     try {
-      window.localStorage.setItem(storageKey, raw);
+      await putLayout(remoteName, wire(parse(readLocal())), keepalive);
+      sent = sending;
     } catch {
-      // keep the in-memory copy
+      timer = window.setTimeout(() => void flush(), RETRY_MS); // offline or signed out: keep the change and try again
+      return;
+    } finally {
+      pushing = false;
     }
-    listeners.forEach((l) => l());
+    if (edits !== sent) timer = window.setTimeout(() => void flush(), 0);
+  };
+
+  /** Reads the server's copy. Never replaces a change that has not been sent. */
+  const pull = async (): Promise<void> => {
+    if (!remoteName || pulling) return;
+    if (edits !== sent) return void flush();
+    if (answered && Date.now() - lastPull < PULL_GAP_MS) return;
+    pulling = true;
+    lastPull = Date.now();
+    try {
+      const who = signedInAs();
+      const answer = await Promise.race([
+        fetchLayout(remoteName),
+        new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error("no answer")), ANSWER_WAIT_MS)),
+      ]);
+      if (edits !== sent) return; // changed here while waiting: that change wins and goes next
+      const local = readLocal();
+      const owner = readOwner();
+      const other = !!who && !!owner && owner !== who; // the copy in this browser is another person's
+      if (answer.value) {
+        const raw = JSON.stringify(wire(parse(JSON.stringify(answer.value))));
+        if (!same(local, raw) || other) writeLocal(raw);
+      } else if (local && other) {
+        clearLocal(); // another person's layout must not become this person's
+      } else if (local && remoteName && !same(local, JSON.stringify(defaults))) {
+        await putLayout(remoteName, wire(parse(local))); // first time on the server: this device's layout becomes the person's
+      }
+      writeOwner(who);
+    } catch {
+      // offline, signed out, or the server has no such table yet: keep what this device has
+    } finally {
+      pulling = false;
+      answered = true;
+      notify();
+    }
+  };
+
+  const subscribe = (onChange: () => void): (() => void) => {
+    listeners.add(onChange);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === storageKey) onChange();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void pull();
+    };
+    const onLeave = () => void flush(true);
+    window.addEventListener("storage", onStorage);
+    if (remoteName) {
+      window.addEventListener("focus", onVisible);
+      window.addEventListener("pagehide", onLeave);
+      document.addEventListener("visibilitychange", onVisible);
+      void pull();
+    }
+    return () => {
+      listeners.delete(onChange);
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", onVisible);
+      window.removeEventListener("pagehide", onLeave);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  };
+
+  const save = (layout: DashboardLayout): void => {
+    writeLocal(JSON.stringify(layout));
+    writeOwner(signedInAs());
+    notify();
+    if (!remoteName) return;
+    edits += 1;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => void flush(), PUSH_DELAY_MS);
   };
 
   return { subscribe, getSnapshot, getServerSnapshot, parse, save };
 }
 
-const dashboardStore = createLayoutStore("hihello.superadmin.dashboard.layout.v1", KPI_META, DEFAULT_LAYOUT);
+const dashboardStore = createLayoutStore("hihello.superadmin.dashboard.layout.v1", KPI_META, DEFAULT_LAYOUT, "dashboard-layout");
 export const subscribeLayout = dashboardStore.subscribe;
 export const getLayoutSnapshot = dashboardStore.getSnapshot;
 export const getLayoutServerSnapshot = dashboardStore.getServerSnapshot;

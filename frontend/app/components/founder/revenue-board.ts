@@ -58,7 +58,7 @@ export const REVENUE_DEFAULT_LAYOUT: DashboardLayout = {
   widgets: [],
 };
 
-const store = createLayoutStore("hihello.superadmin.revenue.layout.v4", META, REVENUE_DEFAULT_LAYOUT);
+const store = createLayoutStore("hihello.superadmin.revenue.layout.v4", META, REVENUE_DEFAULT_LAYOUT, "revenue-layout");
 export const subscribeRevenueLayout = store.subscribe;
 export const getRevenueLayoutSnapshot = store.getSnapshot;
 export const getRevenueLayoutServerSnapshot = store.getServerSnapshot;
