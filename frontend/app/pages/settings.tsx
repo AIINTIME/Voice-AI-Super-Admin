@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AudioLines, Cpu, Mic, Phone, Plus, Settings } from "lucide-react";
+import { AudioLines, Cpu, Mic, Plus, Settings } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { TopBar } from "@/app/components/layout/top-bar";
 import { BlueButton } from "@/app/components/ui/blue-button";
@@ -11,25 +11,22 @@ import { KIND_COPY, type SettingsKind } from "@/app/components/settings/provider
 import { ProviderSettingsTab } from "@/app/components/settings/provider-settings-tab";
 import { SttSettingsTab } from "@/app/components/settings/stt-settings-tab";
 import { TtsSettingsTab } from "@/app/components/settings/tts-settings-tab";
-import { TelephonySettingsTab } from "@/app/components/settings/telephony-settings-tab";
 
 const SETTINGS_TABS_ID = "settings";
 
-/** Every tab this page shows. "telephony" is not a SettingsKind: it has no Add form (the 4 carriers are seeded, not
- *  created ad hoc) and no versions/models, so it does not share the LLM/STT/TTS screens. */
-type PageTab = SettingsKind | "telephony";
+/** Every tab this page shows. Telephony is not here: it has its own page (app/pages/telephony.tsx) under Platform Settings. */
+type PageTab = SettingsKind;
 
 /**
- * Super Admin > Settings. Platform wide settings: LLMs, STT (speech to text), TTS (text to speech) and Telephony (phone
- * carriers). LLM/STT/TTS share one screen shape: providers with an API key and models, each model with its own URL.
- * Telephony is simpler — one row per carrier (Twilio, Vobiz, AVOXI, Telnyx), each with its own fields, no catalog.
+ * Super Admin > AI Service Console. Platform wide settings: LLMs, STT (speech to text) and TTS (text to speech). They share
+ * one screen shape: providers with an API key and models, each model with its own URL. Phone carriers are on the Telephony page.
  *
  * All tabs are live.
  */
 export default function SettingsPage() {
   const t = useT();
   const [tab, setTab] = useState<PageTab>("llm");
-  /** The Add form of the open tab. The Add button is in the header, so it lives here. Telephony has none. */
+  /** The Add form of the open tab. The Add button is in the header, so it lives here. */
   const [adding, setAdding] = useState(false);
   const pickTab = (next: PageTab) => {
     setAdding(false);
@@ -39,7 +36,6 @@ export default function SettingsPage() {
     { key: "llm", label: t("superAdmin.settings.tabs.llms", KIND_COPY.llm.tab), icon: Cpu },
     { key: "stt", label: t("superAdmin.settings.tabs.stt", KIND_COPY.stt.tab), icon: Mic },
     { key: "tts", label: t("superAdmin.settings.tabs.tts", KIND_COPY.tts.tab), icon: AudioLines },
-    { key: "telephony", label: t("superAdmin.settings.tabs.telephony", "Telephony"), icon: Phone },
   ];
 
   return (
@@ -49,12 +45,10 @@ export default function SettingsPage() {
         subtitle={t("superAdmin.settings.subtitle", "Platform settings that apply to every tenant.")}
         icon={<Settings size={22} strokeWidth={2} />}
         actions={
-          tab === "telephony" ? undefined : (
-            <BlueButton onClick={() => setAdding(true)} className="h-11 px-5">
-              <Plus size={18} aria-hidden="true" />
-              {t(`superAdmin.llms.add.${tab}`, KIND_COPY[tab].addLabel)}
-            </BlueButton>
-          )
+          <BlueButton onClick={() => setAdding(true)} className="h-11 px-5">
+            <Plus size={18} aria-hidden="true" />
+            {t(`superAdmin.llms.add.${tab}`, KIND_COPY[tab].addLabel)}
+          </BlueButton>
         }
       />
       {/* pb-4: the cards scroll under this bar, so the gap below the tabs stays when they are scrolled. */}
@@ -67,7 +61,6 @@ export default function SettingsPage() {
           {tab === "llm" && <ProviderSettingsTab key="llm" kind="llm" api={llmApi} addOpen={adding} onAddClose={() => setAdding(false)} />}
           {tab === "stt" && <SttSettingsTab key="stt" addOpen={adding} onAddClose={() => setAdding(false)} />}
           {tab === "tts" && <TtsSettingsTab key="tts" addOpen={adding} onAddClose={() => setAdding(false)} />}
-          {tab === "telephony" && <TelephonySettingsTab key="telephony" />}
         </div>
       </section>
     </div>

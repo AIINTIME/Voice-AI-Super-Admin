@@ -4,8 +4,8 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Blocks, Bot, Building2, ChartNoAxesColumn, ChevronsLeft, ChevronsRight, Coins, Headset, LayoutDashboard, ScrollText, SlidersHorizontal, User } from "lucide-react";
-import { FOUNDER_REVENUE_PATH, getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_AUDIT_LOGS_PATH, SUPER_ADMIN_MODULES_PATH, SUPER_ADMIN_PATH, SUPER_ADMIN_PROFILE_PATH, SUPER_ADMIN_SETTINGS_PATH, SUPER_ADMIN_SUPPORT_TICKETS_PATH, SUPER_ADMIN_TOKENS_PATH } from "@/app/common/lib/routes";
+import { Blocks, Bot, Building2, ChartNoAxesColumn, ChevronsLeft, ChevronsRight, Coins, Headset, LayoutDashboard, Phone, ScrollText, SlidersHorizontal, User } from "lucide-react";
+import { FOUNDER_REVENUE_PATH, getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_AUDIT_LOGS_PATH, SUPER_ADMIN_MODULES_PATH, SUPER_ADMIN_PATH, SUPER_ADMIN_PROFILE_PATH, SUPER_ADMIN_SETTINGS_PATH, SUPER_ADMIN_SUPPORT_TICKETS_PATH, SUPER_ADMIN_TELEPHONY_PATH, SUPER_ADMIN_TOKENS_PATH } from "@/app/common/lib/routes";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { useSidebarCollapseRequested } from "@/app/components/dashboard/sidebar-collapse";
 import { cn } from "@/app/common/lib/utils";
@@ -44,6 +44,7 @@ export function SuperAdminSidebar() {
       title: t("sidebar.section.platformSettings", "Platform Settings"),
       items: [
         { label: t("sidebar.nav.aiServiceConsole", "AI Service Console"), href: SUPER_ADMIN_SETTINGS_PATH, icon: Bot },
+        { label: t("sidebar.nav.telephony", "Telephony"), href: SUPER_ADMIN_TELEPHONY_PATH, icon: Phone },
         { label: t("sidebar.nav.auditLogs", "Audit Logs"), href: SUPER_ADMIN_AUDIT_LOGS_PATH, icon: ScrollText },
         { label: t("sidebar.nav.profile", "Profile"), href: SUPER_ADMIN_PROFILE_PATH, icon: User },
       ],
