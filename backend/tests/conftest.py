@@ -70,6 +70,8 @@ LATER_MIGRATIONS = [
     VERSIONS / "n2b6d4f8a913_sa_telephony_providers.py",
     # Telephony: concurrent_calls on every carrier, default 3. Needs the table above.
     VERSIONS / "l2c8e4a0f957_sa_telephony_concurrent_calls.py",
+    # Telephony: the audit action telephony_cred_viewed (the form shows saved values).
+    VERSIONS / "m3d9f5b1c068_sa_telephony_cred_viewed_audit.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (

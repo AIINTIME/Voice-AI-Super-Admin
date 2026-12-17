@@ -6,9 +6,10 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.deps import require_super_admin
 from app.modules.telephony import service
-from app.modules.telephony.schemas import CredentialsSet, ProviderCreate, ProviderOut, ProviderUpdate, StatusRequest
+from app.modules.telephony.schemas import CredentialsOut, CredentialsSet, ProviderCreate, ProviderOut, ProviderUpdate, StatusRequest
 
-# Every route here is Super Admin only. None returns a credential value, a ciphertext or a nonce. None calls a carrier.
+# Every route here is Super Admin only. Only GET /providers/{id}/credentials returns credential values (audited, no-store). None returns a
+# ciphertext or a nonce. None calls a carrier.
 router = APIRouter()
 
 
@@ -63,6 +64,16 @@ def delete_provider(
 
 
 # --------------------------------------------------------------------- credentials
+@router.get("/providers/{provider_id}/credentials", response_model=CredentialsOut)
+def reveal_credentials(
+    provider_id: UUID, response: Response, actor: str = Depends(require_super_admin), db: Session = Depends(get_db)
+) -> CredentialsOut:
+    """The saved field values, decrypted, for the Edit credentials form. The one route that returns credential values: Super Admin only,
+    audited on every call (telephony_cred_viewed, no values in the row), and never cached."""
+    _no_store(response)
+    return service.reveal_credentials(db, provider_id, actor)
+
+
 @router.put("/providers/{provider_id}/credentials", response_model=ProviderOut)
 def set_credentials(
     provider_id: UUID,

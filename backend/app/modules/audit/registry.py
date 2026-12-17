@@ -111,6 +111,7 @@ _OWN = {
     "telephony_provider_deleted": "deleted a telephony carrier",
     "telephony_cred_set": "saved the credentials of a telephony carrier",
     "telephony_cred_removed": "removed the credentials of a telephony carrier",
+    "telephony_cred_viewed": "viewed the credentials of a telephony carrier",
     # tokens, credits and minutes
     "llm_palloc_limit": "set the token total of the LLM provider for {tenant}",
     "llm_balance_updated": "set the token limit of the LLM provider",

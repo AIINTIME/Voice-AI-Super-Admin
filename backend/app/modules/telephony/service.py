@@ -6,7 +6,8 @@ registries): the tenant app has no per-tenant carrier choice today, every tenant
 Rules this module keeps:
 - Nothing is checked with the carrier. Field values are saved exactly as typed. This module makes no network call at all.
 - The credentials are encrypted before they are stored (app/core/crypto.py, AES-256-GCM like the LLM/STT/TTS keys, but under its own key, TELEPHONY_ENCRYPTION_KEY,
-  keys), decrypted only by the tenant app that calls the carrier, and never returned or logged.
+  keys), decrypted by the tenant app that calls the carrier, and by reveal_credentials for the Edit credentials form (Super Admin only,
+  audited on every call, never cached). Never logged and never in a list reply.
 - A carrier can be switched on only while every field app/modules/telephony/schemas.py::PROVIDER_FIELD_SPECS marks required is set.
   The first save that makes a carrier ready switches it on by itself.
 - Every change writes sa_audit_log in the same transaction as the change.
@@ -25,6 +26,7 @@ from app.core.crypto import CryptoError, decrypt_telephony_secret, encrypt_telep
 from app.modules.telephony.models import TelephonyProvider
 from app.modules.telephony.schemas import (
     PROVIDER_FIELD_SPECS,
+    CredentialsOut,
     CredentialsSet,
     ProviderCreate,
     ProviderOut,
@@ -197,6 +199,24 @@ def set_credentials(db: Session, provider_id: UUID, payload: CredentialsSet, act
     _commit(db)
     db.refresh(provider)
     return provider_out(db, provider)
+
+
+def reveal_credentials(db: Session, provider_id: UUID, actor: str) -> CredentialsOut:
+    """The saved field values, decrypted, for the Edit credentials form. Super Admin only, audited on every call, never cached.
+
+    The audit row says who looked at which carrier. It never holds a value. A carrier with nothing saved returns no fields and
+    writes no audit row, because nothing was viewed.
+    """
+    provider = _get_provider(db, provider_id)
+    data = _decoded_fields(provider)
+    fields = {name: str(data[name]) for name in known_fields(provider.provider_key) if data.get(name)}
+    if fields:
+        write_audit(
+            db, actor, "telephony_cred_viewed", entity_type="telephony_provider", entity_id=provider.id, new=provider.display_name,
+            details={"target": provider.display_name, "fields_shown": sorted(fields)},
+        )
+        _commit(db)
+    return CredentialsOut(fields=fields)
 
 
 def remove_credentials(db: Session, provider_id: UUID, actor: str) -> ProviderOut:

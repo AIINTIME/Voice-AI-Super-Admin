@@ -4,8 +4,9 @@ import { request } from "@/app/components/tenants/tenant-api";
  * The real telephony provider server (backend/app/modules/telephony/schemas.py). Unlike LLM/STT/TTS this is one row per
  * carrier — no versions, no models, no per-tenant allocation (the tenant app has no per-tenant carrier choice today).
  *
- * Nothing is checked with the carrier: field values are saved exactly as typed. No reply ever contains a field value —
- * a provider only says which field NAMES are set (`configured_fields`) and which required ones are still missing.
+ * Nothing is checked with the carrier: field values are saved exactly as typed. The list reply never contains a field value —
+ * a provider only says which field NAMES are set (`configured_fields`) and which required ones are still missing. The values
+ * come back only from getTelephonyCredentials, when the Edit credentials form opens.
  */
 export interface TelephonyProvider {
   id: string;
@@ -73,6 +74,11 @@ export const setTelephonyCredentials = (id: string, fields: Record<string, strin
       ...(concurrentCalls !== undefined ? { concurrent_calls: concurrentCalls } : {}),
     }),
   });
+
+/** The saved field values, decrypted, for the Edit credentials form. The one call that returns credential values: Super Admin only,
+ *  audited on every call (the server writes "viewed the credentials"), never cached. Called when the form opens, never for the list. */
+export const getTelephonyCredentials = (id: string) =>
+  request<{ fields: Record<string, string> }>(`/telephony/providers/${id}/credentials`);
 
 export const removeTelephonyCredentials = (id: string) =>
   request<TelephonyProvider>(`/telephony/providers/${id}/credentials`, { method: "DELETE" });

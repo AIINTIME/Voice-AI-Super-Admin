@@ -19,9 +19,27 @@ test("secret fields get a show and hide eye, plain fields do not", () => {
   assert.match(src, /<Eye size=\{16\}/);
 });
 
-test("the eye never shows a saved secret: values start empty", () => {
+test("the saved values are fetched when the form opens, filled in, and only changed fields are sent", () => {
   const src = row();
-  assert.match(src, /Object\.fromEntries\(specs\.map\(\(f\) => \[f\.name, ""\]\)\)/);
+  assert.match(src, /getTelephonyCredentials\(provider\.id\)/);
+  assert.match(src, /provider\.configured_fields\.length === 0\) return/);
+  assert.match(src, /setValues\(filled\);\s*setSaved\(filled\)/);
+  assert.match(src, /v\.trim\(\) !== "" && v !== saved\[name\]/);
+  assert.match(src, /disabled=\{loading\}/);
+  assert.match(src, /saving \|\| removing \|\| loading/);
+});
+
+test("the list never fetches values: only the form does, through its own call", () => {
+  const api = read("app/components/settings/telephony-api.ts");
+  assert.match(api, /getTelephonyCredentials = \(id: string\) =>\s*request<\{ fields: Record<string, string> \}>\(`\/telephony\/providers\/\$\{id\}\/credentials`\)/);
+  const tab = read("app/components/settings/telephony-settings-tab.tsx");
+  assert.ok(!tab.includes("getTelephonyCredentials"));
+});
+
+test("the browser is stopped from filling in a saved login", () => {
+  const src = row();
+  assert.match(src, /autoComplete=\{field\.secret \? "new-password" : "off"\}/);
+  assert.match(src, /name=\{`telephony-\$\{provider\.provider_key\}-\$\{field\.name\}`\}/);
 });
 
 test("Concurrent Calls sits between the carrier fields and the Note, with the label and the default of 3", () => {

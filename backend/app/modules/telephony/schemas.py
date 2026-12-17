@@ -1,7 +1,8 @@
 """Request and reply shapes for the telephony provider registry.
 
-No reply schema has a field for a credential value, the ciphertext or the nonce - a provider shows which field NAMES are set
-(`configured_fields`) and which required ones are still missing (`missing_fields`). Nothing here is checked with the carrier:
+Only one reply schema holds credential values: CredentialsOut, sent by GET /providers/{id}/credentials to the Super Admin when the
+Edit credentials form opens (audited each time, never cached). Every other schema has no field for a value, the ciphertext or the
+nonce - a provider shows which field NAMES are set (`configured_fields`) and which required ones are still missing (`missing_fields`). Nothing here is checked with the carrier:
 the screen saves whatever was typed, exactly as typed.
 
 PROVIDER_FIELD_SPECS is the one place that says which fields each carrier takes and which of them are required before the
@@ -97,6 +98,13 @@ class ProviderCreate(BaseModel):
         if key not in PROVIDER_FIELD_SPECS:
             raise ValueError(f"'{value}' is not a supported carrier. Supported: {', '.join(sorted(PROVIDER_FIELD_SPECS))}.")
         return key
+
+
+class CredentialsOut(BaseModel):
+    """The saved field values of one carrier, decrypted. Sent only by GET /providers/{id}/credentials, to the Super Admin, when the
+    Edit credentials form opens. Every call is audited (telephony_cred_viewed). Only the carrier's own field names are included."""
+
+    fields: dict[str, str] = Field(repr=False)
 
 
 class ProviderOut(BaseModel):

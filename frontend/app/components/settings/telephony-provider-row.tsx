@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Eye, EyeOff, KeyRound } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { Tag, ToggleSwitch } from "@/app/components/agent-studio/controls";
@@ -10,6 +10,7 @@ import { BlueButton } from "@/app/components/ui/blue-button";
 import {
   CONCURRENT_CALLS_MAX,
   TELEPHONY_FIELD_SPECS,
+  getTelephonyCredentials,
   removeTelephonyCredentials,
   setTelephonyCredentials,
   setTelephonyProviderStatus,
@@ -121,7 +122,12 @@ function CredentialsModal({
 }) {
   const t = useT();
   const specs = TELEPHONY_FIELD_SPECS[provider.provider_key] ?? [];
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(specs.map((f) => [f.name, ""])));
+  const empty = () => Object.fromEntries(specs.map((f) => [f.name, ""]));
+  const [values, setValues] = useState<Record<string, string>>(empty);
+  // What was saved when the form opened. A field is sent on Save only if it is filled in and differs from this.
+  const [saved, setSaved] = useState<Record<string, string>>(empty);
+  // True while the saved values are being fetched. A carrier with nothing saved has nothing to fetch.
+  const [loading, setLoading] = useState(provider.configured_fields.length > 0);
   const [label, setLabel] = useState(provider.credential_label ?? "");
   // Shown as saved (it is not a secret). Cleared means "keep the saved number".
   const [concurrent, setConcurrent] = useState(String(provider.concurrent_calls));
@@ -130,8 +136,27 @@ function CredentialsModal({
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
 
+  // The saved values are fetched when the form opens, never with the list. The server records each view in the audit log.
+  useEffect(() => {
+    if (provider.configured_fields.length === 0) return;
+    let cancelled = false;
+    getTelephonyCredentials(provider.id)
+      .then(({ fields }) => {
+        if (cancelled) return;
+        const filled = { ...empty(), ...fields };
+        setValues(filled);
+        setSaved(filled);
+      })
+      .catch((e) => !cancelled && onNotify({ tone: "error", text: messageOf(e, t("superAdmin.telephony.loadValuesFailed", "Could not load the saved values.")) }))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [provider.id]);
+
   const save = async () => {
-    const fields = Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim() !== ""));
+    const fields = Object.fromEntries(Object.entries(values).filter(([name, v]) => v.trim() !== "" && v !== saved[name]));
     const typed = concurrent.trim();
     const calls = typed === "" ? undefined : Number(typed);
     if (calls !== undefined && (!Number.isInteger(calls) || calls < 1 || calls > CONCURRENT_CALLS_MAX)) {
@@ -174,7 +199,7 @@ function CredentialsModal({
       title={`${provider.display_name} ${t("superAdmin.telephony.credentialsTitle", "credentials")}`}
       description={t(
         "superAdmin.telephony.credentialsHint",
-        "Leave a field blank to keep what is already saved. Nothing here is checked with the carrier."
+        "The saved values are shown. Change a field to update it, or leave it blank to keep the saved value. Nothing here is checked with the carrier."
       )}
       footer={
         <>
@@ -186,7 +211,7 @@ function CredentialsModal({
           <BlueButton variant="outline" onClick={onClose} disabled={saving || removing}>
             {t("common.cancel", "Cancel")}
           </BlueButton>
-          <BlueButton onClick={() => void save()} disabled={saving || removing}>
+          <BlueButton onClick={() => void save()} disabled={saving || removing || loading}>
             {saving ? t("superAdmin.telephony.saving", "Saving…") : t("common.save", "Save")}
           </BlueButton>
         </>
@@ -204,12 +229,15 @@ function CredentialsModal({
             <span className="relative block">
               <input
                 type={field.secret && !revealed[field.name] ? "password" : "text"}
-                autoComplete="off"
+                // new-password stops the browser from filling in a saved login. Plain "off" is ignored for login-like fields.
+                autoComplete={field.secret ? "new-password" : "off"}
+                name={`telephony-${provider.provider_key}-${field.name}`}
                 data-autofocus={field === specs[0] ? true : undefined}
                 value={values[field.name]}
+                disabled={loading}
                 onChange={(e) => setValues((v) => ({ ...v, [field.name]: e.target.value }))}
-                placeholder={provider.configured_fields.includes(field.name) ? "••••••••" : ""}
-                className={`h-10 w-full rounded-xl border border-ink/15 bg-white/80 px-3 text-[13.5px] text-ink outline-none focus:border-accent-violet-500 ${field.secret ? "pr-11" : ""}`}
+                placeholder={loading ? t("superAdmin.telephony.loadingValues", "Loading…") : ""}
+                className={`h-10 w-full rounded-xl border border-ink/15 bg-white/80 px-3 text-[13.5px] text-ink outline-none focus:border-accent-violet-500 disabled:opacity-60 ${field.secret ? "pr-11" : ""}`}
               />
               {field.secret && (
                 <button

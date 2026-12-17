@@ -120,6 +120,64 @@ def test_removing_the_credentials_keeps_the_number(telephony):
     assert telephony.remove_credentials("vobiz").json()["concurrent_calls"] == 6
 
 
+# --------------------------------------------------------------- showing the saved values
+def _reveal(telephony, key):
+    return telephony.client.get(f"/api/telephony/providers/{telephony.pid(key)}/credentials")
+
+
+def test_the_saved_values_come_back_for_the_form_and_are_never_cached(telephony):
+    telephony.set_credentials("twilio", fields={"account_sid": "AC123", "auth_token": TELEPHONY_SECRET, "sip_trunk_sid": "TK9"})
+    response = _reveal(telephony, "twilio")
+    assert response.status_code == 200, response.text
+    assert response.json() == {"fields": {"account_sid": "AC123", "auth_token": TELEPHONY_SECRET, "sip_trunk_sid": "TK9"}}
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_only_this_carriers_own_fields_come_back_and_each_view_is_audited_without_a_value(telephony):
+    telephony.set_credentials("vobiz")
+    assert set(_reveal(telephony, "vobiz").json()["fields"]) == {"auth_id", "auth_token"}
+    _reveal(telephony, "vobiz")
+    with telephony.engine.connect() as connection:
+        rows = connection.execute(text("SELECT action, new_value, details FROM sa_audit_log WHERE action = 'telephony_cred_viewed'")).all()
+    assert len(rows) == 2  # one row per view
+    assert TELEPHONY_SECRET not in str(rows) and "MA_X" not in str(rows)
+    assert_no_secret(telephony)
+
+
+def test_a_carrier_with_nothing_saved_shows_no_fields_and_writes_no_audit_row(telephony):
+    assert _reveal(telephony, "avoxi").json() == {"fields": {}}
+    assert "telephony_cred_viewed" not in _actions(telephony)
+
+
+def test_an_unknown_carrier_is_404_on_the_reveal_route(telephony):
+    assert telephony.client.get(f"/api/telephony/providers/{uuid.uuid4()}/credentials").status_code == 404
+
+
+def test_the_reveal_route_needs_a_signed_in_super_admin(telephony, anonymous_client):
+    from app.core.deps import require_super_admin
+    from app.main import app
+
+    pid = telephony.pid("twilio")
+    telephony.set_credentials("twilio")
+    app.dependency_overrides.pop(require_super_admin)  # the telephony fixture signs in as the Super Admin: sign out
+    response = anonymous_client.get(f"/api/telephony/providers/{pid}/credentials")
+    assert response.status_code in (401, 403) and TELEPHONY_SECRET not in response.text
+
+
+def test_the_other_replies_still_hold_no_value_after_values_were_viewed(telephony):
+    telephony.set_credentials("twilio")
+    _reveal(telephony, "twilio")
+    for url in ("/api/telephony/providers", f"/api/telephony/providers/{telephony.pid('twilio')}"):
+        assert TELEPHONY_SECRET not in telephony.client.get(url).text
+
+
+def test_values_saved_under_another_key_show_nothing(telephony, monkeypatch):
+    telephony.set_credentials("twilio")
+    other = __import__("base64").b64encode(bytes(range(200, 232))).decode()
+    monkeypatch.setattr(crypto, "settings", dataclasses.replace(crypto.settings, telephony_encryption_key=other))
+    assert _reveal(telephony, "twilio").json() == {"fields": {}}
+
+
 # --------------------------------------------------------------- saving credentials
 def test_credentials_are_saved_encrypted_and_the_carrier_switches_on(telephony):
     response = telephony.set_credentials("twilio", credential_label="prod account")

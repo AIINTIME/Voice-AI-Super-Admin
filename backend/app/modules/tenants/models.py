@@ -169,6 +169,7 @@ TELEPHONY_ACTIONS = (
     "telephony_provider_deleted",
     "telephony_cred_set",
     "telephony_cred_removed",
+    "telephony_cred_viewed",
 )
 
 ALL_ACTIONS = (
