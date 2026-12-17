@@ -4,8 +4,8 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Blocks, Bot, Building2, ChartNoAxesColumn, ChevronsLeft, ChevronsRight, Coins, Headset, LayoutDashboard, Phone, ScrollText, SlidersHorizontal, User } from "lucide-react";
-import { FOUNDER_REVENUE_PATH, getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_AUDIT_LOGS_PATH, SUPER_ADMIN_MODULES_PATH, SUPER_ADMIN_PATH, SUPER_ADMIN_PROFILE_PATH, SUPER_ADMIN_SETTINGS_PATH, SUPER_ADMIN_SUPPORT_TICKETS_PATH, SUPER_ADMIN_TELEPHONY_PATH, SUPER_ADMIN_TOKENS_PATH } from "@/app/common/lib/routes";
+import { Blocks, Bot, Building2, ChartNoAxesColumn, ChevronsLeft, ChevronsRight, Coins, Headset, LayoutDashboard, Phone, PhoneCall, ScrollText, SlidersHorizontal, User } from "lucide-react";
+import { FOUNDER_REVENUE_PATH, getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_AUDIT_LOGS_PATH, SUPER_ADMIN_MODULES_PATH, SUPER_ADMIN_PATH, SUPER_ADMIN_PROFILE_PATH, SUPER_ADMIN_SETTINGS_PATH, SUPER_ADMIN_SUPPORT_TICKETS_PATH, SUPER_ADMIN_TELEPHONY_PATH, SUPER_ADMIN_TENANT_TELEPHONY_PATH, SUPER_ADMIN_TOKENS_PATH } from "@/app/common/lib/routes";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { useSidebarCollapseRequested } from "@/app/components/dashboard/sidebar-collapse";
 import { cn } from "@/app/common/lib/utils";
@@ -36,6 +36,7 @@ export function SuperAdminSidebar() {
       items: [
         { label: t("sidebar.nav.manageTenants", "Manage Tenants"), href: `${SUPER_ADMIN_PATH}/manage-tenants`, icon: Building2 },
         { label: t("sidebar.nav.agentStudio", "Studio Controls"), href: SUPER_ADMIN_AGENT_STUDIO_PATH, icon: SlidersHorizontal },
+        { label: t("sidebar.nav.tenantTelephony", "Tenant Telephony"), href: SUPER_ADMIN_TENANT_TELEPHONY_PATH, icon: PhoneCall },
         { label: t("sidebar.nav.tokens", "Credits and Usage"), href: SUPER_ADMIN_TOKENS_PATH, icon: Coins },
         { label: t("sidebar.nav.enableModules", "Enable Modules"), href: SUPER_ADMIN_MODULES_PATH, icon: Blocks },
       ],

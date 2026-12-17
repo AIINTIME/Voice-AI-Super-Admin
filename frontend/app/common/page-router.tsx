@@ -8,6 +8,7 @@ import TokensPage from "@/app/pages/tokens";
 import ModulesPage from "@/app/pages/modules";
 import SettingsPage from "@/app/pages/settings";
 import TelephonyPage from "@/app/pages/telephony";
+import TenantTelephonyPage from "@/app/pages/tenant-telephony";
 import ProfilePage from "@/app/pages/profile";
 import AiServiceConsolePage from "@/app/pages/ai-service-console";
 import SupportTicketsPage from "@/app/pages/support-tickets";
@@ -28,6 +29,7 @@ const pageRoutes = {
   modules: { component: ModulesPage, title: "Enable Modules | Super Admin" },
   settings: { component: SettingsPage, title: "AI Service Console | Super Admin" },
   telephony: { component: TelephonyPage, title: "Telephony | Super Admin" },
+  "tenant-telephony": { component: TenantTelephonyPage, title: "Tenant Telephony | Super Admin" },
   profile: { component: ProfilePage, title: "Profile | Super Admin" },
   "ai-service-console": { component: AiServiceConsolePage, title: "AI Service Console | Super Admin" },
   "support-tickets": { component: SupportTicketsPage, title: "Support Tickets | Super Admin" },
