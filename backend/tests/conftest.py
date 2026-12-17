@@ -131,6 +131,15 @@ CREATE TABLE sa_audit_log (
     CONSTRAINT ck_sa_audit_log_action CHECK (action IN ('password_generated','password_regenerated','status_changed',
         'page_enabled','page_disabled','password_emailed','password_email_failed'))
 );
+-- Owned by the tenant app (app/models/phone_number.py there) - app/modules/phone_numbers/ here only ever reads it.
+-- Stands in for its shape after every real migration up to o3c7e5a9f024, columns this app's own code touches only.
+CREATE TABLE phone_numbers (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE RESTRICT,
+    number text NOT NULL UNIQUE, label text, enabled boolean NOT NULL DEFAULT true, deleted_at timestamptz,
+    provider varchar(20), provider_ref text, purchased_at timestamptz,
+    purchase_monthly_fee numeric(10, 2), purchase_currency varchar(3),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
 """
 
 
