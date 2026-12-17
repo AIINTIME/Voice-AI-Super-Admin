@@ -1,5 +1,5 @@
-// Tenant Telephony (design with sample data): wiring, columns, the edit-then-save flow and the pool rule.
-// The pool rule is run for real: the sample data module has no imports, so it is compiled with the TypeScript package and called.
+// Tenant Telephony (live): wiring, columns, the edit-then-save flow, the calls to the server and the pool rule.
+// The rule file has no imports, so it is compiled with the TypeScript package and called for real.
 // Run with: npm test
 const fs = require("fs");
 const path = require("path");
@@ -10,8 +10,8 @@ const ts = require("typescript");
 const root = path.join(__dirname, "..");
 const read = (...parts) => fs.readFileSync(path.join(root, ...parts), "utf8");
 
-function loadMock() {
-  const source = read("app/mockup-data/tenant-telephony.ts");
+function loadRule() {
+  const source = read("app/components/tenant-telephony/calls-rule.ts");
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } });
   const module_ = { exports: {} };
   new Function("module", "exports", outputText)(module_, module_.exports);
@@ -37,64 +37,50 @@ test("the table has the three columns and edits per carrier, not per phone numbe
   for (const label of ["Telephony provider", "Numbers", "Allowed concurrent calls"]) assert.ok(table.includes(`"${label}"`), label);
   assert.match(table, /No numbers yet/);
   assert.match(table, /numbers\.map\(/);
-  assert.match(table, /onDraft\(carrier\.key, Number\(text\)\)/);
+  assert.match(table, /onDraft\(key, Number\(text\)\)/);
 });
 
-test("Edit then Done only makes a draft, and the top bar Save changes is what takes effect", () => {
-  const page = read("app/pages/tenant-telephony.tsx");
-  assert.match(page, /<PermissionActions/);
-  assert.match(page, /onSave=\{save\}/);
-  assert.match(page, /resetLabel=\{t\("superAdmin\.tenantTelephony\.discard", "Discard changes"\)\}/);
-  assert.match(page, /setAllocations\(\(all\) => \(\{ \.\.\.all, \[tenantId\]: \{ \.\.\.\(all\[tenantId\] \?\? \{\}\), \.\.\.drafts \} \}\)\)/);
-  assert.match(page, /TenantSwitcher/);
-  assert.match(page, /Discard unsaved changes\?/);
-});
-
-test("the screen is design only: it calls no telephony or tenant telephony endpoint", () => {
+test("the screen is live: it reads and saves through the server and has no sample data left", () => {
+  const api = read("app/components/tenant-telephony/tenant-telephony-api.ts");
+  assert.match(api, /request<TenantTelephony>\(`\/tenants\/\$\{tenantId\}\/concurrent-calls`\)/);
+  assert.match(api, /method: "PUT"/);
   const page = read("app/pages/tenant-telephony.tsx");
   const table = read("app/components/tenant-telephony/tenant-telephony-table.tsx");
-  assert.ok(!/fetch\(|request\(|telephony-api/.test(page + table));
+  assert.ok(!/mockup-data/.test(page + table));
+  assert.ok(!fs.existsSync(path.join(root, "app/mockup-data/tenant-telephony.ts")));
+  assert.match(page, /getTenantTelephony/);
   assert.match(page, /listTenants/);
 });
 
-test("the sample pool holds: nobody is ever given more than the carrier total", () => {
-  const m = loadMock();
-  const ids = Array.from({ length: 40 }, (_, i) => `tenant-${i}-${i * 7919}`);
-  const all = m.seedAllocations(ids);
-  for (const carrier of m.MOCK_CARRIERS) {
-    assert.ok(m.givenTotal(carrier.key, all) <= carrier.pool, `${carrier.key} over its pool`);
-    for (const id of ids) assert.ok(all[id][carrier.key] >= 0);
-  }
+test("Edit then Done only makes a draft, and Save changes sends the changed carriers in one request", () => {
+  const page = read("app/pages/tenant-telephony.tsx");
+  assert.match(page, /<PermissionActions/);
+  assert.match(page, /onSave=\{\(\) => void save\(\)\}/);
+  assert.match(page, /resetLabel=\{t\("superAdmin\.tenantTelephony\.discard", "Discard changes"\)\}/);
+  assert.match(page, /changed\.map\(\(c\) => \(\{ provider_id: c\.provider_id, concurrent_calls: drafts\[c\.provider_id\] \}\)\)/);
+  assert.match(page, /Discard unsaved changes\?/);
+  assert.match(page, /server\.tenant_status !== "active"/);
 });
 
-test("a tenant can be given up to the pool minus what the others hold, and 0 is allowed", () => {
-  const m = loadMock();
-  const all = m.seedAllocations(["a", "b", "c"]);
-  const vobiz = m.MOCK_CARRIERS.find((c) => c.key === "vobiz");
-  const max = m.maxFor(vobiz, "a", all);
-  assert.strictEqual(max, vobiz.pool - m.givenToOthers("vobiz", "a", all));
-  assert.strictEqual(m.problemWith(vobiz, "a", all, String(max)), null);
-  assert.strictEqual(m.problemWith(vobiz, "a", all, String(max + 1)), "pool");
-  assert.strictEqual(m.problemWith(vobiz, "a", all, "0"), null);
-  assert.strictEqual(m.problemWith(vobiz, "a", all, ""), "empty");
-  assert.strictEqual(m.problemWith(vobiz, "a", all, "2.5"), "whole");
-  assert.strictEqual(m.problemWith(vobiz, "a", all, "-1"), "whole");
-  assert.strictEqual(m.freeAfter(vobiz, "a", all, max), 0);
+test("a refused save keeps the drafts, shows the server's message and reads the numbers again", () => {
+  const page = read("app/pages/tenant-telephony.tsx");
+  const catchBlock = page.slice(page.indexOf("} catch (e) {", page.indexOf("const save = async")), page.indexOf("const switchTenant"));
+  assert.match(catchBlock, /tone: "error"/);
+  assert.match(catchBlock, /void load\(tenantId\)/);
+  assert.ok(!catchBlock.includes("setDrafts({})"));
 });
 
-test("saving a tenant at its maximum leaves the other tenants unable to go over the pool", () => {
-  const m = loadMock();
-  const all = m.seedAllocations(["a", "b"]);
-  const twilio = m.MOCK_CARRIERS.find((c) => c.key === "twilio");
-  all.a.twilio = m.maxFor(twilio, "a", all);
-  assert.ok(m.givenTotal("twilio", all) <= twilio.pool);
-  assert.strictEqual(m.maxFor(twilio, "b", all), Math.max(0, twilio.pool - m.givenToOthers("twilio", "b", all)));
-  assert.ok(m.givenToOthers("twilio", "b", all) + m.maxFor(twilio, "b", all) <= twilio.pool);
-});
-
-test("numbers per carrier are a list, and a tenant can have none or several", () => {
-  const m = loadMock();
-  const counts = new Set();
-  for (let i = 0; i < 60; i += 1) counts.add(m.numbersFor("telnyx", `t-${i}`).length);
-  assert.ok(counts.has(0) && [...counts].some((n) => n > 1));
+test("the rule: 0 up to the room left is allowed, more is refused, and the free count follows", () => {
+  const r = loadRule();
+  assert.strictEqual(r.problemWith("0", 4), null);
+  assert.strictEqual(r.problemWith("4", 4), null);
+  assert.strictEqual(r.problemWith("5", 4), "pool");
+  assert.strictEqual(r.problemWith("", 4), "empty");
+  assert.strictEqual(r.problemWith("  ", 4), "empty");
+  assert.strictEqual(r.problemWith("2.5", 4), "whole");
+  assert.strictEqual(r.problemWith("-1", 4), "whole");
+  assert.strictEqual(r.problemWith("0", 0), null);
+  assert.strictEqual(r.freeAfter(10, 6, 4), 0);
+  assert.strictEqual(r.freeAfter(10, 6, 1), 3);
+  assert.strictEqual(r.freeAfter(10, 0, 0), 10);
 });

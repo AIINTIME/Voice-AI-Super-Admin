@@ -112,6 +112,7 @@ _OWN = {
     "telephony_cred_set": "saved the credentials of a telephony carrier",
     "telephony_cred_removed": "removed the credentials of a telephony carrier",
     "telephony_cred_viewed": "viewed the credentials of a telephony carrier",
+    "telephony_alloc_changed": "changed the concurrent calls of {tenant} on a telephony carrier",
     # tokens, credits and minutes
     "llm_palloc_limit": "set the token total of the LLM provider for {tenant}",
     "llm_balance_updated": "set the token limit of the LLM provider",
@@ -136,7 +137,7 @@ def _build() -> dict[str, str]:
 LABELS = _build()
 
 # Actions where the row's old and new value read as "from X to Y".
-_FROM_TO = ("_palloc_limit", "_palloc_unit", "_balance_updated", "kb_alloc_limits", "agent_alloc_limits", "data_retention_changed", "ticket_status_changed", "ticket_priority_changed")
+_FROM_TO = ("_palloc_limit", "_palloc_unit", "_balance_updated", "kb_alloc_limits", "agent_alloc_limits", "data_retention_changed", "telephony_alloc_changed", "ticket_status_changed", "ticket_priority_changed")
 
 
 def label_of(action: str) -> str:

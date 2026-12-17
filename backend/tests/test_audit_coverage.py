@@ -58,6 +58,8 @@ MANIFEST: dict[str, tuple[str, ...] | tuple[str, str]] = {
     "DELETE /api/telephony/providers/{provider_id}": ("telephony_provider_deleted",),
     "PUT /api/telephony/providers/{provider_id}/credentials": ("telephony_cred_set", "telephony_provider_enabled"),
     "DELETE /api/telephony/providers/{provider_id}/credentials": ("telephony_cred_removed", "telephony_provider_disabled"),
+    # Tenant Telephony: how many concurrent calls a tenant may run on each carrier
+    "PUT /api/tenants/{tenant_id}/concurrent-calls": ("telephony_alloc_changed",),
 }
 
 for _kind, _key, _creds in (("stt", "cred", "credentials"), ("tts", "cred", "credentials")):

@@ -1,38 +1,41 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { PhoneCall } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { PhoneCall, PowerOff } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { Modal } from "@/app/components/modal";
 import { TopBar } from "@/app/components/layout/top-bar";
 import { PermissionActions } from "@/app/components/permission-actions";
 import { TenantTelephonyTable } from "@/app/components/tenant-telephony/tenant-telephony-table";
+import { getTenantTelephony, saveTenantTelephony, type TenantTelephony } from "@/app/components/tenant-telephony/tenant-telephony-api";
 import { TenantSwitcher, tenantItems } from "@/app/components/tenants/tenant-switcher";
 import { listTenants, type Tenant } from "@/app/components/tenants/tenant-api";
 import { StatusToast, type ToastMessage } from "@/app/components/ui/status-toast";
 import { BlueButton } from "@/app/components/ui/blue-button";
-import { MOCK_CARRIERS, seedAllocations, type Allocations } from "@/app/mockup-data/tenant-telephony";
 
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 /**
- * Platform > Tenant Telephony. DESIGN ONLY, with sample data: nothing is read from or written to the server except the real
- * tenant list for the picker. For the picked tenant it shows each carrier, the tenant's numbers on it and how many concurrent
- * calls the tenant may run there. A carrier's total is shared: what all tenants hold never adds up to more than the pool.
+ * Platform > Tenant Telephony. For the picked tenant it shows each telephony carrier, the tenant's phone numbers on it (from
+ * phone_numbers) and how many concurrent calls the tenant may run there (sa_tenant_concurrent_calls). A carrier's total is the
+ * Concurrent Calls set on the Telephony page. It is shared: what all tenants hold never adds up to more than that, and the server
+ * refuses a save that does not fit.
  *
- * Edit on a row changes a draft. The top bar's Save changes makes the drafts take effect (here: kept in memory until reload).
- * Discard changes drops them. Switching tenant with unsaved drafts asks first, like Studio Controls.
+ * Edit on a row changes a draft. Save changes sends every changed carrier in one request: all are saved or none. Discard changes
+ * drops the drafts. Switching tenant with unsaved drafts asks first, like Studio Controls. Only an Active tenant can be changed.
  */
 export default function TenantTelephonyPage() {
   const t = useT();
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [tenantsLoading, setTenantsLoading] = useState(true);
   const [tenantId, setTenantId] = useState("");
+  /** What the server holds for the picked tenant. Null while it loads. */
+  const [server, setServer] = useState<TenantTelephony | null>(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** Everyone's saved amounts (sample data, in memory). */
-  const [allocations, setAllocations] = useState<Allocations>({});
-  /** The unsaved numbers of the picked tenant. */
+  /** The unsaved numbers of the picked tenant, by carrier id. */
   const [drafts, setDrafts] = useState<Record<string, number>>({});
+  const [saving, setSaving] = useState(false);
   const [savedOnce, setSavedOnce] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [confirm, setConfirm] = useState<{ id: string } | null>(null);
@@ -43,7 +46,6 @@ export default function TenantTelephonyPage() {
       .then((list) => {
         if (cancelled) return;
         setTenants(list);
-        setAllocations(seedAllocations(list.map((x) => x.id)));
         setTenantId((current) => current || (list[0]?.id ?? ""));
       })
       .catch((e) => !cancelled && setError(messageOf(e, t("superAdmin.tenants.loadFailed", "Could not load tenants."))))
@@ -53,33 +55,85 @@ export default function TenantTelephonyPage() {
     };
   }, [t]);
 
+  const load = useCallback(
+    (id: string) => {
+      setLoading(true);
+      return getTenantTelephony(id)
+        .then((data) => {
+          setServer(data);
+          setError(null);
+        })
+        .catch((e) => setError(messageOf(e, t("superAdmin.tenantTelephony.loadFailed", "Could not load the telephony carriers of this tenant."))))
+        .finally(() => setLoading(false));
+    },
+    [t]
+  );
+
+  useEffect(() => {
+    if (!tenantId) return;
+    let cancelled = false;
+    setServer(null);
+    setLoading(true);
+    getTenantTelephony(tenantId)
+      .then((data) => {
+        if (cancelled) return;
+        setServer(data);
+        setError(null);
+      })
+      .catch((e) => !cancelled && setError(messageOf(e, t("superAdmin.tenantTelephony.loadFailed", "Could not load the telephony carriers of this tenant."))))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [tenantId, t]);
+
   useEffect(() => {
     if (toast?.tone !== "success") return;
     const timer = window.setTimeout(() => setToast(null), 5000);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const saved = allocations[tenantId] ?? {};
-  const dirty = useMemo(() => Object.entries(drafts).some(([key, value]) => value !== (saved[key] ?? 0)), [drafts, saved]);
+  const carriers = server?.carriers ?? [];
+  const changed = useMemo(
+    () => carriers.filter((c) => drafts[c.provider_id] !== undefined && drafts[c.provider_id] !== c.allowed),
+    [carriers, drafts]
+  );
+  const dirty = changed.length > 0;
+  const inactive = !!server && server.tenant_status !== "active";
   const tenantName = tenants.find((x) => x.id === tenantId)?.name ?? "";
 
-  const setDraft = (key: string, value: number | null) => {
+  const setDraft = (providerId: string, value: number) => {
     setSavedOnce(false);
+    const saved = carriers.find((c) => c.provider_id === providerId)?.allowed;
     setDrafts((d) => {
       const next = { ...d };
-      if (value === null || value === (saved[key] ?? 0)) delete next[key];
-      else next[key] = value;
+      if (value === saved) delete next[providerId];
+      else next[providerId] = value;
       return next;
     });
   };
 
   const discard = () => setDrafts({});
 
-  const save = () => {
-    setAllocations((all) => ({ ...all, [tenantId]: { ...(all[tenantId] ?? {}), ...drafts } }));
-    setDrafts({});
-    setSavedOnce(true);
-    setToast({ tone: "success", text: `${t("superAdmin.tenantTelephony.savedFor", "Concurrent calls saved for")} ${tenantName}. ${t("superAdmin.tenantTelephony.sample", "Sample data: nothing was sent to the server.")}` });
+  const save = async () => {
+    if (!dirty || saving) return;
+    setSaving(true);
+    try {
+      const next = await saveTenantTelephony(
+        tenantId,
+        changed.map((c) => ({ provider_id: c.provider_id, concurrent_calls: drafts[c.provider_id] }))
+      );
+      setServer(next);
+      setDrafts({});
+      setSavedOnce(true);
+      setToast({ tone: "success", text: `${t("superAdmin.tenantTelephony.savedFor", "Concurrent calls saved for")} ${tenantName}.` });
+    } catch (e) {
+      // Refused (for example, the pool changed while this page was open): the drafts stay, and the numbers are read again.
+      setToast({ tone: "error", text: messageOf(e, t("superAdmin.llms.failed", "That did not work. Try again.")) });
+      void load(tenantId);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const switchTenant = (id: string) => {
@@ -116,8 +170,8 @@ export default function TenantTelephonyPage() {
             atDefaults={!dirty}
             savedThisSession={savedOnce && !dirty}
             onReset={discard}
-            onSave={save}
-            disabled={!tenantId}
+            onSave={() => void save()}
+            disabled={!tenantId || !server || inactive || saving}
             resetLabel={t("superAdmin.tenantTelephony.discard", "Discard changes")}
             resetHint={t("superAdmin.tenantTelephony.discardHint", "Drop the changes that are not saved yet")}
           />
@@ -128,13 +182,23 @@ export default function TenantTelephonyPage() {
           {error}
         </p>
       )}
+      {inactive && (
+        <div role="status" className="mx-4 mt-4 flex items-start gap-2.5 rounded-2xl border border-status-warning/30 bg-status-warning-bg/70 px-4 py-3 text-[13px] leading-snug text-ink">
+          <PowerOff size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-status-warning-text" />
+          <span>{t("superAdmin.tenantTelephony.inactiveNotice", "Concurrent calls can be changed only while the tenant is Active. Set it to Active in Manage Tenants first.")}</span>
+        </div>
+      )}
       {tenantId ? (
         <section aria-label={t("sidebar.nav.tenantTelephony", "Tenant Telephony")} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">
           <p className="mb-3 text-[12.5px] text-ink-muted">
-            {t("superAdmin.tenantTelephony.designNote", "Design preview with sample data. The pool of each carrier is the Concurrent Calls set on the Telephony page.")}
+            {t("superAdmin.tenantTelephony.note", "The pool of each carrier is the Concurrent Calls set on the Telephony page. What all tenants hold never adds up to more than the pool.")}
           </p>
-          {/* key: a new tenant starts with no half-typed edit. */}
-          <TenantTelephonyTable key={tenantId} carriers={MOCK_CARRIERS} tenantId={tenantId} saved={saved} drafts={drafts} allocations={allocations} onDraft={setDraft} />
+          {server ? (
+            /* key: a new tenant starts with no half-typed edit. */
+            <TenantTelephonyTable key={tenantId} carriers={carriers} drafts={drafts} onDraft={setDraft} disabled={inactive || saving} />
+          ) : (
+            <p className="py-12 text-center text-sm text-ink-muted">{loading ? t("superAdmin.modules.loading", "Loading...") : ""}</p>
+          )}
         </section>
       ) : (
         <p className="py-12 text-center text-sm text-ink-muted">

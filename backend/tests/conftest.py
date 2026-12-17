@@ -72,6 +72,8 @@ LATER_MIGRATIONS = [
     VERSIONS / "l2c8e4a0f957_sa_telephony_concurrent_calls.py",
     # Telephony: the audit action telephony_cred_viewed (the form shows saved values).
     VERSIONS / "m3d9f5b1c068_sa_telephony_cred_viewed_audit.py",
+    # Tenant Telephony: sa_tenant_concurrent_calls and the audit action telephony_alloc_changed.
+    VERSIONS / "q5e9a7c3b246_sa_tenant_concurrent_calls.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (
@@ -138,11 +140,11 @@ CREATE TABLE sa_audit_log (
         'page_enabled','page_disabled','password_emailed','password_email_failed'))
 );
 -- Owned by the tenant app (app/models/phone_number.py there) - app/modules/phone_numbers/ here only ever reads it.
--- Stands in for its shape after every real migration up to o3c7e5a9f024, columns this app's own code touches only.
+-- Stands in for its shape after every real migration up to p4d8f6b2a135, columns this app's own code touches only.
 CREATE TABLE phone_numbers (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE RESTRICT,
     number text NOT NULL UNIQUE, label text, enabled boolean NOT NULL DEFAULT true, deleted_at timestamptz,
-    provider varchar(20), provider_ref text, purchased_at timestamptz,
+    provider varchar(20), provider_id uuid, provider_ref text, purchased_at timestamptz,
     purchase_monthly_fee numeric(10, 2), purchase_currency varchar(3),
     created_at timestamptz NOT NULL DEFAULT now()
 );

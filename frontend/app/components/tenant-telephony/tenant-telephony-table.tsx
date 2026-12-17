@@ -5,39 +5,33 @@ import { Check, Pencil, X } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { ProviderMark } from "@/app/components/agent-studio/provider-icon";
 import { BlueButton } from "@/app/components/ui/blue-button";
-import { freeAfter, maxFor, numbersFor, problemWith, type Allocations, type MockCarrier } from "@/app/mockup-data/tenant-telephony";
+import { freeAfter, problemWith } from "@/app/components/tenant-telephony/calls-rule";
+import type { CarrierAllocation } from "@/app/components/tenant-telephony/tenant-telephony-api";
 
 /**
- * The Tenant Telephony table: one row per carrier for the picked tenant. Provider name, the tenant's numbers on it (one or many),
+ * The Tenant Telephony table, from the database: one row per carrier for the picked tenant. Provider name, the tenant's numbers on it (one or many),
  * and the calls the tenant may run at once on that carrier. The number is changed per carrier, never per phone number. Edit opens
  * an input, Done keeps the new number as a draft, and the Save changes button at the top of the page makes it take effect.
  */
 export function TenantTelephonyTable({
   carriers,
-  tenantId,
-  saved,
   drafts,
-  allocations,
   onDraft,
   disabled,
 }: {
-  carriers: MockCarrier[];
-  tenantId: string;
-  /** What is saved for this tenant, per carrier. */
-  saved: Record<string, number>;
-  /** Unsaved numbers of this tenant, per carrier. A carrier with no draft shows the saved number. */
+  carriers: CarrierAllocation[];
+  /** Unsaved numbers of this tenant, by carrier id. A carrier with no draft shows the saved number. */
   drafts: Record<string, number>;
-  /** Everyone's saved amounts, used to work out what is left in each pool. */
-  allocations: Allocations;
-  onDraft: (carrierKey: string, value: number | null) => void;
+  onDraft: (providerId: string, value: number) => void;
+  /** Locks every Edit: the tenant is not Active, or a save is running. */
   disabled?: boolean;
 }) {
   const t = useT();
   const [editing, setEditing] = useState<string | null>(null);
   const [text, setText] = useState("");
 
-  const start = (carrier: MockCarrier, current: number) => {
-    setEditing(carrier.key);
+  const start = (carrier: CarrierAllocation, current: number) => {
+    setEditing(carrier.provider_id);
     setText(String(current));
   };
   const cancel = () => setEditing(null);
@@ -54,33 +48,37 @@ export function TenantTelephonyTable({
       </div>
       <ul role="rowgroup" className="divide-y divide-ink/10">
         {carriers.map((carrier) => {
-          const savedValue = saved[carrier.key] ?? 0;
-          const shown = drafts[carrier.key] ?? savedValue;
-          const changed = drafts[carrier.key] !== undefined && drafts[carrier.key] !== savedValue;
-          const numbers = numbersFor(carrier.key, tenantId);
-          const noPool = carrier.pool === 0;
-          const isEditing = editing === carrier.key;
-          const problem = isEditing ? problemWith(carrier, tenantId, allocations, text) : null;
-          const max = maxFor(carrier, tenantId, allocations);
-          const free = freeAfter(carrier, tenantId, allocations, shown);
+          const key = carrier.provider_id;
+          const savedValue = carrier.allowed;
+          const shown = drafts[key] ?? savedValue;
+          const changed = drafts[key] !== undefined && drafts[key] !== savedValue;
+          const numbers = carrier.numbers;
+          const noPool = carrier.pool === 0 || carrier.max_allowed === 0;
+          const isEditing = editing === key;
+          const max = carrier.max_allowed;
+          const problem = isEditing ? problemWith(text, max) : null;
+          const free = freeAfter(carrier.pool, carrier.given_to_others, shown);
           const given = carrier.pool - free;
-          const inputId = `calls-${carrier.key}`;
+          const inputId = `calls-${carrier.provider_key}`;
 
           return (
             <li
-              key={carrier.key}
+              key={key}
               role="row"
               className="grid grid-cols-1 gap-x-4 gap-y-3 px-5 py-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1.8fr)_minmax(0,1.3fr)] lg:items-center"
             >
               <div role="cell" className="flex items-center gap-3">
-                <ProviderMark name={carrier.name} />
+                <ProviderMark name={carrier.provider_name} />
                 <div className="min-w-0">
-                  <p className="text-[14px] font-semibold text-ink">{carrier.name}</p>
+                  <p className="text-[14px] font-semibold text-ink">{carrier.provider_name}</p>
                   <p className="text-[12px] tabular-nums text-ink-muted">
-                    {noPool
-                      ? t("superAdmin.tenantTelephony.noPool", "Set the carrier total on the Telephony page first.")
-                      : `${t("superAdmin.tenantTelephony.pool", "Pool")} ${carrier.pool} · ${t("superAdmin.tenantTelephony.given", "given")} ${given} · ${free} ${t("superAdmin.tenantTelephony.free", "free")}`}
+                    {`${t("superAdmin.tenantTelephony.pool", "Pool")} ${carrier.pool} · ${t("superAdmin.tenantTelephony.given", "given")} ${given} · ${free} ${t("superAdmin.tenantTelephony.free", "free")}`}
                   </p>
+                  {noPool && savedValue === 0 && (
+                    <p className="text-[12px] text-ink-muted">
+                      {t("superAdmin.tenantTelephony.noRoom", "No calls left in this pool. Raise the carrier's Concurrent Calls on the Telephony page, or lower another tenant.")}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -89,8 +87,12 @@ export function TenantTelephonyTable({
                   <span className="text-[13px] text-ink-muted">{t("superAdmin.tenantTelephony.noNumbers", "No numbers yet")}</span>
                 ) : (
                   numbers.map((n) => (
-                    <span key={n} className="rounded-full border border-ink/10 bg-white px-2.5 py-1 text-[12.5px] tabular-nums text-ink">
-                      {n}
+                    <span
+                      key={n.id}
+                      title={n.label ?? undefined}
+                      className={`rounded-full border border-ink/10 bg-white px-2.5 py-1 text-[12.5px] tabular-nums text-ink ${n.enabled ? "" : "opacity-60"}`}
+                    >
+                      {n.number}
                     </span>
                   ))
                 )}
@@ -101,7 +103,7 @@ export function TenantTelephonyTable({
                   <>
                     <div className="flex items-center gap-2">
                       <label htmlFor={inputId} className="sr-only">
-                        {`${carrier.name} ${t("superAdmin.tenantTelephony.colCalls", "Allowed concurrent calls")}`}
+                        {`${carrier.provider_name} ${t("superAdmin.tenantTelephony.colCalls", "Allowed concurrent calls")}`}
                       </label>
                       <input
                         id={inputId}
@@ -114,7 +116,7 @@ export function TenantTelephonyTable({
                         onKeyDown={(e) => {
                           if (e.key === "Escape") cancel();
                           if (e.key === "Enter" && !problem) {
-                            onDraft(carrier.key, Number(text));
+                            onDraft(key, Number(text));
                             cancel();
                           }
                         }}
@@ -124,7 +126,7 @@ export function TenantTelephonyTable({
                       />
                       <BlueButton
                         onClick={() => {
-                          onDraft(carrier.key, Number(text));
+                          onDraft(key, Number(text));
                           cancel();
                         }}
                         disabled={problem !== null}
@@ -158,7 +160,7 @@ export function TenantTelephonyTable({
                       onClick={() => start(carrier, shown)}
                       disabled={disabled || noPool}
                       className="ml-auto h-9 px-3.5 text-[13px] lg:ml-0"
-                      aria-label={`${t("superAdmin.tenantTelephony.edit", "Edit")} ${carrier.name}`}
+                      aria-label={`${t("superAdmin.tenantTelephony.edit", "Edit")} ${carrier.provider_name}`}
                     >
                       <Pencil size={13} aria-hidden="true" />
                       {t("superAdmin.tenantTelephony.edit", "Edit")}

@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.core.audit import diff_fields, write_audit
@@ -173,6 +173,17 @@ def set_credentials(db: Session, provider_id: UUID, payload: CredentialsSet, act
     unknown = [name for name in payload.fields if name not in known]
     if unknown:
         raise _fail(status.HTTP_422_UNPROCESSABLE_ENTITY, f"'{provider.provider_key}' does not take: {', '.join(unknown)}")
+    if payload.concurrent_calls is not None and payload.concurrent_calls != provider.concurrent_calls:
+        # The carrier's total is shared by the tenants (Tenant Telephony). It cannot go below what they already hold.
+        given = db.execute(
+            text("SELECT COALESCE(SUM(concurrent_calls), 0) FROM sa_tenant_concurrent_calls WHERE telephony_provider_id = :p"), {"p": provider.id}
+        ).scalar_one()
+        if payload.concurrent_calls < given:
+            db.rollback()
+            raise _fail(
+                status.HTTP_409_CONFLICT,
+                f"Tenants already hold {given} of this carrier's concurrent calls. Set at least {given}, or lower their amounts in Tenant Telephony first",
+            )
     data = _decoded_fields(provider)
     was_ready = is_ready(provider, data)
     if payload.fields:
