@@ -14,6 +14,7 @@ from app.modules.tenant_modules.router import router as tenant_modules_router
 from app.modules.tenants.router import router as tenants_router
 from app.modules.tts.router import router as tts_router
 from app.modules.tts_allocations.router import router as tts_allocations_router
+from app.modules.ui_preferences.router import router as ui_preferences_router
 
 api_router = APIRouter()
 api_router.include_router(auth_router, prefix="/auth", tags=["authentication"])
@@ -30,3 +31,4 @@ api_router.include_router(tts_allocations_router, tags=["tts allocations"])
 api_router.include_router(support_router, prefix="/support", tags=["support tickets"])
 api_router.include_router(audit_router, prefix="/audit-logs", tags=["audit log"])
 api_router.include_router(profile_router, prefix="/profile", tags=["profile"])
+api_router.include_router(ui_preferences_router, prefix="/preferences", tags=["screen settings"])

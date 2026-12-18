@@ -49,6 +49,14 @@ def test_the_list_is_newest_first_with_a_sentence_per_row(busy):
     assert len(newest_for_a["row_hash"]) == 64
 
 
+def test_the_first_page_carries_the_total_and_an_older_page_does_not(busy):
+    first = busy.client.get("/api/audit-logs", params={"limit": 2}).json()
+    assert first["total"] == len(rows(busy.client)) and first["has_more"] is True
+    older = busy.client.get("/api/audit-logs", params={"limit": 2, "before_seq": first["next_before_seq"]}).json()
+    assert older["total"] is None
+    assert busy.client.get("/api/audit-logs", params={"outcome": "refused"}).json()["total"] == 0
+
+
 def test_every_row_has_a_readable_sentence_with_no_placeholder_left(busy):
     for item in rows(busy.client):
         assert item["summary"].startswith("super@example.com ") and "{" not in item["summary"] and "}" not in item["summary"], item["summary"]

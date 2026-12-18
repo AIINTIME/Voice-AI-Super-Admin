@@ -35,6 +35,8 @@ class AuditPage(BaseModel):
     has_more: bool
     # Pass this as before_seq to get the next (older) page. None when there is no more.
     next_before_seq: int | None = None
+    # How many rows match the filters in all, so the screen can show the real number of pages. Set on the first page (no before_seq) only.
+    total: int | None = None
 
 
 class AuditVerifyOut(BaseModel):

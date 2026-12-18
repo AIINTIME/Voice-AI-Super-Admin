@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import String, cast, column, or_, select, table, text
+from sqlalchemy import String, cast, column, func, or_, select, table, text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Session
 
@@ -214,7 +214,9 @@ def list_page(db: Session, f: Filters, limit: int, before_seq: int | None) -> Au
     rows = rows[:limit]
     names, targets = _tenant_names(db, rows), _targets(db, rows)
     items = [_out(r, names, targets) for r in rows]
-    return AuditPage(items=items, has_more=has_more, next_before_seq=items[-1].seq if has_more and items else None)
+    # The count is taken once, with the first page; the screen keeps it while it reads older pages.
+    total = db.scalar(select(func.count()).select_from(_apply(select(AuditLog.seq), f).subquery())) if before_seq is None else None
+    return AuditPage(items=items, has_more=has_more, next_before_seq=items[-1].seq if has_more and items else None, total=total)
 
 
 def head(db: Session) -> tuple[int | None, str | None]:

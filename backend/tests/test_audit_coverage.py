@@ -17,12 +17,14 @@ from app.modules.tenants.models import ALL_ACTIONS
 APP = pathlib.Path(__file__).resolve().parents[1] / "app"
 NO_AUDIT = "exempt"
 SIGN_IN = "Sign-in, refresh and sign-out are not logged in this phase (decided with the Super Admin)."
+SCREEN_SETTING = "Saves the signed-in person's own card layout for a screen. It changes no tenant, key, limit or access, so it is not an audited admin action."
 CHECK_ONLY = "Calls the provider to check the key. The row is written only when the answer changes the stored state, so a repeat writes none."
 
 MANIFEST: dict[str, tuple[str, ...] | tuple[str, str]] = {
     "POST /api/auth/login": (NO_AUDIT, SIGN_IN),
     "POST /api/auth/refresh": (NO_AUDIT, SIGN_IN),
     "POST /api/auth/logout": (NO_AUDIT, SIGN_IN),
+    "PUT /api/preferences/{name}": (NO_AUDIT, SCREEN_SETTING),
     # tenants and modules
     "PATCH /api/tenants/{tenant_id}": ("status_changed", "password_generated", "password_regenerated", "password_emailed", "password_email_failed"),
     "PUT /api/tenants/{tenant_id}/modules": ("page_enabled", "page_disabled", "access_level_changed"),
@@ -109,7 +111,7 @@ def test_an_exempt_route_has_a_reason_and_a_logged_route_names_real_actions():
 
 def test_a_change_route_is_not_exempt_without_a_stated_reason():
     exempt = {r for r, e in MANIFEST.items() if e[0] == NO_AUDIT}
-    assert exempt == {"POST /api/auth/login", "POST /api/auth/refresh", "POST /api/auth/logout"}
+    assert exempt == {"POST /api/auth/login", "POST /api/auth/refresh", "POST /api/auth/logout", "PUT /api/preferences/{name}"}
 
 
 def test_every_action_in_the_code_is_in_the_registry_and_in_the_database_check():
