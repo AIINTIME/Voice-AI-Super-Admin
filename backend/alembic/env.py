@@ -15,6 +15,7 @@ from app.modules.profile import models as _profile_models  # noqa: F401
 from app.modules.stt import models as _stt_models  # noqa: F401
 from app.modules.stt_allocations import models as _stt_allocations_models  # noqa: F401
 from app.modules.support import models as _support_models  # noqa: F401
+from app.modules.telephony import models as _telephony_models  # noqa: F401
 from app.modules.tenant_modules import models as _tenant_modules_models  # noqa: F401
 from app.modules.tenants import models as _tenants_models  # noqa: F401
 from app.modules.tts import models as _tts_models  # noqa: F401

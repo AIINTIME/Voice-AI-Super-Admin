@@ -26,7 +26,7 @@ MANIFEST: dict[str, tuple[str, ...] | tuple[str, str]] = {
     "POST /api/auth/logout": (NO_AUDIT, SIGN_IN),
     "PUT /api/preferences/{name}": (NO_AUDIT, SCREEN_SETTING),
     # tenants and modules
-    "PATCH /api/tenants/{tenant_id}": ("status_changed", "password_generated", "password_regenerated", "password_emailed", "password_email_failed"),
+    "PATCH /api/tenants/{tenant_id}": ("status_changed", "password_generated", "password_regenerated", "password_emailed", "password_email_failed", "data_retention_changed"),
     "PUT /api/tenants/{tenant_id}/modules": ("page_enabled", "page_disabled", "access_level_changed"),
     "PUT /api/tenants/{tenant_id}/kb-settings": ("kb_alloc_enabled", "kb_alloc_disabled", "kb_alloc_limits"),
     "PUT /api/tenants/{tenant_id}/agent-config": ("agent_alloc_limits",),
@@ -53,6 +53,15 @@ MANIFEST: dict[str, tuple[str, ...] | tuple[str, str]] = {
     "PUT /api/tenants/{tenant_id}/llm-limits": ("llm_palloc_limit",),
     "PATCH /api/llm-allocations/{allocation_id}": ("llm_alloc_updated",),
     "PATCH /api/llm-allocations/{allocation_id}/status": ("llm_alloc_enabled", "llm_alloc_disabled"),
+    # Telephony carrier credentials (Settings), platform-wide - no models, versions or allocations
+    "POST /api/telephony/providers": ("telephony_provider_created",),
+    "PATCH /api/telephony/providers/{provider_id}": ("telephony_provider_updated",),
+    "PATCH /api/telephony/providers/{provider_id}/status": ("telephony_provider_enabled", "telephony_provider_disabled"),
+    "DELETE /api/telephony/providers/{provider_id}": ("telephony_provider_deleted",),
+    "PUT /api/telephony/providers/{provider_id}/credentials": ("telephony_cred_set", "telephony_provider_enabled"),
+    "DELETE /api/telephony/providers/{provider_id}/credentials": ("telephony_cred_removed", "telephony_provider_disabled"),
+    # Tenant Telephony: how many concurrent calls a tenant may run on each carrier
+    "PUT /api/tenants/{tenant_id}/concurrent-calls": ("telephony_alloc_changed",),
 }
 
 for _kind, _key, _creds in (("stt", "cred", "credentials"), ("tts", "cred", "credentials")):

@@ -37,7 +37,7 @@ MAX_ITEMS = 50
 MAX_DEPTH = 5
 MAX_DETAILS_BYTES = 8000
 
-_TENANT = ("password_generated", "password_regenerated", "status_changed", "password_emailed", "password_email_failed")
+_TENANT = ("password_generated", "password_regenerated", "status_changed", "password_emailed", "password_email_failed", "data_retention_changed")
 
 
 def category_for(action: str) -> str:

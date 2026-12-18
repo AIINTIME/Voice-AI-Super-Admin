@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Activity, Blocks, Bot, Building2, ChartNoAxesColumn, ChevronsLeft, ChevronsRight, Coins, Headset, LayoutDashboard, ScrollText, SlidersHorizontal, User } from "lucide-react";
-import { FOUNDER_REVENUE_PATH, getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_AUDIT_LOGS_PATH, SUPER_ADMIN_MODULES_PATH, SUPER_ADMIN_PATH, SUPER_ADMIN_PROFILE_PATH, SUPER_ADMIN_SETTINGS_PATH, SUPER_ADMIN_SUPPORT_TICKETS_PATH, SUPER_ADMIN_TENANT_ACTIVITY_PATH, SUPER_ADMIN_TOKENS_PATH } from "@/app/common/lib/routes";
+import { Activity, Blocks, Bot, Building2, ChartNoAxesColumn, ChevronsLeft, ChevronsRight, Coins, Headset, LayoutDashboard, Phone, PhoneCall, ScrollText, SlidersHorizontal, User } from "lucide-react";
+import { FOUNDER_REVENUE_PATH, getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_AUDIT_LOGS_PATH, SUPER_ADMIN_MODULES_PATH, SUPER_ADMIN_PATH, SUPER_ADMIN_PHONE_NUMBERS_PATH, SUPER_ADMIN_PROFILE_PATH, SUPER_ADMIN_SETTINGS_PATH, SUPER_ADMIN_SUPPORT_TICKETS_PATH, SUPER_ADMIN_TELEPHONY_PATH, SUPER_ADMIN_TENANT_ACTIVITY_PATH, SUPER_ADMIN_TENANT_TELEPHONY_PATH, SUPER_ADMIN_TOKENS_PATH } from "@/app/common/lib/routes";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { useSidebarCollapseRequested } from "@/app/components/dashboard/sidebar-collapse";
 import { cn } from "@/app/common/lib/utils";
@@ -62,6 +62,7 @@ export function SuperAdminSidebar() {
       items: [
         { label: t("sidebar.nav.manageTenants", "Manage Tenants"), href: `${SUPER_ADMIN_PATH}/manage-tenants`, icon: Building2 },
         { label: t("sidebar.nav.agentStudio", "Studio Controls"), href: SUPER_ADMIN_AGENT_STUDIO_PATH, icon: SlidersHorizontal },
+        { label: t("sidebar.nav.tenantTelephony", "Tenant Telephony"), href: SUPER_ADMIN_TENANT_TELEPHONY_PATH, icon: PhoneCall },
         { label: t("sidebar.nav.tokens", "Credits and Usage"), href: SUPER_ADMIN_TOKENS_PATH, icon: Coins },
         { label: t("sidebar.nav.enableModules", "Enable Modules"), href: SUPER_ADMIN_MODULES_PATH, icon: Blocks },
         { label: t("sidebar.nav.tenantActivity", "Tenants Activity"), href: SUPER_ADMIN_TENANT_ACTIVITY_PATH, icon: Activity },
@@ -71,13 +72,17 @@ export function SuperAdminSidebar() {
       title: t("sidebar.section.platformSettings", "Platform Settings"),
       items: [
         { label: t("sidebar.nav.aiServiceConsole", "AI Service Console"), href: SUPER_ADMIN_SETTINGS_PATH, icon: Bot },
+        { label: t("sidebar.nav.telephony", "Telephony"), href: SUPER_ADMIN_TELEPHONY_PATH, icon: Phone },
         { label: t("sidebar.nav.auditLogs", "Audit Logs"), href: SUPER_ADMIN_AUDIT_LOGS_PATH, icon: ScrollText },
         { label: t("sidebar.nav.profile", "Profile"), href: SUPER_ADMIN_PROFILE_PATH, icon: User },
       ],
     },
     {
       title: t("sidebar.section.operations", "Operations"),
-      items: [{ label: t("sidebar.nav.supportTickets", "Support Tickets"), href: SUPER_ADMIN_SUPPORT_TICKETS_PATH, icon: Headset }],
+      items: [
+        { label: t("sidebar.nav.supportTickets", "Support Tickets"), href: SUPER_ADMIN_SUPPORT_TICKETS_PATH, icon: Headset },
+        { label: t("sidebar.nav.phoneNumbers", "Phone Numbers"), href: SUPER_ADMIN_PHONE_NUMBERS_PATH, icon: Phone },
+      ],
     },
   ];
   // The Dashboard link is exact; Agent Config keeps itself highlighted on any page below it.

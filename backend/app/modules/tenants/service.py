@@ -5,6 +5,7 @@ users.password_hash. It never changes their structure. Its own history lives in 
 """
 
 import logging
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -16,14 +17,17 @@ from app.core import firebase_sync
 from app.core.email import EmailError, send_email
 from app.modules.tenants.emails import password_email
 from app.modules.tenants.passwords import generate_password, hash_password
+from app.modules.tenants.retention import RETENTION_DEFAULT, TenantDataRetention
 from app.modules.tenants.schemas import PasswordIssued, SaveResult, TenantOut
 
 logger = logging.getLogger(__name__)
 
 _SELECT = """
     SELECT t.id::text AS id, t.name, t.status, t.gstin, t.created_at,
-           u.name AS admin_name, u.email AS admin_email, (u.password_hash IS NOT NULL) AS has_password
+           u.name AS admin_name, u.email AS admin_email, (u.password_hash IS NOT NULL) AS has_password,
+           COALESCE(r.retention_days, 90) AS retention_days, (r.tenant_id IS NOT NULL) AS retention_saved
     FROM tenants t
+    LEFT JOIN sa_tenant_data_retention r ON r.tenant_id = t.id
     LEFT JOIN LATERAL (
         SELECT name, email, password_hash FROM users
         WHERE tenant_id = t.id AND role = 'admin'
@@ -83,13 +87,37 @@ def _issue_password(db: Session, tenant_id: UUID, tenant_status: str, actor: str
     return PasswordIssued(password=password, admin_email=admin["email"], action=action)
 
 
-def save_tenant(db: Session, tenant_id: UUID, new_status: str | None, issue_password: bool, actor: str) -> SaveResult:
+def _save_retention(db: Session, tenant_id: UUID, days: int, actor: str) -> None:
+    """Create or update the tenant's retention row. Does not commit: the caller commits with the rest of the save.
+
+    No row means 90 days, so the first save always counts as a change (from "not set"), even when the value is 90. After that a repeat
+    save of the same value writes nothing.
+    """
+    row = db.get(TenantDataRetention, tenant_id, with_for_update=True)
+    before = row.retention_days if row else None
+    if row is None:
+        db.add(TenantDataRetention(tenant_id=tenant_id, retention_days=days))
+    elif row.retention_days != days:
+        row.retention_days = days
+        row.updated_at = datetime.now(timezone.utc)
+    if before == days:
+        return
+    _audit(
+        db, actor, "data_retention_changed", tenant_id,
+        old=f"{before} days" if before is not None else "not set",
+        new=f"{days} days",
+        details={"retention_days": {"old": before, "new": days}, "default_days": RETENTION_DEFAULT},
+    )
+
+
+def save_tenant(db: Session, tenant_id: UUID, new_status: str | None, issue_password: bool, actor: str, retention_days: int | None = None) -> SaveResult:
     """Apply every change the Super Admin staged, together. All of it is saved or none of it.
 
+    Data retention is saved only when the tenant is Active after this save (409 otherwise).
     The password rule is checked against the status stored now, so "Generate password" and "set Active" can be saved
     in one go for a tenant that is On verification.
     """
-    if new_status is None and not issue_password:
+    if new_status is None and not issue_password and retention_days is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="There is nothing to save")
 
     try:
@@ -97,11 +125,19 @@ def save_tenant(db: Session, tenant_id: UUID, new_status: str | None, issue_pass
         if current is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
 
+        # Data retention can be changed only while the tenant is Active. The status this save leaves the tenant in counts, so
+        # "set Active" and a new retention can be saved together, and "set Inactive" with a new retention is refused.
+        if retention_days is not None and (new_status if new_status is not None else current) != "active":
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Data retention can only be changed while the tenant is Active")
+
         issued = _issue_password(db, tenant_id, current, actor) if issue_password else None
 
         if new_status is not None and new_status != current:
             db.execute(text("UPDATE tenants SET status = :s, updated_at = now() WHERE id = :id"), {"s": new_status, "id": tenant_id})
             _audit(db, actor, "status_changed", tenant_id, current, new_status, details={"status": {"old": current, "new": new_status}})
+
+        if retention_days is not None:
+            _save_retention(db, tenant_id, retention_days, actor)
 
         db.commit()
     except Exception:

@@ -35,6 +35,10 @@ export interface Tenant {
   admin_email: string | null;
   has_password: boolean;
   created_at: string | null;
+  /** Days the tenant's data is kept. 90 when no row is saved yet. */
+  retention_days: number;
+  /** False until the Super Admin saves a value for this tenant. */
+  retention_saved: boolean;
 }
 
 /** Returned once, when a password is generated. It is never kept or fetched again. */
@@ -92,10 +96,11 @@ export async function requestFile(path: string): Promise<{ blob: Blob; filename:
 
 export const listTenants = () => request<Tenant[]>("/tenants");
 
-/** The changes staged in the tenant panel. Both are optional, but at least one must be set. */
+/** The changes staged in the tenant panel. Each is optional, but at least one must be set. */
 export interface TenantChanges {
   status?: TenantDbStatus;
   issuePassword?: boolean;
+  retentionDays?: number;
 }
 
 export interface SaveResult {
@@ -108,5 +113,5 @@ export interface SaveResult {
 export const saveTenant = (id: string, changes: TenantChanges) =>
   request<SaveResult>(`/tenants/${id}`, {
     method: "PATCH",
-    body: JSON.stringify({ status: changes.status ?? null, issue_password: changes.issuePassword ?? false }),
+    body: JSON.stringify({ status: changes.status ?? null, issue_password: changes.issuePassword ?? false, retention_days: changes.retentionDays ?? null }),
   });

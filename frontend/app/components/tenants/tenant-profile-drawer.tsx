@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Building2, KeyRound, Undo2, UserCog, Users } from "lucide-react";
+import { Building2, Clock, KeyRound, Undo2, UserCog, Users } from "lucide-react";
 import { Drawer } from "@/app/components/ui/drawer";
 import { AdminAvatar } from "@/app/components/agent-studio/controls";
 import { FilterSelect } from "@/app/components/founder/ui";
@@ -9,6 +9,7 @@ import { STATUS_CLASS } from "@/app/components/tenants/tenant-status-pill";
 import { BlueButton } from "@/app/components/ui/blue-button";
 import { FormCard } from "@/app/components/settings/form-card";
 import { FormFooter } from "@/app/components/settings/form-footer";
+import { RetentionSlider } from "@/app/components/tenants/retention-slider";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import {
   TENANT_DB_STATUSES,
@@ -54,29 +55,42 @@ export function TenantProfileDrawer({
 
   const [draftStatus, setDraftStatus] = useState<TenantDbStatus | null>(null);
   const [passwordPending, setPasswordPending] = useState(false);
+  const [draftRetention, setDraftRetention] = useState<number | null>(null);
 
   // A fresh draft whenever another tenant is opened, or the saved tenant changes (after Save).
   const id = tenant?.id;
   const savedStatus = tenant?.status;
   const hasPassword = tenant?.has_password;
+  const savedRetention = tenant?.retention_days;
+  const retentionSaved = tenant?.retention_saved;
   useEffect(() => {
     setDraftStatus(null);
     setPasswordPending(false);
-  }, [id, savedStatus, hasPassword]);
+    setDraftRetention(null);
+  }, [id, savedStatus, hasPassword, savedRetention, retentionSaved]);
 
   const status = draftStatus ?? tenant?.status ?? "onboarding";
   const statusChanged = !!tenant && status !== tenant.status;
-  const dirty = statusChanged || passwordPending;
+  const retention = draftRetention ?? tenant?.retention_days ?? 90;
+  // Data retention can be changed only while the tenant is Active. The status in the dropdown counts, so "set Active" unlocks it.
+  const retentionEditable = status === "active";
+  // The slider was moved away from what is saved.
+  const retentionMoved = retentionEditable && !!tenant && draftRetention !== null && draftRetention !== tenant.retention_days;
+  // A tenant with no saved retention row shows the default. Save stays on for it, so one click stores that default.
+  const retentionUnsaved = retentionEditable && !!tenant && !tenant.retention_saved;
+  const dirty = statusChanged || passwordPending || retentionMoved;
+  const canSave = dirty || retentionUnsaved;
   // The first password can only be made while the tenant is On verification. A reset is possible once one exists.
   const canPassword = !!tenant && !!tenant.admin_email && (tenant.has_password || tenant.status === "onboarding");
 
   const discard = () => {
     setDraftStatus(null);
     setPasswordPending(false);
+    setDraftRetention(null);
   };
   const save = () => {
-    if (!tenant || !dirty || saving) return;
-    onSave({ status: statusChanged ? status : undefined, issuePassword: passwordPending });
+    if (!tenant || !canSave || saving) return;
+    onSave({ status: statusChanged ? status : undefined, issuePassword: passwordPending, retentionDays: retentionMoved || retentionUnsaved ? retention : undefined });
   };
 
   return (
@@ -175,6 +189,10 @@ export function TenantProfileDrawer({
                 </BlueButton>
               )}
             </div>
+          </FormCard>
+
+          <FormCard icon={<Clock size={16} strokeWidth={2.2} />} title={t("superAdmin.tenants.retention.title", "Data retention")}>
+            <RetentionSlider value={retention} saved={tenant.retention_saved} onChange={setDraftRetention} disabled={saving} locked={!retentionEditable} />
           </FormCard>
 
           {error && (
