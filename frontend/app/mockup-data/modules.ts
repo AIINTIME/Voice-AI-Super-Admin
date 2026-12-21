@@ -44,6 +44,7 @@ export const MODULE_GROUPS: ModuleGroup[] = [
       { id: "evaluations", name: "Evaluations", description: "Score agent performance." },
       { id: "integrations", name: "Integrations", description: "Connect other systems." },
       { id: "developers", name: "Developers", description: "API access and developer tools." },
+      { id: "usage", name: "Usage", description: "Call and credit usage for the tenant." },
     ],
   },
   {
@@ -53,6 +54,7 @@ export const MODULE_GROUPS: ModuleGroup[] = [
     modules: [
       { id: "customer-support", name: "Customer Support", description: "Help and support for the tenant." },
       { id: "settings", name: "Settings", description: "Tenant settings." },
+      { id: "audit-logs", name: "Audit Logs", description: "Record of actions taken in the tenant." },
     ],
   },
 ];

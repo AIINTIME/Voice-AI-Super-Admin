@@ -1,5 +1,6 @@
 import {
   Bot,
+  ChartColumn,
   CircleCheck,
   CircleUser,
   ContactRound,
@@ -12,6 +13,7 @@ import {
   MessagesSquare,
   Phone,
   PhoneCall,
+  ScrollText,
   Server,
   Settings,
   Sparkles,
@@ -36,8 +38,10 @@ export const MODULE_ICONS: Record<string, LucideIcon> = {
   evaluations: CircleCheck,
   integrations: Unplug,
   developers: Server,
+  usage: ChartColumn,
   "customer-support": Headset,
   settings: Settings,
+  "audit-logs": ScrollText,
 };
 
 /** The icon of each group card. */
