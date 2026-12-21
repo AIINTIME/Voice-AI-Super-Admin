@@ -25,7 +25,7 @@ export const FOUNDER_CRUMBS: Record<string, string> = {
 };
 
 /** Pages with a deeper trail than Founders > page. */
-export const FOUNDER_EXTRA_CRUMB: Record<string, string> = { [FOUNDER_CLIENT_PORTFOLIO_PATH]: "Tenant Portfolio" };
+export const FOUNDER_EXTRA_CRUMB: Record<string, string> = {};
 
 export function FounderBreadcrumb({ current, extra, home = true }: { current: string; extra?: string; /** Show the home icon before "Founders". */ home?: boolean }) {
   return (
