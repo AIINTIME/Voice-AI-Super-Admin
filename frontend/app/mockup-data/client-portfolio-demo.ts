@@ -110,14 +110,17 @@ export function demoDetail(tenant: Pick<Tenant, "id" | "status">): ClientDetail 
   const maxVersions = r.pick([3, 5, 10, 10]);
   const rule = (min: number, max: number, def: number, presets: number[]) => ({ min, max, default: def, presets });
 
+  // Every client holds every language model provider the app offers (the vendors of its model catalog and logo set).
   const providers = [
     { provider_id: "p-openai", provider_code: "openai", provider_name: "OpenAI", models: ["GPT-4o", "GPT-4o mini", "GPT-4.1"], base: 12_500_000 },
     { provider_id: "p-gemini", provider_code: "google", provider_name: "Google Gemini", models: ["Gemini 2.5 Flash", "Gemini 2.5 Pro"], base: 6_000_000 },
     { provider_id: "p-claude", provider_code: "anthropic", provider_name: "Anthropic Claude", models: ["Claude Sonnet", "Claude Haiku"], base: 4_000_000 },
+    { provider_id: "p-groq", provider_code: "groq", provider_name: "Groq", models: ["GPT-OSS 120B", "GPT-OSS 20B"], base: 3_000_000 },
+    { provider_id: "p-deepseek", provider_code: "deepseek", provider_name: "DeepSeek", models: ["DeepSeek V3", "DeepSeek R1"], base: 2_500_000 },
+    { provider_id: "p-openrouter", provider_code: "openrouter", provider_name: "OpenRouter", models: ["Auto router", "Llama 3.3 70B"], base: 2_000_000 },
   ];
-  const llmCount = small ? 1 : r.int(1, 3);
   const scale = small ? 0.2 : 0.4 + r.next() * 1.4;
-  const llmProviders = providers.slice(0, llmCount).map((p) => {
+  const llmProviders = providers.map((p) => {
     const limit = Math.round((p.base * scale) / 50_000) * 50_000;
     return {
       provider_id: p.provider_id,
@@ -131,35 +134,43 @@ export function demoDetail(tenant: Pick<Tenant, "id" | "status">): ClientDetail 
     };
   });
 
-  // Every client except one still onboarding holds every speech provider there is; a client still onboarding holds only the first.
+  // Every client holds every speech provider the app offers (the vendors of its TTS and STT catalogs).
   const speech = (kind: "tts" | "stt") => {
     const list =
       kind === "tts"
         ? [
             { id: "tts-eleven", name: "ElevenLabs", unit: "credits", base: 250_000 },
-            { id: "tts-azure", name: "Azure Speech", unit: "credits", base: 150_000 },
-            { id: "tts-google", name: "Google TTS", unit: "credits", base: 180_000 },
             { id: "tts-cartesia", name: "Cartesia", unit: "credits", base: 120_000 },
+            { id: "tts-openai", name: "OpenAI", unit: "credits", base: 200_000 },
+            { id: "tts-google", name: "Google TTS", unit: "credits", base: 180_000 },
+            { id: "tts-inworld", name: "Inworld", unit: "credits", base: 100_000 },
+            { id: "tts-sarvam", name: "Sarvam", unit: "credits", base: 140_000 },
+            { id: "tts-smallest", name: "Smallest AI", unit: "credits", base: 90_000 },
+            { id: "tts-fish", name: "Fish Audio", unit: "credits", base: 80_000 },
           ]
         : [
             { id: "stt-deepgram", name: "Deepgram", unit: "minutes", base: 1_500 },
             { id: "stt-google", name: "Google STT", unit: "minutes", base: 900 },
-            { id: "stt-azure", name: "Azure Speech", unit: "minutes", base: 1_100 },
-            { id: "stt-assembly", name: "AssemblyAI", unit: "minutes", base: 800 },
+            { id: "stt-openai", name: "OpenAI", unit: "minutes", base: 1_200 },
+            { id: "stt-sarvam", name: "Sarvam", unit: "minutes", base: 1_000 },
+            { id: "stt-cartesia", name: "Cartesia", unit: "minutes", base: 700 },
+            { id: "stt-eleven", name: "ElevenLabs", unit: "minutes", base: 800 },
+            { id: "stt-soniox", name: "Soniox", unit: "minutes", base: 600 },
+            { id: "stt-smallest", name: "Smallest AI", unit: "minutes", base: 500 },
+            { id: "stt-inworld", name: "Inworld", unit: "minutes", base: 400 },
           ];
-    return list.map((p, i) => {
-      const on = i === 0 || !small;
+    return list.map((p) => {
       const value = Math.round((p.base * (0.5 + r.next() * 1.5)) / 10) * 10;
       return {
         provider_id: p.id,
         provider_name: p.name,
-        enabled: on,
+        enabled: true,
         provider_is_active: true,
         provider_has_key: true,
         account_unit: p.unit,
         account_value: String(p.base * 40),
         balance_unit: p.unit,
-        balance_value: `${on ? value : 0}.0000`,
+        balance_value: `${value}.0000`,
         given_total: String(value * 6),
         left: String(p.base * 40 - value * 6),
         models: [],
@@ -188,19 +199,20 @@ export function demoDetail(tenant: Pick<Tenant, "id" | "status">): ClientDetail 
     };
   });
 
+  // Every client has every carrier the app offers (Settings > Telephony), each with calls allowed and numbers on it.
   const carriers = [
     { provider_id: "c-vobiz", provider_key: "vobiz", provider_name: "Vobiz", pool: 200 },
     { provider_id: "c-twilio", provider_key: "twilio", provider_name: "Twilio", pool: 100 },
-    { provider_id: "c-exotel", provider_key: "exotel", provider_name: "Exotel", pool: 80 },
+    { provider_id: "c-avoxi", provider_key: "avoxi", provider_name: "AVOXI", pool: 80 },
+    { provider_id: "c-telnyx", provider_key: "telnyx", provider_name: "Telnyx", pool: 120 },
   ].map((c, i) => {
-    const uses = !small && (i === 0 || r.next() > 0.5);
-    const allowed = uses ? r.pick([5, 10, 20, 30, 50]) : 0;
-    const count = uses ? r.int(1, 4) : 0;
+    const allowed = small ? r.pick([5, 10]) : r.pick([5, 10, 20, 30, 50]);
+    const count = small ? r.int(1, 2) : r.int(1, 4);
     return {
       provider_id: c.provider_id,
       provider_key: c.provider_key,
       provider_name: c.provider_name,
-      is_active: !(uses && r.next() < 0.08),
+      is_active: !(i > 0 && !small && r.next() < 0.08),
       pool: c.pool,
       allowed,
       given_to_others: Math.max(0, c.pool - allowed - 20),
@@ -255,7 +267,7 @@ export function demoTickets(tenants: readonly Pick<Tenant, "id" | "name" | "stat
   let n = 0;
   for (const tenant of tenants) {
     const r = seeded(`tickets-${tenant.id}`);
-    const count = tenant.status === "onboarding" ? r.int(0, 1) : r.int(1, 9);
+    const count = tenant.status === "onboarding" ? r.int(1, 2) : r.int(6, 12);
     for (let i = 0; i < count; i += 1) {
       n += 1;
       const roll = r.next();
@@ -289,27 +301,8 @@ export function demoFigures(tenant: Pick<Tenant, "id" | "status">, detail: Clien
   const allocated =
     detail !== "loading" && detail.llm.ok ? detail.llm.data.providers.reduce((sum, p) => sum + p.token_limit, 0) : 0;
   const used = Math.round(allocated * (tenant.status === "onboarding" ? 0.02 : 0.15 + r.next() * 0.6));
-  const versions = detail !== "loading" && detail.agentConfig.ok ? detail.agentConfig.data.max_versions_per_agent : 5;
   return {
     agents: { active, inactive: total - active, total, inbound, outbound: total - inbound },
     credits: { used, remaining: Math.max(0, allocated - used) },
-    trends: {
-      agents: (() => {
-        const t = trend(r, max);
-        return { series: t.series, percent: Math.round(((max - t.prev) / t.prev) * 100) };
-      })(),
-      versions: (() => {
-        const t = trend(r, versions);
-        return { series: t.series, added: versions - t.prev };
-      })(),
-    },
   };
-}
-
-/** Six readings that climb to `end`, and the reading of the month before. */
-function trend(r: ReturnType<typeof seeded>, end: number) {
-  const prev = Math.max(1, Math.min(end - 1, Math.round(end / (1.04 + r.next() * 0.2))));
-  const series = [0, 1, 2, 3].map((i) => Math.max(1, Math.round(prev * (0.6 + (0.4 * i) / 3) + (r.next() - 0.5) * prev * 0.08)));
-  series.push(prev, end);
-  return { series, prev };
 }

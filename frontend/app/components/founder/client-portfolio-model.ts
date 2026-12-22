@@ -174,31 +174,6 @@ export function monthlyTicketCounts(rows: readonly { date_created: string }[], n
   return out;
 }
 
-export interface Spark {
-  /** The smooth line, as an SVG path. */
-  line: string;
-  /** The same line closed down to the bottom, for the fill. */
-  area: string;
-  points: { x: number; y: number }[];
-}
-
-/** The geometry of a small trend line in a w by h box. The tallest value touches the top padding; all zeros is a flat line at the bottom. */
-export function sparkGeometry(values: readonly number[], w: number, h: number, padX = 8, padY = 10): Spark {
-  const peak = Math.max(1, ...values);
-  const step = values.length > 1 ? (w - padX * 2) / (values.length - 1) : 0;
-  const points = values.map((v, i) => ({ x: padX + step * i, y: h - padY - (v / peak) * (h - padY * 2) }));
-  if (points.length === 0) return { line: "", area: "", points };
-  let line = `M ${points[0].x} ${points[0].y}`;
-  for (let i = 1; i < points.length; i += 1) {
-    const a = points[i - 1];
-    const b = points[i];
-    const mid = (a.x + b.x) / 2;
-    line += ` C ${mid} ${a.y}, ${mid} ${b.y}, ${b.x} ${b.y}`;
-  }
-  const last = points[points.length - 1];
-  return { line, area: `${line} L ${last.x} ${h} L ${points[0].x} ${h} Z`, points };
-}
-
 /** Concurrent calls the client may run, added up over its carriers. */
 export const concurrentCallsTotal = (carriers: readonly { allowed: number }[]): number => carriers.reduce((sum, c) => sum + c.allowed, 0);
 
@@ -212,8 +187,6 @@ export const phoneNumbersTotal = (carriers: readonly { numbers: readonly unknown
 export interface DemoFigures {
   agents: { active: number; inactive: number; total: number; inbound: number; outbound: number };
   credits: { used: number; remaining: number };
-  /** How the two limits moved: the last six readings, oldest first (the last one is today's), and the change since the month before. */
-  trends: { agents: { series: number[]; percent: number }; versions: { series: number[]; added: number } };
 }
 
 export interface RecentTicket {

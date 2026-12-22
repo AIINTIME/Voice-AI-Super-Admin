@@ -1,10 +1,9 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  ArrowUp,
   Blocks,
   Bot,
   CircleAlert,
@@ -26,9 +25,10 @@ import {
   Volume2,
   type LucideIcon,
 } from "lucide-react";
+import { ProviderBadge } from "@/app/components/agent-studio/provider-icon";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { cn } from "@/app/common/lib/utils";
-import { SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_MODULES_PATH, SUPER_ADMIN_SUPPORT_TICKETS_PATH } from "@/app/common/lib/routes";
+import { SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_MODULES_PATH, SUPER_ADMIN_SUPPORT_TICKETS_PATH, SUPER_ADMIN_TOKENS_PATH } from "@/app/common/lib/routes";
 import type { ClientDetail, Part } from "@/app/components/founder/client-portfolio-api";
 import {
   carriersInUse,
@@ -37,7 +37,6 @@ import {
   formatCount,
   llmCredits,
   moduleUsage,
-  sparkGeometry,
   speechCredits,
   type DemoFigures,
   type RecentTicket,
@@ -105,10 +104,10 @@ export function Tile({ icon: Icon, label, value, tone = "muted", hint, className
 }
 
 /** A plain number with its label above, no box. Used where the dashboard shows a row of figures with thin rules between them. */
-function Figure({ label, value, tone = "muted", hint }: { label: string; value: string | number | null; tone?: Tone; hint?: string }) {
+function Figure({ label, value, tone = "muted", hint, bold, align = "left" }: { label: string; value: string | number | null; tone?: Tone; hint?: string; bold?: boolean; align?: "left" | "center" | "right" }) {
   return (
-    <div className="min-w-0 flex-1 px-4 first:pl-0 last:pr-0" title={hint}>
-      <p className="text-[12.5px] leading-tight text-ink-muted">{label}</p>
+    <div className={cn("min-w-0 flex-1 px-4 first:pl-0 last:pr-0", align === "center" ? "text-center" : align === "right" ? "text-right" : "text-left")} title={hint}>
+      <p className={cn("leading-tight", bold ? "text-[13px] font-bold text-ink" : "text-[12.5px] text-ink-muted")}>{label}</p>
       <p className={cn("mt-1.5 font-display text-[24px] font-bold leading-none", value === null ? TONE_TEXT.muted : TONE_TEXT[tone])}>{value ?? DASH}</p>
     </div>
   );
@@ -212,18 +211,51 @@ export function Body<T>({ detail, pick, onRetry, children }: { detail: ClientDet
   return part.ok ? <>{children(part.data)}</> : <PartError message={part.error} onRetry={onRetry} />;
 }
 
-export function CreditRow({ name, value, note }: { name: string; value: string; note?: string }) {
+/**
+ * The lists in the Agent and Support cards keep a fixed height. More rows than fit scroll inside the list, so a client with many
+ * providers or tickets never makes the card taller. Each height is a whole number of rows plus half a row, so a longer list shows
+ * that it goes on. A credit row is 41 px.
+ */
+const SCROLL = "overflow-y-auto overscroll-contain scrollbar-thin focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1E9E5A]";
+const SCROLL_LIST = `absolute inset-0 pr-1 ${SCROLL}`;
+
+/** The box a provider list scrolls in. It is at least 184 px tall and takes any height the card has to spare, so the card never ends in a blank strip; its rows never make the card taller. */
+function ListBox({ children }: { children: ReactNode }) {
+  return <div className="relative min-h-[184px] flex-1">{children}</div>;
+}
+
+export function CreditRow({ name, value, unit, note }: { name: string; value: string; unit?: string; note?: string }) {
   return (
-    <li className="flex items-baseline justify-between gap-3 border-b border-[#E3EFE8] py-1.5 text-[13.5px] last:border-0">
-      <span className="min-w-0 truncate text-ink" title={name}>{name}{note && <span className="ml-1.5 text-[12px] text-ink-muted">{note}</span>}</span>
-      <span className="shrink-0 font-semibold text-ink">{value}</span>
+    <li className="flex items-center justify-between gap-3 border-b border-[#E3EFE8] py-1.5 text-[13.5px] last:border-0">
+      <span className="flex min-w-0 items-center gap-2.5 text-ink" title={name}>
+        <ProviderBadge name={name} />
+        <span className="min-w-0 truncate">{name}{note && <span className="ml-1.5 text-[12px] text-ink-muted">{note}</span>}</span>
+      </span>
+      {unit ? (
+        <span className="shrink-0 text-right leading-tight">
+          <span className="block font-semibold text-ink">{value}</span>
+          <span className="block text-[11.5px] text-ink-muted">{unit}</span>
+        </span>
+      ) : (
+        <span className="shrink-0 font-semibold text-ink">{value}</span>
+      )}
     </li>
+  );
+}
+
+/** The small "View Details" link at the right of a panel or sub-section heading. */
+function ViewDetailsLink({ href }: { href: string }) {
+  const t = useT();
+  return (
+    <Link href={href} className="inline-flex shrink-0 items-center gap-1 rounded-lg px-1.5 py-1 text-[13px] font-semibold text-[#1B7A47] hover:bg-[#E4F5EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1E9E5A]">
+      {t("founder.portfolio.viewDetails", "View Details")}
+      <ArrowRight size={14} aria-hidden="true" />
+    </Link>
   );
 }
 
 /** A panel inside the Agent Section: a round icon, a title and a link at the right. */
 function Panel({ icon: Icon, title, link, children }: { icon: LucideIcon; title: string; link?: string; children: ReactNode }) {
-  const t = useT();
   return (
     <div className="rounded-2xl border border-white bg-white/60 p-3.5 shadow-[0_4px_14px_rgba(41,123,85,0.06)]">
       <div className="mb-3 flex items-center justify-between gap-3">
@@ -233,64 +265,24 @@ function Panel({ icon: Icon, title, link, children }: { icon: LucideIcon; title:
           </span>
           <span className="truncate">{title}</span>
         </h4>
-        {link && (
-          <Link href={link} className="inline-flex shrink-0 items-center gap-1 rounded-lg px-1.5 py-1 text-[13px] font-semibold text-[#1B7A47] hover:bg-[#E4F5EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1E9E5A]">
-            {t("founder.portfolio.viewDetails", "View Details")}
-            <ArrowRight size={14} aria-hidden="true" />
-          </Link>
-        )}
+        {link && <ViewDetailsLink href={link} />}
       </div>
       {children}
     </div>
   );
 }
 
-/** A small trend line with a soft fill under it. */
-function Spark({ values, label }: { values: number[]; label: string }) {
-  const gradient = useId();
-  const W = 150;
-  const H = 52;
-  const g = sparkGeometry(values, W, H, 4, 8);
-  const last = g.points[g.points.length - 1];
+/** One limit: a round icon, the number and its label. */
+function LimitTile({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="h-[52px] min-w-[96px] flex-1 overflow-visible">
-      <defs>
-        <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={g.area} fill={`url(#${gradient})`} />
-      <path d={g.line} fill="none" stroke="#8B5CF6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      {last && <circle cx={last.x} cy={last.y} r="3.5" fill="#8B5CF6" />}
-    </svg>
-  );
-}
-
-/** One limit: a round icon, the number and its label, and (with sample data) how it moved, with a trend line. */
-function LimitTile({ icon: Icon, label, value, change, changeLabel, series }: { icon: LucideIcon; label: string; value: string; change?: string; changeLabel?: string; series?: number[] }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-[#E6DFF8] bg-gradient-to-r from-white/90 to-[#F4EFFD] px-3.5 py-3">
+    <div className="flex items-center gap-4 rounded-2xl border border-[#E6DFF8] bg-gradient-to-r from-white/90 to-[#F4EFFD] px-3.5 py-3">
       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#EFE6FD] text-[#6B3FC9]">
         <Icon size={22} strokeWidth={1.9} aria-hidden="true" />
       </span>
-      <span className="min-w-[120px]">
+      <span className="min-w-0">
         <span className="block font-display text-[28px] font-bold leading-none text-ink">{value}</span>
         <span className="mt-1 block text-[13px] text-ink-muted">{label}</span>
       </span>
-      {change && series && (
-        <>
-          <span aria-hidden="true" className="hidden h-10 w-px bg-[#DCD3F2] sm:block" />
-          <span className="min-w-[88px]">
-            <span className="flex items-center gap-1 text-[14px] font-bold text-[#1B7A47]">
-              <ArrowUp size={14} strokeWidth={2.6} aria-hidden="true" />
-              {change}
-            </span>
-            <span className="block text-[12.5px] text-ink-muted">{changeLabel}</span>
-          </span>
-          <Spark values={series} label={`${label}: ${series.join(", ")}`} />
-        </>
-      )}
     </div>
   );
 }
@@ -367,22 +359,18 @@ export function AgentSection({ detail, onRetryDetail, className, demo }: DetailP
         <Body detail={detail} pick={(x) => x.agentConfig} onRetry={onRetryDetail}>
           {(c) => (
             <div className="flex flex-col gap-2.5">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <LimitTile
                 icon={Users}
                 label={t("founder.portfolio.maxAgents", "Agents allowed")}
                 value={formatCount(c.max_agents)}
-                change={demo ? `${demo.trends.agents.percent}%` : undefined}
-                changeLabel={t("founder.portfolio.vsLastMonth", "vs last month")}
-                series={demo?.trends.agents.series}
               />
               <LimitTile
                 icon={Layers}
                 label={t("founder.portfolio.maxVersions", "Versions per agent")}
                 value={formatCount(c.max_versions_per_agent)}
-                change={demo && demo.trends.versions.added > 0 ? `${demo.trends.versions.added} ${t("founder.portfolio.newWord", "new")}` : undefined}
-                changeLabel={t("founder.portfolio.thisMonth", "this month")}
-                series={demo?.trends.versions.series}
               />
+              </div>
               {!c.configured && <p className="text-[12.5px] text-ink-muted">{t("founder.portfolio.defaultsNote", "No limits saved for this client yet. The defaults apply.")}</p>}
             </div>
           )}
@@ -393,7 +381,7 @@ export function AgentSection({ detail, onRetryDetail, className, demo }: DetailP
         <AgentRing agents={agents} />
       </Panel>
 
-      <Panel icon={LayoutGrid} title={t("founder.portfolio.categoryWise", "Category Wise")} link={SUPER_ADMIN_AGENT_STUDIO_PATH}>
+      <Panel icon={LayoutGrid} title={t("founder.portfolio.categoryWise", "Category Wise")}>
         <div className="flex flex-wrap gap-2.5">
           <CategoryTile icon={Download} name={t("founder.portfolio.inbound", "Inbound")} text={t("founder.portfolio.inboundText", "Agents that answer incoming calls")} value={agents ? agents.inbound : null} tint="bg-gradient-to-r from-[#E6F7EE] to-[#CDEFDD]" circle="bg-white/80 text-[#1B7A47]" />
           <CategoryTile icon={Upload} name={t("founder.portfolio.outbound", "Outbound")} text={t("founder.portfolio.outboundText", "Agents that place calls")} value={agents ? agents.outbound : null} tint="bg-gradient-to-r from-[#EAF1FE] to-[#D3E2FB]" circle="bg-white/80 text-[#2F63C0]" />
@@ -401,11 +389,7 @@ export function AgentSection({ detail, onRetryDetail, className, demo }: DetailP
       </Panel>
 
       {!demo && <Unavailable>{t("founder.portfolio.agentsUnavailable", "Agent counts are not available to the Super Admin yet. The Super Admin API has no agent endpoint.")}</Unavailable>}
-      <CreditBlock detail={detail} onRetryDetail={onRetryDetail} demo={demo} />
-      <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-        <TtsBlock detail={detail} onRetryDetail={onRetryDetail} />
-        <SttBlock detail={detail} onRetryDetail={onRetryDetail} />
-      </div>
+      <CreditPanel detail={detail} onRetryDetail={onRetryDetail} demo={demo} />
     </SectionCard>
   );
 }
@@ -504,7 +488,14 @@ export function SupportSection({ tickets, ticketsError, ticketsLoading, onRetryT
           {tickets.raised === 0 && <Note>{t("founder.portfolio.noTickets", "This client has not raised a ticket.")}</Note>}
           {recent.length > 0 && (
             <div>
-              <h4 className="mb-2 text-[15px] font-bold tracking-[-0.01em] text-ink">{t("founder.portfolio.latestTickets", "Latest Tickets")}</h4>
+              <div className="mb-2 flex items-baseline justify-between gap-3">
+                <h4 className="text-[15px] font-bold tracking-[-0.01em] text-ink">{t("founder.portfolio.latestTickets", "Latest Tickets")}</h4>
+                <span className="shrink-0 text-[12.5px] text-ink-muted">
+                  {tickets.raised > recent.length
+                    ? t("founder.portfolio.latestOf", "Newest {n} of {total}").replace("{n}", String(recent.length)).replace("{total}", String(tickets.raised))
+                    : t("founder.portfolio.latestAll", "All {total}").replace("{total}", String(tickets.raised))}
+                </span>
+              </div>
               <ul className="divide-y divide-[#E3EFE8] rounded-xl border border-[#E3EFE8] bg-white/80">
                 {recent.map((r) => (
                   <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3.5 py-2.5">
@@ -524,85 +515,151 @@ export function SupportSection({ tickets, ticketsError, ticketsLoading, onRetryT
   );
 }
 
-/** A part of a card with its own small heading and a rule above it: Credit and Usage, TTS Allocation and STT Allocation inside the Agent Section. */
-function SubSection({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
-  return (
-    <div className="border-t border-[#E3EFE8] pt-4">
-      <h4 className="mb-3 flex items-center gap-2 text-[15px] font-bold tracking-[-0.01em] text-ink">
-        <Icon size={17} strokeWidth={2.1} aria-hidden="true" className="text-[#1E9E5A]" />
-        {title}
-      </h4>
-      <div className="flex flex-col gap-3">{children}</div>
-    </div>
-  );
+type CreditTab = "llm" | "tts" | "stt";
+
+/** Per tab: its icon, its accent colour (icon on the active tab), and the label and one-line note under the switch. */
+const CREDIT_TABS: { key: CreditTab; icon: LucideIcon; accent: string }[] = [
+  { key: "llm", icon: Coins, accent: "text-[#1E9E5A]" },
+  { key: "tts", icon: Volume2, accent: "text-[#2F63C0]" },
+  { key: "stt", icon: Mic, accent: "text-[#6B3FC9]" },
+];
+
+/** The total of the amounts a client holds, when they all share one unit (a mixed list has no sensible total). */
+function speechTotal(rows: SpeechCredit[]): { value: string; unit: string } | null {
+  if (rows.length === 0) return null;
+  const unit = rows[0].unit ?? "";
+  if (rows.some((r) => (r.unit ?? "") !== unit)) return null;
+  const sum = rows.reduce((total, r) => total + (Number(r.amount) || 0), 0);
+  return { value: formatAmount(String(sum)), unit };
 }
 
-/** Credit and Usage: what the client was given (LLM tokens). What it used and has left is not stored in the Super Admin. */
-function CreditBlock({ detail, onRetryDetail, demo }: DetailProps & { demo?: DemoFigures }) {
+/**
+ * Credit and Usage: what the client was given, in three views behind one switch: LLM tokens, TTS credits and STT minutes.
+ * One list is on screen at a time, at the same fixed height, so the three never crowd each other. What the client used and
+ * has left is not stored in the Super Admin, so those figures come only with demo data.
+ */
+function CreditPanel({ detail, onRetryDetail, demo }: DetailProps & { demo?: DemoFigures }) {
   const t = useT();
+  const [tab, setTab] = useState<CreditTab>("llm");
+  const base = useId();
+  const labels: Record<CreditTab, { name: string; note: string; none: string }> = {
+    llm: { name: "LLM", note: t("founder.portfolio.llmNote", "Language model tokens given to this client."), none: t("founder.portfolio.noLlm", "No LLM provider is given to this client.") },
+    tts: { name: "TTS", note: t("founder.portfolio.ttsNote", "Text to speech credits given to this client."), none: t("founder.portfolio.noTts", "No TTS provider is given to this client.") },
+    stt: { name: "STT", note: t("founder.portfolio.sttNote", "Speech to text minutes given to this client."), none: t("founder.portfolio.noStt", "No STT provider is given to this client.") },
+  };
+  const count = (key: CreditTab): number | null => {
+    if (detail === "loading") return null;
+    if (key === "llm") return detail.llm.ok ? detail.llm.data.providers.length : null;
+    const part = key === "tts" ? detail.tts : detail.stt;
+    return part.ok ? speechCredits(part.data).length : null;
+  };
+  const move = (e: KeyboardEvent<HTMLDivElement>) => {
+    const i = CREDIT_TABS.findIndex((x) => x.key === tab);
+    const next = e.key === "ArrowRight" ? (i + 1) % 3 : e.key === "ArrowLeft" ? (i + 2) % 3 : e.key === "Home" ? 0 : e.key === "End" ? 2 : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    setTab(CREDIT_TABS[next].key);
+    document.getElementById(`${base}-${CREDIT_TABS[next].key}`)?.focus();
+  };
+  const L = labels[tab];
+
   return (
-    <SubSection icon={Coins} title={t("founder.portfolio.creditTitle", "Credit and Usage")}>
-      <Body detail={detail} pick={(x) => x.llm} onRetry={onRetryDetail}>
-        {(llm) => {
-          const { rows, totalTokens } = llmCredits(llm.providers);
+    <div className="flex min-w-0 flex-1 flex-col rounded-2xl border border-white bg-white/60 p-3.5 shadow-[0_4px_14px_rgba(41,123,85,0.06)]">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h4 className="flex min-w-0 items-center gap-2.5 text-[16px] font-bold tracking-[-0.01em] text-ink">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E4F5EB] text-[#1E9E5A]">
+            <Coins size={16} strokeWidth={2.1} aria-hidden="true" />
+          </span>
+          <span className="truncate">{t("founder.portfolio.creditTitle", "Credit and Usage")}</span>
+        </h4>
+        <ViewDetailsLink href={SUPER_ADMIN_TOKENS_PATH} />
+      </div>
+
+      <div role="tablist" aria-label={t("founder.portfolio.creditTitle", "Credit and Usage")} onKeyDown={move} className="grid grid-cols-3 gap-1 rounded-xl bg-[#E6F1EB] p-1">
+        {CREDIT_TABS.map(({ key, icon: Icon, accent }) => {
+          const on = key === tab;
+          const n = count(key);
           return (
-            <>
-              <FigureRow>
-                <Figure label={t("founder.portfolio.allocated", "LLM Tokens Allocated")} value={rows.length ? formatCompactIn(totalTokens) : null} tone="green" hint={formatCount(totalTokens)} />
-                <Figure label={t("founder.portfolio.used", "Used")} value={demo && rows.length ? formatCompactIn(demo.credits.used) : null} tone="amber" hint={demo ? formatCount(demo.credits.used) : undefined} />
-                <Figure label={t("founder.portfolio.remaining", "Remaining")} value={demo && rows.length ? formatCompactIn(demo.credits.remaining) : null} tone="blue" hint={demo ? formatCount(demo.credits.remaining) : undefined} />
-              </FigureRow>
-              {rows.length === 0 ? (
-                <p className="text-[13px] text-ink-muted">{t("founder.portfolio.noLlm", "No LLM provider is given to this client.")}</p>
-              ) : (
-                <ul>
-                  {rows.map((r) => (
-                    <CreditRow key={r.name} name={r.name} value={`${formatCount(r.tokens)} ${t("founder.portfolio.tokens", "tokens")}`} note={`${r.models} ${r.models === 1 ? t("founder.portfolio.model", "model") : t("founder.portfolio.models", "models")}`} />
-                  ))}
-                </ul>
+            <button
+              key={key}
+              id={`${base}-${key}`}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              aria-controls={`${base}-panel`}
+              tabIndex={on ? 0 : -1}
+              onClick={() => setTab(key)}
+              className={cn(
+                "flex items-center justify-center gap-2 rounded-lg px-2 py-2 text-[14px] font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E9E5A]",
+                on ? "bg-white text-ink shadow-[0_2px_8px_rgba(19,43,32,0.12)]" : "text-ink-muted hover:bg-white/50 hover:text-ink"
               )}
-            </>
+            >
+              <Icon size={16} strokeWidth={2.1} aria-hidden="true" className={on ? accent : undefined} />
+              {labels[key].name}
+              {n !== null && <span className={cn("rounded-full px-1.5 text-[11.5px] font-semibold", on ? "bg-[#EAF3EE] text-ink-muted" : "bg-white/60 text-ink-muted")}>{n}</span>}
+            </button>
           );
-        }}
-      </Body>
-      {!demo && <Unavailable>{t("founder.portfolio.usageUnavailable", "Credits used and remaining are not stored in the Super Admin. They stay blank until usage is reported to it.")}</Unavailable>}
-    </SubSection>
-  );
-}
+        })}
+      </div>
 
-function SpeechList({ rows, none }: { rows: SpeechCredit[]; none: string }) {
-  return rows.length === 0 ? (
-    <p className="text-[13px] text-ink-muted">{none}</p>
-  ) : (
-    <ul>
-      {rows.map((r) => (
-        <CreditRow key={r.name} name={r.name} value={`${formatAmount(r.amount)}${r.unit ? ` ${r.unit}` : ""}`} />
-      ))}
-    </ul>
-  );
-}
-
-/** TTS Allocation: the text to speech providers given to the client, with the amount each holds. */
-function TtsBlock({ detail, onRetryDetail }: DetailProps) {
-  const t = useT();
-  return (
-    <SubSection icon={Volume2} title={t("founder.portfolio.tts", "TTS Allocation")}>
-      <Body detail={detail} pick={(x) => x.tts} onRetry={onRetryDetail}>
-        {(rows) => <SpeechList rows={speechCredits(rows)} none={t("founder.portfolio.noTts", "No TTS provider is given to this client.")} />}
-      </Body>
-    </SubSection>
-  );
-}
-
-/** STT Allocation: the speech to text providers given to the client, with the amount each holds. */
-function SttBlock({ detail, onRetryDetail }: DetailProps) {
-  const t = useT();
-  return (
-    <SubSection icon={Mic} title={t("founder.portfolio.stt", "STT Allocation")}>
-      <Body detail={detail} pick={(x) => x.stt} onRetry={onRetryDetail}>
-        {(rows) => <SpeechList rows={speechCredits(rows)} none={t("founder.portfolio.noStt", "No STT provider is given to this client.")} />}
-      </Body>
-    </SubSection>
+      <div role="tabpanel" id={`${base}-panel`} aria-labelledby={`${base}-${tab}`} className="mt-3 flex min-h-0 flex-1 flex-col gap-3">
+        <p className="text-[12.5px] text-ink-muted">{L.note}</p>
+        {tab === "llm" ? (
+          <Body detail={detail} pick={(x) => x.llm} onRetry={onRetryDetail}>
+            {(llm) => {
+              const { rows, totalTokens } = llmCredits(llm.providers);
+              return (
+                <>
+                  <FigureRow>
+                    <Figure bold align="left" label={t("founder.portfolio.allocated", "LLM Tokens Allocated")} value={rows.length ? formatCompactIn(totalTokens) : null} tone="green" hint={formatCount(totalTokens)} />
+                    <Figure bold align="center" label={t("founder.portfolio.used", "Used")} value={demo && rows.length ? formatCompactIn(demo.credits.used) : null} tone="amber" hint={demo ? formatCount(demo.credits.used) : undefined} />
+                    <Figure bold align="right" label={t("founder.portfolio.remaining", "Remaining")} value={demo && rows.length ? formatCompactIn(demo.credits.remaining) : null} tone="blue" hint={demo ? formatCount(demo.credits.remaining) : undefined} />
+                  </FigureRow>
+                  {rows.length === 0 ? (
+                    <p className="text-[13px] text-ink-muted">{L.none}</p>
+                  ) : (
+                    <ListBox>
+                    <ul tabIndex={0} aria-label={L.name} className={SCROLL_LIST}>
+                      {rows.map((r) => (
+                        <CreditRow key={r.name} name={r.name} value={`${formatCount(r.tokens)} ${t("founder.portfolio.tokens", "tokens")}`} note={`${r.models} ${r.models === 1 ? t("founder.portfolio.model", "model") : t("founder.portfolio.models", "models")}`} />
+                      ))}
+                    </ul>
+                    </ListBox>
+                  )}
+                </>
+              );
+            }}
+          </Body>
+        ) : (
+          <Body detail={detail} pick={(x) => (tab === "tts" ? x.tts : x.stt)} onRetry={onRetryDetail}>
+            {(all) => {
+              const rows = speechCredits(all);
+              const total = speechTotal(rows);
+              return (
+                <>
+                  <FigureRow>
+                    <Figure bold label={t("founder.portfolio.providersGiven", "Providers given")} value={rows.length ? rows.length : null} tone={tab === "tts" ? "blue" : "violet"} />
+                    <Figure bold align="right" label={t("founder.portfolio.totalGiven", "Total given")} value={total ? `${total.value}${total.unit ? ` ${total.unit}` : ""}` : null} tone={tab === "tts" ? "blue" : "violet"} />
+                  </FigureRow>
+                  {rows.length === 0 ? (
+                    <p className="text-[13px] text-ink-muted">{L.none}</p>
+                  ) : (
+                    <ListBox>
+                    <ul tabIndex={0} aria-label={L.name} className={SCROLL_LIST}>
+                      {rows.map((r) => (
+                        <CreditRow key={r.name} name={r.name} value={`${formatAmount(r.amount)}${r.unit ? ` ${r.unit}` : ""}`} />
+                      ))}
+                    </ul>
+                    </ListBox>
+                  )}
+                </>
+              );
+            }}
+          </Body>
+        )}
+        {tab === "llm" && !demo && <Unavailable>{t("founder.portfolio.usageUnavailable", "Credits used and remaining are not stored in the Super Admin. They stay blank until usage is reported to it.")}</Unavailable>}
+      </div>
+    </div>
   );
 }
 
@@ -630,7 +687,6 @@ export function ModulesSection({ detail, onRetryDetail, className }: DetailProps
   const t = useT();
   return (
     <SectionCard
-      spread
       icon={Blocks}
       title={t("founder.portfolio.modules", "Module Usage")}
       hint={t("founder.portfolio.modulesHint", "The modules this client can use, and at what level.")}
@@ -680,7 +736,7 @@ export function TelephonySection({ detail, onRetryDetail, className }: DetailPro
   const t = useT();
   return (
     <SectionCard
-      spread icon={PhoneCall} title={t("founder.portfolio.telephony", "Telephone Provider")} hint={t("founder.portfolio.telephonyHint", "The carriers this client calls through.")} className={className}>
+      icon={PhoneCall} title={t("founder.portfolio.telephony", "Telephone Provider")} hint={t("founder.portfolio.telephonyHint", "The carriers this client calls through.")} className={className}>
       <Body detail={detail} pick={(x) => x.telephony} onRetry={onRetryDetail}>
         {(tel) => {
           const use = carriersInUse(tel.carriers);
@@ -689,9 +745,10 @@ export function TelephonySection({ detail, onRetryDetail, className }: DetailPro
             <ul className="divide-y divide-[#E3EFE8]">
               {use.map((c) => (
                 <li key={c.providerId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-[13.5px] first:pt-0 last:pb-0">
-                  <span className="min-w-0 font-semibold text-ink">
-                    {c.name}
-                    {c.carrierOff && <span className="ml-2 rounded-full bg-status-danger-bg px-2 py-0.5 text-[11.5px] font-semibold text-status-danger-text">{t("founder.portfolio.carrierOff", "Provider off")}</span>}
+                  <span className="flex min-w-0 items-center gap-2.5 font-semibold text-ink">
+                    <ProviderBadge name={c.name} />
+                    <span>{c.name}</span>
+                    {c.carrierOff && <span className="rounded-full bg-status-danger-bg px-2 py-0.5 text-[11.5px] font-semibold text-status-danger-text">{t("founder.portfolio.carrierOff", "Provider off")}</span>}
                   </span>
                   <span className="text-ink-muted">
                     {formatCount(c.allowed)} {t("founder.portfolio.concurrent", "concurrent calls")} · {c.numbersOn}/{c.numbers} {c.numbers === 1 ? t("founder.portfolio.number", "number on") : t("founder.portfolio.numbers", "numbers on")}
@@ -712,8 +769,8 @@ export function ClientDashboard({ detail, onRetryDetail, demo, ...support }: Det
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
       <AgentSection detail={detail} onRetryDetail={onRetryDetail} demo={demo} className="h-full" />
       <div className="flex min-w-0 flex-col gap-3">
-        <ModulesSection detail={detail} onRetryDetail={onRetryDetail} className="flex-1" />
-        <TelephonySection detail={detail} onRetryDetail={onRetryDetail} className="flex-1" />
+        <ModulesSection detail={detail} onRetryDetail={onRetryDetail} />
+        <TelephonySection detail={detail} onRetryDetail={onRetryDetail} />
         <SupportSection {...support} className="flex-1" />
       </div>
     </div>

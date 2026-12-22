@@ -13,6 +13,7 @@ export function TopBar({
   rightClassName,
   breadcrumb,
   center,
+  centerEnd,
 }: {
   title: string;
   subtitle?: string;
@@ -27,6 +28,8 @@ export function TopBar({
   breadcrumb?: ReactNode;
   /** Optional control shown in the middle of the header, between the title and the actions (e.g. the tenant picker). */
   center?: ReactNode;
+  /** Puts the `center` control at the right end of the header instead of beside the title, with no divider. */
+  centerEnd?: boolean;
 }) {
   return (
     <header className="glass-header fade-in relative z-30 shrink-0 px-3 py-2.5 sm:px-[22px] sm:py-[18px]">
@@ -48,15 +51,17 @@ export function TopBar({
         </div>
         {center && (
           <>
-            {/* A thin divider between the title and the picker, which then takes all the width that is left. */}
-            <span className="hidden h-10 w-px shrink-0 bg-ink/15 lg:block" aria-hidden="true" />
-            <div className="flex min-w-0 flex-1 items-stretch max-sm:basis-[8rem] sm:min-w-[min(300px,100%)]">{center}</div>
+            {/* A thin divider between the title and the picker, which then takes all the width that is left (or, with centerEnd, sits at the right end). */}
+            {!centerEnd && <span className="hidden h-10 w-px shrink-0 bg-ink/15 lg:block" aria-hidden="true" />}
+            <div className={cn("flex min-w-0 flex-1 items-stretch max-sm:basis-[8rem] sm:min-w-[min(300px,100%)]", centerEnd && "justify-end")}>{center}</div>
           </>
         )}
-        <div className={cn("flex flex-wrap items-center gap-2 sm:gap-2.5", rightClassName ?? "max-w-full shrink-0 max-sm:ml-auto")}>
-          {actions}
-          {children}
-        </div>
+        {(actions || children) && (
+          <div className={cn("flex flex-wrap items-center gap-2 sm:gap-2.5", rightClassName ?? "max-w-full shrink-0 max-sm:ml-auto")}>
+            {actions}
+            {children}
+          </div>
+        )}
       </div>
     </header>
   );

@@ -1,16 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Building2, RefreshCw } from "lucide-react";
+import { Building2 } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
-import { FOUNDER_CLIENT_PORTFOLIO_PATH } from "@/app/common/lib/routes";
 import { CLIENT_PORTFOLIO_DEMO as demo, DEMO_TENANTS, demoDetail, demoFigures, demoTickets } from "@/app/mockup-data/client-portfolio-demo";
 import { loadClientDetail, type ClientDetail } from "@/app/components/founder/client-portfolio-api";
 import { ClientCard } from "@/app/components/founder/client-portfolio-card";
 import { formatCount, groupByTenant, recentTickets, ticketStats, type DemoFigures } from "@/app/components/founder/client-portfolio-model";
 import { ClientDashboard } from "@/app/components/founder/client-portfolio-sections";
 import { TopBar } from "@/app/components/layout/top-bar";
-import { FOUNDER_CRUMBS, FounderBreadcrumb } from "@/app/components/super-admin-frame";
 import { listTickets, type TicketRow } from "@/app/components/support/ticket-api";
 import { listTenants, type Tenant } from "@/app/components/tenants/tenant-api";
 import { TenantSwitcher, tenantItems, type SwitcherItem } from "@/app/components/tenants/tenant-switcher";
@@ -18,6 +16,9 @@ import { BlueButton } from "@/app/components/ui/blue-button";
 
 /** The support list returns at most this many tickets (backend support/service.py LIST_LIMIT). At the limit, older tickets may be missing. */
 const TICKET_LIST_LIMIT = 1000;
+
+/** How many of a client's newest tickets the Support Section lists. */
+const LATEST_TICKETS = 5;
 
 /** The picker's id for the overview of every client. */
 const ALL = "all";
@@ -114,7 +115,6 @@ export default function FounderClientPortfolioPage() {
     shownRef.current = sorted;
   }, [sorted]);
   const byTenant = useMemo(() => groupByTenant(tickets ?? []), [tickets]);
-  const busy = tenantsLoading || realTicketsLoading;
   const ticketsCapped = (tickets?.length ?? 0) >= TICKET_LIST_LIMIT;
 
   // What the picker holds: a client that still exists, else the first one. "all" is the overview.
@@ -145,21 +145,19 @@ export default function FounderClientPortfolioPage() {
   const detail = picked ? (details[picked.id] ?? "loading") : "loading";
   const retryPicked = () => picked && retryDetail(picked.id);
   const figuresOf = (tenant: Tenant, d: ClientDetail | "loading"): DemoFigures | undefined => (demo ? demoFigures(tenant, d) : undefined);
-  const supportProps = { tickets: picked && tickets ? ticketStats(byTenant.get(picked.id) ?? []) : null, ticketsError, ticketsLoading, onRetryTickets: refresh, recent: picked && tickets ? recentTickets(byTenant.get(picked.id) ?? []) : [] };
+  const supportProps = { tickets: picked && tickets ? ticketStats(byTenant.get(picked.id) ?? []) : null, ticketsError, ticketsLoading, onRetryTickets: refresh, recent: picked && tickets ? recentTickets(byTenant.get(picked.id) ?? [], LATEST_TICKETS) : [] };
 
   return (
     <div className="sa-page flex min-h-0 flex-1 flex-col">
       <TopBar
-        breadcrumb={<FounderBreadcrumb home={false} current={t(`founder.crumb.${FOUNDER_CLIENT_PORTFOLIO_PATH}`, FOUNDER_CRUMBS[FOUNDER_CLIENT_PORTFOLIO_PATH])} />}
         title={t("founder.portfolio.title", "Client Portfolio")}
-        subtitle={t("founder.portfolio.subtitle", "Each client at a glance: agents, support, modules and telephone providers.")}
+        subtitle={t("founder.portfolio.subtitle", "Each client at a glance.")}
         icon={<Building2 size={24} strokeWidth={2.2} className="text-[#1E9E5A]" />}
-        center={<TenantSwitcher items={items} value={pickerValue ?? ALL} onChange={setChoice} loading={tenantsLoading} label={t("founder.portfolio.pickClient", "Choose a client")} />}
-        actions={
-          <BlueButton variant="outline" onClick={refresh} disabled={busy} title={t("founder.portfolio.refreshHint", "Read every client again")}>
-            <RefreshCw size={16} aria-hidden="true" className={busy ? "animate-spin motion-reduce:animate-none" : ""} />
-            {t("founder.portfolio.refresh", "Refresh")}
-          </BlueButton>
+        centerEnd
+        center={
+          <div className="w-full max-w-[520px]">
+            <TenantSwitcher items={items} value={pickerValue ?? ALL} onChange={setChoice} loading={tenantsLoading} label={t("founder.portfolio.pickClient", "Choose a client")} />
+          </div>
         }
       />
       {/* The one scroll box. */}
@@ -204,7 +202,7 @@ export default function FounderClientPortfolioPage() {
                   tickets={tickets ? ticketStats(byTenant.get(tenant.id) ?? []) : null}
                   ticketsError={ticketsError}
                   ticketsLoading={ticketsLoading}
-                  recent={tickets ? recentTickets(byTenant.get(tenant.id) ?? []) : []}
+                  recent={tickets ? recentTickets(byTenant.get(tenant.id) ?? [], LATEST_TICKETS) : []}
                   detail={details[tenant.id]}
                   onRetryDetail={() => retryDetail(tenant.id)}
                   onRetryTickets={refresh}

@@ -106,16 +106,6 @@ test("tickets per month: six months, oldest first, the current month last", () =
   assert.deepStrictEqual(m.monthlyTicketCounts([{ date_created: "not a date" }], now).map((x) => x.count), [0, 0, 0, 0, 0, 0]);
 });
 
-test("trend line: the tallest month touches the top, zeros are flat, and the fill closes under the line", () => {
-  const spark = m.sparkGeometry([0, 2, 4], 300, 100, 10, 10);
-  assert.deepStrictEqual(spark.points.map((p) => [p.x, p.y]), [[10, 90], [150, 50], [290, 10]]);
-  assert.match(spark.line, /^M 10 90 C /);
-  assert.match(spark.area, /L 290 100 L 10 100 Z$/);
-  const flat = m.sparkGeometry([0, 0, 0], 300, 100, 10, 10);
-  assert.ok(flat.points.every((p) => p.y === 90));
-  assert.deepStrictEqual({ ...m.sparkGeometry([], 300, 100) }, { line: "", area: "", points: [] });
-});
-
 test("latest tickets: newest first, at most five, unreadable dates last", () => {
   const rows = [
     { ticket_id: "HH-1", title: "a", status: "open", date_created: "2026-12-01T00:00:00Z" },
@@ -140,13 +130,13 @@ test("telephony totals add up over carriers", () => {
 test("a client is chosen in the header with the shared tenant picker, and only that client's sections show", () => {
   const page = read("app/pages/founder-client-portfolio.tsx");
   assert.match(page, /import \{ TenantSwitcher, tenantItems/);
-  assert.match(page, /center=\{<TenantSwitcher /);
+  assert.match(page, /center=\{\s*(<div[^>]*>\s*)?<TenantSwitcher /);
   assert.ok(page.includes("<ClientDashboard"));
   const sections = read("app/components/founder/client-portfolio-sections.tsx");
   // Four sections, in this order: Agent (with Credit and Usage, TTS and STT inside it), Module Usage, Telephone Provider, Support.
   const order = ["<AgentSection", "<ModulesSection", "<TelephonySection", "<SupportSection"].map((c) => sections.lastIndexOf(c));
   assert.ok(order.every((i) => i > 0) && order.every((v, i) => i === 0 || v > order[i - 1]), "sections are in order");
-  for (const c of ["<CreditBlock", "<TtsBlock", "<SttBlock"]) assert.ok(sections.includes(c), c);
+  for (const c of ["<CreditPanel"]) assert.ok(sections.includes(c), c);
   for (const gone of ["FeedbackSection", "<CreditSection", "<TtsSection", "<SttSection"]) assert.ok(!sections.includes(gone), gone);
   assert.match(page, /sa-scroll/);
   // No totals across all clients, no search box or status buttons, no tabs.

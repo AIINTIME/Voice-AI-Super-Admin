@@ -19,6 +19,8 @@ const PROVIDER_LOGOS: Record<string, string> = {
   "Smallest AI": "smallest-ai",
   Soniox: "soniox",
   "Fish Audio": "fish-audio",
+  // The phone carriers have no logo file yet. When one is added to public/additional-logos, add its line here ("Twilio": "twilio", "Vobiz": "vobiz",
+  // "AVOXI": "avoxi", "Telnyx": "telnyx") and it replaces the letter in the Client Portfolio's Telephone Provider rows.
 };
 
 /** Logos drawn in a light colour that would vanish on the white tile. They sit on a dark tile instead. openrouter.svg is lime (#C8FF00). */
@@ -28,10 +30,10 @@ const DARK_TILE = new Set(["OpenRouter"]);
 const MONOGRAM_COLOURS = ["#1F6F5C", "#3B5BA9", "#8A4FB0", "#B5532B", "#2D7D9A", "#7A6A1E"];
 
 /** A provider with no logo file gets its first letter on a colour that is the same every time for that name. */
-function Monogram({ name }: { name: string }) {
+function Monogram({ name, className }: { name: string; className: string }) {
   const hash = [...name].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) >>> 0, 7);
   return (
-    <svg aria-hidden="true" viewBox="0 0 32 32" className="h-7 w-7">
+    <svg aria-hidden="true" viewBox="0 0 32 32" className={className}>
       <rect width="32" height="32" rx="8" fill={MONOGRAM_COLOURS[hash % MONOGRAM_COLOURS.length]} />
       <text x="16" y="16" textAnchor="middle" dominantBaseline="central" fontSize="16" fontWeight="700" fill="#FFFFFF" fontFamily="inherit">
         {name.trim().charAt(0).toUpperCase()}
@@ -43,11 +45,22 @@ function Monogram({ name }: { name: string }) {
 /** The name is typed by the Super Admin, so "Deepseek" and "DeepSeek" must both find the logo. */
 const LOGOS_BY_LOWER_NAME = new Map(Object.entries(PROVIDER_LOGOS).map(([key, file]) => [key.toLowerCase(), file]));
 
-export function ProviderIcon({ name }: { name: string }) {
-  const logo = LOGOS_BY_LOWER_NAME.get(name.trim().toLowerCase());
-  if (!logo) return <Monogram name={name} />;
+/** The logo file for a name: an exact match first, then a name that starts with a known provider ("Google Gemini" and "Google TTS" take Google's logo). */
+function logoFor(name: string): string | undefined {
+  const lower = name.trim().toLowerCase();
+  const exact = LOGOS_BY_LOWER_NAME.get(lower);
+  if (exact) return exact;
+  for (const [key, file] of LOGOS_BY_LOWER_NAME) if (lower.startsWith(`${key} `)) return file;
+  return undefined;
+}
+
+/** `small` gives the 20 px size used beside a row of text. */
+export function ProviderIcon({ name, small }: { name: string; small?: boolean }) {
+  const size = small ? "h-5 w-5" : "h-7 w-7";
+  const logo = logoFor(name);
+  if (!logo) return <Monogram name={name} className={size} />;
   // The provider's name is printed next to the tile, so the logo itself is decorative (empty alt).
-  return <Image src={`/additional-logos/${logo}.svg`} alt="" width={28} height={28} unoptimized className="h-7 w-7 object-contain" />;
+  return <Image src={`/additional-logos/${logo}.svg`} alt="" width={small ? 20 : 28} height={small ? 20 : 28} unoptimized className={cn(size, "object-contain")} />;
 }
 
 /** Provider logo tile. Fades when none of its models is on. `large` gives the bigger tile used on the Tokens page. */
@@ -58,6 +71,15 @@ export function ProviderMark({ name, faded, large }: { name: string; faded?: boo
       className={cn("flex shrink-0 items-center justify-center border transition-opacity", DARK_TILE.has(name) ? "border-ink/80 bg-ink" : "border-white bg-white", large ? "h-11 w-11 rounded-2xl shadow-[0_5px_14px_rgba(19,43,32,0.08)]" : "h-10 w-10 rounded-xl shadow-[0_3px_10px_rgba(19,43,32,0.06)]", faded && "opacity-50")}
     >
       <ProviderIcon name={name} />
+    </span>
+  );
+}
+
+/** A small logo tile (28 px) for a row of text, such as a provider's line in a credit list. A name with no logo file yet shows its first letter. */
+export function ProviderBadge({ name }: { name: string }) {
+  return (
+    <span aria-hidden="true" className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border shadow-[0_2px_6px_rgba(19,43,32,0.05)]", DARK_TILE.has(name) ? "border-ink/80 bg-ink" : "border-[#E3EFE8] bg-white")}>
+      <ProviderIcon name={name} small />
     </span>
   );
 }
