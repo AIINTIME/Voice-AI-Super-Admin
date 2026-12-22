@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Activity, Blocks, Bot, Briefcase, Building2, ChartNoAxesColumn, ChevronsLeft, ChevronsRight, Coins, Headset, LayoutDashboard, Phone, PhoneCall, ScrollText, SlidersHorizontal, User } from "lucide-react";
-import { FOUNDER_CLIENT_PORTFOLIO_PATH, FOUNDER_REVENUE_PATH, getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_AUDIT_LOGS_PATH, SUPER_ADMIN_MODULES_PATH, SUPER_ADMIN_PATH, SUPER_ADMIN_PROFILE_PATH, SUPER_ADMIN_SETTINGS_PATH, SUPER_ADMIN_SUPPORT_TICKETS_PATH, SUPER_ADMIN_TELEPHONY_PATH, SUPER_ADMIN_TENANT_ACTIVITY_PATH, SUPER_ADMIN_TENANT_TELEPHONY_PATH, SUPER_ADMIN_TOKENS_PATH } from "@/app/common/lib/routes";
+import { Activity, Blocks, Bot, Briefcase, Building2, ChartNoAxesColumn, ChevronsLeft, ChevronsRight, Coins, Headset, LayoutDashboard, LayoutGrid, Phone, PhoneCall, ScrollText, SlidersHorizontal, User } from "lucide-react";
+import { FOUNDER_CLIENT_PORTFOLIO_PATH, FOUNDER_OVERVIEW_PATH, FOUNDER_REVENUE_PATH, getSuperAdminPathname, SUPER_ADMIN_AGENT_STUDIO_PATH, SUPER_ADMIN_AUDIT_LOGS_PATH, SUPER_ADMIN_MODULES_PATH, SUPER_ADMIN_PATH, SUPER_ADMIN_PROFILE_PATH, SUPER_ADMIN_SETTINGS_PATH, SUPER_ADMIN_SUPPORT_TICKETS_PATH, SUPER_ADMIN_TELEPHONY_PATH, SUPER_ADMIN_TENANT_ACTIVITY_PATH, SUPER_ADMIN_TENANT_TELEPHONY_PATH, SUPER_ADMIN_TOKENS_PATH } from "@/app/common/lib/routes";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import { useSidebarCollapseRequested } from "@/app/components/dashboard/sidebar-collapse";
 import { cn } from "@/app/common/lib/utils";
@@ -54,6 +54,7 @@ export function SuperAdminSidebar() {
     {
       title: t("sidebar.section.founder", "Founders Section"),
       items: [
+        { label: t("sidebar.nav.founderOverview", "Founder Overview"), href: FOUNDER_OVERVIEW_PATH, icon: LayoutGrid },
         { label: t("sidebar.nav.revenueUsage", "Revenue & Usage"), href: FOUNDER_REVENUE_PATH, icon: ChartNoAxesColumn },
         { label: t("sidebar.nav.clientPortfolio", "Client Portfolio"), href: FOUNDER_CLIENT_PORTFOLIO_PATH, icon: Briefcase },
       ],
@@ -85,8 +86,8 @@ export function SuperAdminSidebar() {
       ],
     },
   ];
-  // The Dashboard link is exact; Agent Config keeps itself highlighted on any page below it.
-  const isActive = (href: string) => (href === SUPER_ADMIN_PATH ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
+  // The Dashboard and Founder Overview links are exact (the other Founder pages sit below the Overview's path); Agent Config keeps itself highlighted on any page below it.
+  const isActive = (href: string) => (href === SUPER_ADMIN_PATH || href === FOUNDER_OVERVIEW_PATH ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
 
   return (
     <>

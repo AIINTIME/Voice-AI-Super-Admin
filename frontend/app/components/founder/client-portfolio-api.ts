@@ -30,7 +30,7 @@ export interface ClientDetail {
   telephony: Part<TenantTelephony>;
 }
 
-const settle = async <T>(call: Promise<T>, fallback: string): Promise<Part<T>> => {
+export const settle = async <T>(call: Promise<T>, fallback: string): Promise<Part<T>> => {
   try {
     return { ok: true, data: await call };
   } catch (e) {
