@@ -1,0 +1,18 @@
+title = "Voice AI Super Admin gitleaks config"
+
+[extend]
+useDefault = true
+
+# Finding 99109554837c03e83432c325be1dae12c29c86c3:backend/tests/conftest.py:generic-api-key:283 (CI run 51308785955).
+# The flagged value is TEST_PII_KEY, a deterministic base64 encoding of bytes(range(100, 132)) used only to monkeypatch
+# pii_encryption_master_key in pytest fixtures. It is not a real credential, but its entropy trips the generic-api-key rule.
+[[allowlists]]
+description = "Deterministic non-secret test fixture key in backend/tests/conftest.py"
+condition = "AND"
+paths = [
+  '''^backend/tests/conftest\.py$''',
+]
+regexTarget = "line"
+regexes = [
+  '''pii_encryption_master_key=TEST_PII_KEY''',
+]
