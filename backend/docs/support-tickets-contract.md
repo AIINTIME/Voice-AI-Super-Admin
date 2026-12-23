@@ -25,8 +25,13 @@ The admin app's database user has no right on it. One row per ticket, made when 
    mismatch (foreign key on `ticket_id, tenant_id`).
 3. Never delete a ticket. Set `deleted_at`. The Super Admin and the lists skip a ticket that has it. Database users get no DELETE right
    on these tables (see `docs/db-grants.sql`).
-4. Store each file in S3 under `<tenant_id>_attachments/` and save the full key in `storage_key`. The Super Admin links a file only when
-   the key starts with that folder. [TO CONFIRM] this layout with the admin app team.
+4. Store each file in S3 under `voiceai-ticket-attachments/<tenant_id>/images/` (images) or `voiceai-ticket-attachments/<tenant_id>/files/`
+   (doc, xlsx and other files) and save the full key in `storage_key`. Name: `<ticket display id>_image<n>.<ext>` or `_file<n>.<ext>`
+   (example `HH-0004_image1.jpeg`). The number is one sequence per ticket and category. Take `SELECT ... FOR UPDATE` on the
+   `support_tickets` row before picking it. The `<tenant_id>` in the key must equal the attachment row's own `tenant_id`.
+   The Super Admin links a file only when both hold. It does not trust the key alone.
+   The key no longer carries the original name. The name to show or download is the `filename` column. Write it on every row.
+   The old key `<tenant_id>_attachments/...` is not accepted. A file with such a key is listed without a link.
 5. Show a tenant only comments where `sender_type` is `tenant` or `support` and `is_internal_note` is false. Remarks are not in these
    tables and cannot leak from them.
 6. Do not add other values to `status` or `priority` without telling the Super Admin team. The Super Admin sets:
@@ -42,7 +47,9 @@ The admin app's database user has no right on it. One row per ticket, made when 
 - Status or priority change: updates `support_tickets`, inserts an event (`status_changed`, `priority_changed`) with `actor_type =
   'support'`. `resolved_at` is set when the status becomes `resolved` or `closed` and cleared when the ticket is reopened.
 - Remark: appended to `sa_support_tickets.remarks`.
-- Files: a link that works for 15 minutes, made from `storage_key`.
+- Files: a link that works for 15 minutes, made from `storage_key` exactly as stored. The download name comes from `filename`.
+  The Super Admin only reads files. It needs `s3:GetObject` on `voiceai-ticket-attachments/*`.
+  Tenant folders (`images/`, `files/`) are created by the admin side, not by the Super Admin.
 - Every change is written to the audit log (never the message text or an S3 key).
 - The tenant's own internal notes (`is_internal_note`) are not shown to the Super Admin.
 

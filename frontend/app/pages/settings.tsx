@@ -14,22 +14,25 @@ import { TtsSettingsTab } from "@/app/components/settings/tts-settings-tab";
 
 const SETTINGS_TABS_ID = "settings";
 
+/** Every tab this page shows. Telephony is not here: it has its own page (app/pages/telephony.tsx) under Platform Settings. */
+type PageTab = SettingsKind;
+
 /**
- * Super Admin > Settings. Platform wide settings, one tab each: LLMs, STT (speech to text) and TTS (text to speech). All three
- * work the same way: providers with an API key and models, each model with its own URL.
+ * Super Admin > AI Service Console. Platform wide settings: LLMs, STT (speech to text) and TTS (text to speech). They share
+ * one screen shape: providers with an API key and models, each model with its own URL. Phone carriers are on the Telephony page.
  *
- * All three tabs are live. STT and TTS each work as Provider > Provider version > Models, with one API key per provider.
+ * All tabs are live.
  */
 export default function SettingsPage() {
   const t = useT();
-  const [tab, setTab] = useState<SettingsKind>("llm");
+  const [tab, setTab] = useState<PageTab>("llm");
   /** The Add form of the open tab. The Add button is in the header, so it lives here. */
   const [adding, setAdding] = useState(false);
-  const pickTab = (next: SettingsKind) => {
+  const pickTab = (next: PageTab) => {
     setAdding(false);
     setTab(next);
   };
-  const tabs: PillTab<SettingsKind>[] = [
+  const tabs: PillTab<PageTab>[] = [
     { key: "llm", label: t("superAdmin.settings.tabs.llms", KIND_COPY.llm.tab), icon: Cpu },
     { key: "stt", label: t("superAdmin.settings.tabs.stt", KIND_COPY.stt.tab), icon: Mic },
     { key: "tts", label: t("superAdmin.settings.tabs.tts", KIND_COPY.tts.tab), icon: AudioLines },

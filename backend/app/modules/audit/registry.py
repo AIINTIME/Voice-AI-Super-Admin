@@ -28,6 +28,7 @@ _FIXED = {
     "password_emailed": "emailed a new password to the admin of {tenant}",
     "password_email_failed": "could not email a new password to the admin of {tenant}",
     "status_changed": "changed the status of {tenant}",
+    "data_retention_changed": "changed the data retention of {tenant}",
     "page_enabled": "switched a module on for {tenant}",
     "page_disabled": "switched a module off for {tenant}",
     "access_level_changed": "changed an access level for {tenant}",
@@ -102,6 +103,16 @@ _OWN = {
     "ticket_priority_changed": "changed the priority of support ticket",
     "ticket_chat_sent": "sent a chat message on support ticket",
     "ticket_remark_added": "added a remark to support ticket",
+    # Telephony carrier credentials (platform-wide, not per-tenant)
+    "telephony_provider_created": "added a telephony carrier",
+    "telephony_provider_updated": "edited a telephony carrier",
+    "telephony_provider_enabled": "switched a telephony carrier on in Settings",
+    "telephony_provider_disabled": "switched a telephony carrier off in Settings",
+    "telephony_provider_deleted": "deleted a telephony carrier",
+    "telephony_cred_set": "saved the credentials of a telephony carrier",
+    "telephony_cred_removed": "removed the credentials of a telephony carrier",
+    "telephony_cred_viewed": "viewed the credentials of a telephony carrier",
+    "telephony_alloc_changed": "changed the concurrent calls of {tenant} on a telephony carrier",
     # tokens, credits and minutes
     "llm_palloc_limit": "set the token total of the LLM provider for {tenant}",
     "llm_balance_updated": "set the token limit of the LLM provider",
@@ -126,7 +137,7 @@ def _build() -> dict[str, str]:
 LABELS = _build()
 
 # Actions where the row's old and new value read as "from X to Y".
-_FROM_TO = ("_palloc_limit", "_palloc_unit", "_balance_updated", "kb_alloc_limits", "agent_alloc_limits", "ticket_status_changed", "ticket_priority_changed")
+_FROM_TO = ("_palloc_limit", "_palloc_unit", "_balance_updated", "kb_alloc_limits", "agent_alloc_limits", "data_retention_changed", "telephony_alloc_changed", "ticket_status_changed", "ticket_priority_changed")
 
 
 def label_of(action: str) -> str:

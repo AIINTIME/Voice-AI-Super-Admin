@@ -60,6 +60,20 @@ LATER_MIGRATIONS = [
     # Needs the pages and sub_pages stand-ins in PRE_STATE (it seeds items under 'agent_studio.agents').
     VERSIONS / "y9f5b1d3e607_sa_access_items_and_caps.py",
     VERSIONS / "z0a6c2e4f718_sa_access_items_agent_studio.py",
+    # Agent Config: versions up to 100, defaults 50 and 50. Needs the t5b1d7f9a263 table above.
+    VERSIONS / "g7b3d9e1c580_sa_tenant_agent_config_limits_100.py",
+    # Data retention: the table, the audit action and the category function. Needs sa_audit_category() from p8b3d5f7a621.
+    VERSIONS / "i9d5f1a3e702_sa_tenant_data_retention.py",
+    # Data retention: 1 day is allowed as the lowest value.
+    VERSIONS / "j0e6a2b4c813_sa_tenant_data_retention_one_day.py",
+    # Telephony providers (Twilio, Vobiz, AVOXI, Telnyx): one row per carrier, off, no credentials, plus the 7 new audit actions.
+    VERSIONS / "n2b6d4f8a913_sa_telephony_providers.py",
+    # Telephony: concurrent_calls on every carrier, default 3. Needs the table above.
+    VERSIONS / "l2c8e4a0f957_sa_telephony_concurrent_calls.py",
+    # Telephony: the audit action telephony_cred_viewed (the form shows saved values).
+    VERSIONS / "m3d9f5b1c068_sa_telephony_cred_viewed_audit.py",
+    # Tenant Telephony: sa_tenant_concurrent_calls and the audit action telephony_alloc_changed.
+    VERSIONS / "q5e9a7c3b246_sa_tenant_concurrent_calls.py",
 ]
 STT_SEED = ("openai", "google", "deepgram", "cartesia", "elevenlabs", "inworld", "smallest_ai", "soniox", "sarvam")
 STT_SEED_NAMES = (
@@ -71,6 +85,7 @@ STT_SEED_NAME_OF = dict(STT_SEED_NAMES)
 # TTS is seeded with the same nine provider names.
 TTS_SEED_NAMES = STT_SEED_NAMES
 TTS_SEED_NAME_OF = STT_SEED_NAME_OF
+TELEPHONY_SEED = (("twilio", "Twilio", 10), ("vobiz", "Vobiz", 20), ("avoxi", "AVOXI", 30), ("telnyx", "Telnyx", 40))
 ACTOR = "super@example.com"
 # The balance every test provider starts with, so a test about something else is not stopped by the "balance is needed" rule.
 DEFAULT_BALANCE = {"unit": "credits", "value": "100", "amount_paid": "10", "currency": "USD"}
@@ -79,6 +94,8 @@ DEFAULT_URL = "https://api.example.com/v1"
 POOL = 10**15
 TEST_KEY = base64.b64encode(bytes(range(32))).decode()
 # A different key for personal data (support ticket chat and file keys), in the URL-safe spelling the real key uses.
+# A different key from TEST_KEY on purpose: telephony credentials must not open with the LLM key.
+TEST_TELEPHONY_KEY = base64.b64encode(bytes(range(50, 82))).decode()
 TEST_PII_KEY = base64.urlsafe_b64encode(bytes(range(100, 132))).decode()
 
 # What exists before the migration: the SaaS tenants table and sa_audit_log as the previous revision left it. The admin app's ticket tables
@@ -121,6 +138,15 @@ CREATE TABLE sa_audit_log (
     tenant_id varchar(36) NOT NULL, old_value varchar(64), new_value varchar(64), created_at bigint NOT NULL, snapshot jsonb,
     CONSTRAINT ck_sa_audit_log_action CHECK (action IN ('password_generated','password_regenerated','status_changed',
         'page_enabled','page_disabled','password_emailed','password_email_failed'))
+);
+-- Owned by the tenant app (app/models/phone_number.py there) - app/modules/phone_numbers/ here only ever reads it.
+-- Stands in for its shape after every real migration up to p4d8f6b2a135, columns this app's own code touches only.
+CREATE TABLE phone_numbers (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE RESTRICT,
+    number text NOT NULL UNIQUE, label text, enabled boolean NOT NULL DEFAULT true, deleted_at timestamptz,
+    provider varchar(20), provider_id uuid, provider_ref text, purchased_at timestamptz,
+    purchase_monthly_fee numeric(10, 2), purchase_currency varchar(3),
+    created_at timestamptz NOT NULL DEFAULT now()
 );
 """
 
@@ -234,6 +260,15 @@ def clean(engine):
                 "ON CONFLICT (provider_code) DO UPDATE SET display_name = EXCLUDED.display_name, sort_order = EXCLUDED.sort_order"
             )
         )
+        # The four fixed carriers are made again, off, with no credential and in their original order. A test may have
+        # renamed, disabled-with-creds or hard-deleted one, so all of them are replaced.
+        connection.execute(text("DELETE FROM sa_telephony_providers"))
+        connection.execute(
+            text(
+                "INSERT INTO sa_telephony_providers (provider_key, display_name, sort_order, is_active) VALUES "
+                + ",".join(f"('{key}','{name}',{order},false)" for key, name, order in TELEPHONY_SEED)
+            )
+        )
 
 
 @pytest.fixture(autouse=True)
@@ -255,7 +290,11 @@ def master_key(monkeypatch):
     from app.core import crypto
 
     monkeypatch.setattr(
-        crypto, "settings", dataclasses.replace(crypto.settings, llm_key_encryption_key=TEST_KEY, pii_encryption_master_key=TEST_PII_KEY)
+        crypto,
+        "settings",
+        dataclasses.replace(
+            crypto.settings, llm_key_encryption_key=TEST_KEY, pii_encryption_master_key=TEST_PII_KEY, telephony_encryption_key=TEST_TELEPHONY_KEY
+        ),
     )
 
 
@@ -552,3 +591,57 @@ def tts_usable(s, tenant, model_id) -> bool:
 
     with Session(s.engine) as db:
         return access.is_tts_model_allowed(db, uuid.UUID(str(tenant)), uuid.UUID(str(model_id)))
+
+
+# ------------------------------------------------------------- telephony helpers
+# One secret string, reused for whichever field a test cares about, so assert_no_secret-style checks have one thing to grep for.
+TELEPHONY_SECRET = "tok-telephony-SECRETVALUE-123456"
+# Every field a carrier needs to become ready, keyed by provider_key (see schemas.PROVIDER_FIELD_SPECS).
+TELEPHONY_READY_FIELDS = {
+    "twilio": {"account_sid": "AC1234567890", "auth_token": TELEPHONY_SECRET},
+    "vobiz": {"auth_id": "MA_X", "auth_token": TELEPHONY_SECRET},
+    "avoxi": {"api_token": TELEPHONY_SECRET, "contact_name": "Ops Team"},
+    "telnyx": {"api_key": TELEPHONY_SECRET},
+}
+
+
+@pytest.fixture()
+def telephony(engine, app_client):
+    """Builders for the telephony provider registry: four fixed carriers, no per-tenant allocation, no provider is ever called."""
+
+    class Telephony:
+        pass
+
+    t = Telephony()
+    t.engine, t.client, t.SECRET = engine, app_client, TELEPHONY_SECRET
+
+    def pid(key):
+        with engine.connect() as connection:
+            return connection.execute(text("SELECT id FROM sa_telephony_providers WHERE provider_key = :k"), {"k": key}).scalar()
+
+    def provider_state(key):
+        with engine.connect() as connection:
+            return dict(connection.execute(text("SELECT * FROM sa_telephony_providers WHERE provider_key = :k"), {"k": key}).mappings().one())
+
+    def set_credentials(key, fields=None, credential_label=None, **extra):
+        body = {"fields": fields if fields is not None else TELEPHONY_READY_FIELDS[key], **extra}
+        if credential_label is not None:
+            body["credential_label"] = credential_label
+        return app_client.put(f"/api/telephony/providers/{pid(key)}/credentials", json=body)
+
+    def remove_credentials(key):
+        return app_client.delete(f"/api/telephony/providers/{pid(key)}/credentials")
+
+    def set_status(key, is_active):
+        return app_client.patch(f"/api/telephony/providers/{pid(key)}/status", json={"is_active": is_active})
+
+    def ready(key):
+        """Every required field saved, so the carrier is on. Returns its id."""
+        response = set_credentials(key)
+        assert response.status_code == 200, response.text
+        return pid(key)
+
+    t.pid, t.provider_state, t.set_credentials, t.remove_credentials, t.set_status, t.ready = (
+        pid, provider_state, set_credentials, remove_credentials, set_status, ready
+    )
+    return t

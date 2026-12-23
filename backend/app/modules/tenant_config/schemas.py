@@ -6,8 +6,8 @@ from app.modules.tenants.schemas import TenantStatus
 
 # The rules of the Agent Config limits. The database checks hold the same numbers (migration t5b1d7f9a263).
 # The screen reads them from the GET answer, so the numbers are written here only.
-AGENTS_MIN, AGENTS_MAX, AGENTS_DEFAULT = 1, 100, 10
-VERSIONS_MIN, VERSIONS_MAX, VERSIONS_DEFAULT = 1, 50, 5
+AGENTS_MIN, AGENTS_MAX, AGENTS_DEFAULT = 1, 100, 50
+VERSIONS_MIN, VERSIONS_MAX, VERSIONS_DEFAULT = 1, 100, 50
 
 
 class LimitRule(BaseModel):
@@ -24,8 +24,8 @@ class AgentLimits(BaseModel):
 
 def limits() -> AgentLimits:
     return AgentLimits(
-        agents=LimitRule(min=AGENTS_MIN, max=AGENTS_MAX, default=AGENTS_DEFAULT, presets=[5, 10, 25, 50]),
-        versions=LimitRule(min=VERSIONS_MIN, max=VERSIONS_MAX, default=VERSIONS_DEFAULT, presets=[3, 5, 10, 20]),
+        agents=LimitRule(min=AGENTS_MIN, max=AGENTS_MAX, default=AGENTS_DEFAULT, presets=[5, 10, 25, 50, 100]),
+        versions=LimitRule(min=VERSIONS_MIN, max=VERSIONS_MAX, default=VERSIONS_DEFAULT, presets=[3, 5, 10, 20, 50, 100]),
     )
 
 
