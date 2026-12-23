@@ -2,6 +2,7 @@ import type { AuditPage, AuditRow } from "@/app/components/audit/audit-api";
 import { settle, type Part } from "@/app/components/founder/client-portfolio-api";
 import { AUDIT_WINDOW_DAYS, utcDayAgo } from "@/app/components/founder/overview-model";
 import { listPhoneNumbers, type PhoneNumberRow } from "@/app/components/phone-numbers/phone-numbers-api";
+import { getTenantLlmLimits, type LlmProviderLimit } from "@/app/components/agent-studio/llm-api";
 import { listLlmProviders, type LlmProvider } from "@/app/components/settings/llm-providers-api";
 import { listSttProviders, listTenantSttProviders, type SttProvider, type SttTenantProvider } from "@/app/components/settings/stt-api";
 import { listTelephonyProviders, type TelephonyProvider } from "@/app/components/settings/telephony-api";
@@ -16,11 +17,11 @@ import { listTenants, request, type Tenant } from "@/app/components/tenants/tena
  *   GET /llm/providers, /stt/providers, /tts/providers, /telephony/providers
  *   GET /phone-numbers                        every tenant's numbers
  *   GET /audit-logs?date_from=...             the last 7 days: newest rows and the total, then the failed and the refused totals
- *   GET /tenants/{id}/stt-providers and /tts-providers
+ *   GET /tenants/{id}/stt-providers, /tts-providers and /llm-limits
  *                                             the speech pools. The pool figures (account, handed out) are platform wide and the same for
  *                                             every tenant, so one tenant is asked, never all of them.
- * Twelve calls, all started together. Each answers on its own, so one failure shows an error in its own section only.
- * It reads no billing, call or usage data: the platform holds none yet (see the Coverage section of the page).
+ * Thirteen calls, all started together. Each answers on its own, so one failure shows an error in its own section only.
+ * It reads no billing, call or usage data: the platform holds none yet.
  */
 
 export type { Part };
@@ -52,9 +53,11 @@ export interface OverviewData {
   audit: Part<AuditWindow> | null;
   sttPool: Part<SttTenantProvider[]> | null;
   ttsPool: Part<TtsTenantProvider[]> | null;
+  /** The LLM token limits and what is handed out, read through one tenant. The totals cover every tenant. */
+  llmPool: Part<LlmProviderLimit[]> | null;
 }
 
-export const EMPTY_OVERVIEW: OverviewData = { tenants: null, tickets: null, llm: null, stt: null, tts: null, telephony: null, numbers: null, audit: null, sttPool: null, ttsPool: null };
+export const EMPTY_OVERVIEW: OverviewData = { tenants: null, tickets: null, llm: null, stt: null, tts: null, telephony: null, numbers: null, audit: null, sttPool: null, ttsPool: null, llmPool: null };
 
 /** The tenant whose pool view is read: the first active one, else the first. Any tenant gives the same pool figures. */
 export const poolTenantId = (tenants: readonly Pick<Tenant, "id" | "status">[]): string | null => (tenants.find((t) => t.status === "active") ?? tenants[0])?.id ?? null;
@@ -106,5 +109,6 @@ export function loadOverview(put: Setter, now: Date): Promise<unknown> {
     loadAuditWindow(now).then((v) => put("audit", v)),
     pool(listTenantSttProviders, "Could not load the STT pools.").then((v) => put("sttPool", v)),
     pool(listTenantTtsProviders, "Could not load the TTS pools.").then((v) => put("ttsPool", v)),
+    pool((id) => getTenantLlmLimits(id).then((r) => r.providers), "Could not load the LLM limits.").then((v) => put("llmPool", v)),
   ]);
 }

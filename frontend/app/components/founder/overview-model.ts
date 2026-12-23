@@ -72,6 +72,10 @@ export interface TenantSummary {
   funnel: { registered: number; verified: number; active: number; withLogin: number };
   /** The five newest tenants. */
   newest: { id: string; name: string; status: TenantDbStatus; created_at: string | null }[];
+  /** Up to five tenants on verification, the longest wait first. Days is null when no date is held. */
+  waiting: { id: string; name: string; days: number | null }[];
+  /** Up to five active tenants whose admin has no login password yet. */
+  noLogin: { id: string; name: string }[];
 }
 
 export function summarizeTenants(tenants: readonly TenantLike[], now: Date): TenantSummary {
@@ -113,6 +117,12 @@ export function summarizeTenants(tenants: readonly TenantLike[], now: Date): Ten
     // Verified means no longer waiting on verification (active or later switched off). With login means active and able to sign in.
     funnel: { registered: tenants.length, verified: tenants.length - by.onboarding, active: by.active, withLogin: by.active - accessNotSet },
     newest,
+    waiting: tenants
+      .filter((t) => t.status === "onboarding")
+      .map((t) => ({ id: t.id, name: t.name, days: daysSince(t.created_at, now) }))
+      .sort((a, b) => (b.days ?? -1) - (a.days ?? -1) || a.name.localeCompare(b.name))
+      .slice(0, 5),
+    noLogin: tenants.filter((t) => t.status === "active" && !t.has_password).slice(0, 5).map((t) => ({ id: t.id, name: t.name })),
   };
 }
 
@@ -130,6 +140,15 @@ export interface TicketLike {
   date_created: string;
 }
 
+export interface TicketBrief {
+  ticket_id: string;
+  title: string;
+  tenant_name: string;
+  priority: string;
+  status: string;
+  ageDays: number | null;
+}
+
 export interface TicketSummary {
   stats: TicketStats;
   /** Not resolved and not closed: work is with us or with the tenant. */
@@ -145,7 +164,11 @@ export interface TicketSummary {
   /** Tenants with the most open tickets, at most five. */
   topOpen: { id: string; name: string; open: number; raised: number }[];
   /** The open tickets that need a person first: urgent, then high, then the oldest. At most four. */
-  urgentList: { ticket_id: string; title: string; tenant_name: string; priority: string; status: string; ageDays: number | null }[];
+  urgentList: TicketBrief[];
+  /** The five open tickets raised most recently. */
+  latestOpen: TicketBrief[];
+  /** Up to five open tickets of urgent or high priority, urgent first, then the longest open. */
+  highOpen: TicketBrief[];
   /** True when the list reached the server's limit, so older tickets may be missing and counts can be low. */
   capped: boolean;
 }
@@ -175,10 +198,11 @@ export function summarizeTickets(rows: readonly TicketLike[], now: Date): Ticket
       ages[age <= 2 ? "d2" : age <= 7 ? "d7" : age <= 14 ? "d14" : "older"] += 1;
     }
   }
-  const urgentList = [...openRows]
-    .sort((a, b) => (PRIORITY_RANK[a.priority] ?? 9) - (PRIORITY_RANK[b.priority] ?? 9) || new Date(a.date_created).getTime() - new Date(b.date_created).getTime())
-    .slice(0, 4)
-    .map((r) => ({ ticket_id: r.ticket_id, title: r.title, tenant_name: r.tenant_name, priority: r.priority, status: r.status, ageDays: daysSince(r.date_created, now) }));
+  const brief = (r: TicketLike): TicketBrief => ({ ticket_id: r.ticket_id, title: r.title, tenant_name: r.tenant_name, priority: r.priority, status: r.status, ageDays: daysSince(r.date_created, now) });
+  const byPriorityThenOldest = (a: TicketLike, b: TicketLike) => (PRIORITY_RANK[a.priority] ?? 9) - (PRIORITY_RANK[b.priority] ?? 9) || new Date(a.date_created).getTime() - new Date(b.date_created).getTime();
+  const urgentList = [...openRows].sort(byPriorityThenOldest).slice(0, 4).map(brief);
+  const highOpen = openRows.filter((r) => r.priority === "urgent" || r.priority === "high").sort(byPriorityThenOldest).slice(0, 5).map(brief);
+  const latestOpen = [...openRows].sort((a, b) => new Date(b.date_created).getTime() - new Date(a.date_created).getTime()).slice(0, 5).map(brief);
   const topOpen = [...perTenant.values()]
     .filter((t) => t.open > 0)
     .sort((a, b) => b.open - a.open || b.raised - a.raised || a.name.localeCompare(b.name))
@@ -198,6 +222,8 @@ export function summarizeTickets(rows: readonly TicketLike[], now: Date): Ticket
     ],
     topOpen,
     urgentList,
+    latestOpen,
+    highOpen,
     capped: rows.length >= TICKET_LIST_LIMIT,
   };
 }
@@ -420,7 +446,7 @@ export function buildAttention(input: AttentionInput): AttentionItem[] {
   const tk = input.tickets;
   if (tk) {
     if (tk.openByPriority.urgent > 0) add({ id: "tickets-urgent", kind: "urgentTickets", area: "support", severity: "high", count: tk.openByPriority.urgent });
-    if (tk.openByPriority.high > 0) add({ id: "tickets-high", kind: "highTickets", area: "support", severity: "medium", count: tk.openByPriority.high });
+    if (tk.openByPriority.high > 0) add({ id: "tickets-high", kind: "highTickets", area: "support", severity: "high", count: tk.openByPriority.high });
     if (tk.stale > 0) add({ id: "tickets-stale", kind: "staleTickets", area: "support", severity: "medium", count: tk.stale, extra: STALE_TICKET_DAYS });
   }
 
@@ -455,6 +481,11 @@ export function buildAttention(input: AttentionInput): AttentionItem[] {
 
   // A stable sort: equal severities keep the order above, which lists support, clients, AI, telephony and audit.
   return out.map((item, i) => ({ item, i })).sort((a, b) => SEVERITY_RANK[a.item.severity] - SEVERITY_RANK[b.item.severity] || a.i - b.i).map((x) => x.item);
+}
+
+/** The items that need action now: the urgent and high priority ones. Everything of medium or low weight is left out. */
+export function immediateAttention(items: readonly AttentionItem[]): AttentionItem[] {
+  return items.filter((i) => i.severity === "high");
 }
 
 /** The UTC day `days` ago as yyyy-mm-dd, the form the audit API takes. */
@@ -496,4 +527,153 @@ export function attentionTally(items: readonly AttentionItem[]): AttentionTally 
     out.byArea[i.area][i.severity] += 1;
   }
   return out;
+}
+
+// ---- recharge and connection of the AI providers -----------------------------------------------------------------
+export type AiKind = "LLM" | "STT" | "TTS";
+
+/** What the three provider lists return, as far as this page needs. LLM has a key check and a credit status; STT and TTS have a balance the Super Admin typed. */
+export interface RechargeProvider {
+  display_name: string;
+  is_active: boolean;
+  has_credential: boolean;
+  /** LLM only. */
+  key_status?: string;
+  last_validated_at?: string | null;
+  credit_available_status?: string;
+  credit_status_checked_at?: string | null;
+  /** LLM only: the provider's token limit, set in Settings. */
+  token_limit?: number | null;
+  /** STT and TTS only. */
+  balance_unit?: string | null;
+  balance_value?: string | null;
+  amount_paid?: string | null;
+  amount_currency?: string | null;
+  balance_updated_at?: string | null;
+}
+
+/** One line of a tenant's pool call. given_total is what every tenant holds together, so the one tenant read stands for the whole platform. */
+export interface RechargePoolRow {
+  provider_name: string;
+  given_total: string | number;
+}
+
+/** How soon a provider needs more balance. Now: used up or the last check said the credit is gone. Low: nearly all handed out. NoBalance: none recorded, so nothing can be handed out. */
+export type RechargeNeed = "now" | "low" | "noBalance" | "ok";
+export type RechargeReason = "creditExhausted" | "fullyHandedOut" | "nearlyFull" | "noBalance" | null;
+/** Connected: the key was checked and works (LLM only). Failed: the key was rejected. NotChecked: stored, never checked (LLM). KeyStored: stored, and nothing says whether it works (STT, TTS). NoKey: none stored. */
+export type Connection = "connected" | "failed" | "notChecked" | "keyStored" | "noKey";
+
+export interface RechargeRow {
+  kind: AiKind;
+  name: string;
+  need: RechargeNeed;
+  reason: RechargeReason;
+  connection: Connection;
+  /** When the key was last checked (LLM). */
+  checkedAt: string | null;
+  /** The credit check of an LLM provider. */
+  credit: string | null;
+  creditCheckedAt: string | null;
+  unit: string;
+  /** The balance recorded for the provider: tokens for LLM, the typed balance for STT and TTS. Null when none is recorded. */
+  balance: number | null;
+  /** Handed out to tenants. Null when the pool could not be read. */
+  given: number | null;
+  left: number | null;
+  givenPct: number | null;
+  paid: number | null;
+  currency: string | null;
+  updatedAt: string | null;
+}
+
+export interface RechargeSummary {
+  /** Providers that are switched on, most urgent first. */
+  rows: RechargeRow[];
+  counts: { now: number; low: number; noBalance: number; connected: number; failed: number; notChecked: number };
+  /** Switched on providers that are not connected: key rejected or no key stored. */
+  problems: RechargeRow[];
+  /** Kinds whose list could not be read. */
+  unavailable: AiKind[];
+}
+
+/** The key that matches one provider across LLM, STT and TTS: the same company has the same name in each list, apart from case and spacing. */
+export function providerKey(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+const NEED_RANK: Record<RechargeNeed, number> = { now: 0, low: 1, noBalance: 2, ok: 3 };
+
+export function buildRecharge(input: {
+  lists: Record<AiKind, readonly RechargeProvider[] | null>;
+  pools: Record<AiKind, readonly RechargePoolRow[] | null>;
+}): RechargeSummary {
+  const rows: RechargeRow[] = [];
+  const unavailable: AiKind[] = [];
+  for (const kind of ["LLM", "STT", "TTS"] as AiKind[]) {
+    const list = input.lists[kind];
+    if (!list) {
+      unavailable.push(kind);
+      continue;
+    }
+    const pool = input.pools[kind];
+    const givenBy = new Map((pool ?? []).map((p) => [p.provider_name, toNumber(p.given_total) ?? 0]));
+    for (const p of list) {
+      if (!p.is_active) continue;
+      const balanceRaw = kind === "LLM" ? (p.token_limit ?? null) : toNumber(p.balance_value ?? null);
+      const balance = balanceRaw !== null && balanceRaw > 0 ? balanceRaw : null;
+      // A pool that was read but has no line for the provider means nothing is handed out. A pool that could not be read means we do not know.
+      const given = pool ? (givenBy.get(p.display_name) ?? 0) : null;
+      const left = balance !== null && given !== null ? Math.max(0, balance - given) : null;
+      const givenPct = balance !== null && given !== null ? Math.min(100, pct(given, balance)) : null;
+      const exhausted = kind === "LLM" && p.credit_available_status === "exhausted";
+      let need: RechargeNeed = "ok";
+      let reason: RechargeReason = null;
+      if (exhausted) [need, reason] = ["now", "creditExhausted"];
+      else if (balance === null) [need, reason] = ["noBalance", "noBalance"];
+      else if (givenPct !== null && givenPct >= 100) [need, reason] = ["now", "fullyHandedOut"];
+      else if (givenPct !== null && givenPct >= POOL_WARN_PCT) [need, reason] = ["low", "nearlyFull"];
+      const connection: Connection = !p.has_credential
+        ? "noKey"
+        : kind !== "LLM"
+          ? "keyStored"
+          : p.key_status === "rejected"
+            ? "failed"
+            : p.key_status === "valid"
+              ? "connected"
+              : "notChecked";
+      rows.push({
+        kind,
+        name: p.display_name,
+        need,
+        reason,
+        connection,
+        checkedAt: p.last_validated_at ?? null,
+        credit: kind === "LLM" ? (p.credit_available_status ?? null) : null,
+        creditCheckedAt: p.credit_status_checked_at ?? null,
+        unit: kind === "LLM" ? "tokens" : (p.balance_unit ?? ""),
+        balance,
+        given,
+        left,
+        givenPct,
+        paid: toNumber(p.amount_paid ?? null),
+        currency: p.amount_currency ?? null,
+        updatedAt: p.balance_updated_at ?? null,
+      });
+    }
+  }
+  rows.sort((a, b) => NEED_RANK[a.need] - NEED_RANK[b.need] || (b.givenPct ?? -1) - (a.givenPct ?? -1) || a.name.localeCompare(b.name));
+  return {
+    rows,
+    counts: {
+      now: rows.filter((r) => r.need === "now").length,
+      low: rows.filter((r) => r.need === "low").length,
+      noBalance: rows.filter((r) => r.need === "noBalance").length,
+      connected: rows.filter((r) => r.connection === "connected").length,
+      failed: rows.filter((r) => r.connection === "failed" || r.connection === "noKey").length,
+      notChecked: rows.filter((r) => r.connection === "notChecked").length,
+    },
+    problems: rows.filter((r) => r.connection === "failed" || r.connection === "noKey"),
+    unavailable,
+  };
 }

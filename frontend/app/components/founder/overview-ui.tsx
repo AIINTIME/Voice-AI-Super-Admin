@@ -34,7 +34,7 @@ export function Pill({ tone, children, className }: { tone: Tone; children: Reac
 }
 
 /** The big card of one area. Header: icon, title, one line of what it covers. Footer: where to go for the detail.
- *  `accent` colours the line on top and the icon tile; `index` staggers the entrance. */
+ *  `accent` colours the soft wash under the header and the icon tile; `index` staggers the entrance. */
 export function Section({
   id,
   icon,
@@ -61,10 +61,9 @@ export function Section({
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      style={{ "--i": index } as CSSProperties}
+      style={{ "--i": index, backgroundImage: `linear-gradient(180deg, ${color}1a 0, transparent 120px)` } as CSSProperties}
       className={cn("ov-rise relative flex min-w-0 scroll-mt-4 flex-col overflow-hidden rounded-[24px] bg-white/90 shadow-[0_10px_30px_rgba(41,123,85,0.09),inset_0_1px_0_#fff] transition-shadow duration-300 hover:shadow-[0_16px_40px_rgba(41,123,85,0.15),inset_0_1px_0_#fff] motion-reduce:transition-none", className)}
     >
-      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[4px]" style={{ background: `linear-gradient(90deg, ${color}, ${color}33)` }} />
       <header className="flex items-start gap-3.5 px-4 pt-5 sm:px-6 sm:pt-6">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl [&_svg]:h-5 [&_svg]:w-5" style={{ background: `${color}1f`, color, boxShadow: `inset 0 0 0 1px ${color}2e` }}>{icon}</span>
         <div className="min-w-0">

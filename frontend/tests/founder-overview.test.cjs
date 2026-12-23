@@ -191,10 +191,10 @@ test("attention: every rule fires, and the list is most serious first with ties 
   const kinds = m.buildAttention(input).map((i) => `${i.severity}:${i.kind}`);
   assert.deepStrictEqual(kinds, [
     "high:urgentTickets",
+    "high:highTickets",
     "high:providerNoKey",
     "high:carrierIncomplete",
     "high:chainBroken",
-    "medium:highTickets",
     "medium:staleTickets",
     "medium:verificationDelay",
     "medium:accessNotSet",
@@ -202,6 +202,16 @@ test("attention: every rule fires, and the list is most serious first with ties 
     "medium:auditFailures",
     "low:auditRefused",
   ]);
+});
+
+test("immediateAttention keeps only critical and high priority items", () => {
+  const input = calm();
+  input.tenants = m.summarizeTenants([tenant("a", "active", 5, false), tenant("b", "onboarding", 9)], NOW);
+  input.tickets = m.summarizeTickets([ticket("1", "a", "open", "urgent", 20), ticket("2", "a", "open", "high", 1)], NOW);
+  input.audit = { failures: 2, refused: 1 };
+  const kinds = m.immediateAttention(m.buildAttention(input)).map((i) => i.kind);
+  assert.deepStrictEqual(kinds, ["urgentTickets", "highTickets"]);
+  assert.deepStrictEqual(m.immediateAttention(m.buildAttention(calm())), []);
 });
 
 test("attention: a client on verification for under three days is low, three days or more is medium", () => {
@@ -271,7 +281,7 @@ test("every link on the page points at a route that exists", () => {
   const routes = read("app/common/lib/routes.ts");
   const rewrites = read("next.config.ts");
   const used = new Set();
-  for (const file of ["app/pages/founder-overview.tsx", "app/components/founder/overview-sections.tsx"]) {
+  for (const file of ["app/pages/founder-overview.tsx", "app/components/founder/overview-sections.tsx", "app/components/founder/overview-attention.tsx"]) {
     for (const [, name] of read(file).matchAll(/\b((?:SUPER_ADMIN|FOUNDER)_[A-Z_]+_PATH)\b/g)) used.add(name);
   }
   assert.ok(used.size >= 8);
@@ -326,4 +336,89 @@ test("the attention tally counts every item once by severity and once by area", 
 test("the Data coverage card is gone", () => {
   assert.ok(!/CoverageSection/.test(read("app/pages/founder-overview.tsx")));
   assert.ok(!/CoverageSection/.test(read("app/components/founder/overview-sections.tsx")));
+});
+
+test("the area detail lists: latest and high priority open tickets, clients waiting, clients without a login", () => {
+  const rows = [
+    ticket("1", "a", "open", "low", 1),
+    ticket("2", "a", "open", "high", 9),
+    ticket("3", "b", "open", "urgent", 2),
+    ticket("4", "b", "waiting-on-client", "high", 20),
+    ticket("5", "b", "resolved", "urgent", 30),
+    ticket("6", "a", "open", "medium", 0),
+  ];
+  const s = m.summarizeTickets(rows, NOW);
+  assert.deepStrictEqual(s.latestOpen.map((r) => r.ticket_id), ["6", "1", "3", "2", "4"]);
+  // Urgent first, then the longest open. Resolved tickets never appear.
+  assert.deepStrictEqual(s.highOpen.map((r) => r.ticket_id), ["3", "4", "2"]);
+  const t = m.summarizeTenants([tenant("a", "onboarding", 5), tenant("b", "onboarding", 26), tenant("c", "active", 40, false), tenant("d", "active", 3, true), tenant("e", "onboarding", null)], NOW);
+  assert.deepStrictEqual(t.waiting.map((w) => [w.id, w.days]), [["b", 26], ["a", 5], ["e", null]]);
+  assert.deepStrictEqual(t.noLogin.map((w) => w.id), ["c"]);
+});
+
+test("the attention panel filters by area with buttons, and every area has a detail view", () => {
+  const src = read("app/components/founder/overview-attention.tsx");
+  assert.ok(/aria-pressed=\{selected === a\}/.test(src));
+  for (const area of ["support", "clients", "ai", "telephony", "audit"]) assert.ok(src.includes(`area === "${area}"`) || area === "audit", `no detail view for ${area}`);
+});
+
+test("recharge: who needs a recharge now, who runs low, who has no balance, and who is connected", () => {
+  const stt = [
+    { display_name: "Full", is_active: true, has_credential: true, balance_unit: "minutes", balance_value: "1000.00", amount_paid: "50.00", amount_currency: "INR", balance_updated_at: daysBefore(2) },
+    { display_name: "Near", is_active: true, has_credential: true, balance_unit: "minutes", balance_value: "1000.00" },
+    { display_name: "Fine", is_active: true, has_credential: true, balance_unit: "minutes", balance_value: "1000.00" },
+    { display_name: "NoBal", is_active: true, has_credential: false, balance_unit: null, balance_value: null },
+    { display_name: "Off", is_active: false, has_credential: true, balance_unit: "minutes", balance_value: "10.00" },
+  ];
+  const llm = [
+    { display_name: "Gone", is_active: true, has_credential: true, key_status: "valid", credit_available_status: "exhausted", token_limit: 1000 },
+    { display_name: "Bad", is_active: true, has_credential: true, key_status: "rejected", credit_available_status: "unknown", token_limit: null },
+    { display_name: "Ok", is_active: true, has_credential: true, key_status: "valid", credit_available_status: "available", token_limit: 1000 },
+    { display_name: "New", is_active: true, has_credential: true, key_status: "unchecked", credit_available_status: "unknown", token_limit: 1000 },
+  ];
+  const r = m.buildRecharge({
+    lists: { LLM: llm, STT: stt, TTS: null },
+    pools: {
+      LLM: [{ provider_name: "Ok", given_total: 100 }],
+      STT: [{ provider_name: "Full", given_total: "1000.00" }, { provider_name: "Near", given_total: "920.00" }, { provider_name: "Fine", given_total: "100.00" }, { provider_name: "Off", given_total: "10.00" }],
+      TTS: null,
+    },
+  });
+  const need = Object.fromEntries(r.rows.map((x) => [x.name, x.need]));
+  // The switched off provider is left out. Credit gone beats everything else for an LLM provider.
+  assert.deepStrictEqual(need, { Gone: "now", Full: "now", Near: "low", Bad: "noBalance", NoBal: "noBalance", Ok: "ok", New: "ok", Fine: "ok" });
+  assert.deepStrictEqual(r.unavailable, ["TTS"]);
+  // Most urgent first.
+  assert.deepStrictEqual(r.rows.slice(0, 3).map((x) => x.name), ["Full", "Gone", "Near"]);
+  const full = r.rows.find((x) => x.name === "Full");
+  assert.deepStrictEqual([full.balance, full.given, full.left, full.givenPct, full.paid, full.currency], [1000, 1000, 0, 100, 50, "INR"]);
+  assert.strictEqual(r.rows.find((x) => x.name === "Near").left, 80);
+  // Connection: only an LLM key that was checked counts as connected. A speech key that is stored is not claimed to work.
+  const conn = Object.fromEntries(r.rows.map((x) => [x.name, x.connection]));
+  assert.deepStrictEqual(conn, { Gone: "connected", Full: "keyStored", Near: "keyStored", Bad: "failed", NoBal: "noKey", Ok: "connected", New: "notChecked", Fine: "keyStored" });
+  assert.deepStrictEqual(r.counts, { now: 2, low: 1, noBalance: 2, connected: 2, failed: 2, notChecked: 1 });
+  assert.deepStrictEqual(r.problems.map((x) => x.name).sort(), ["Bad", "NoBal"]);
+});
+
+test("recharge: an unreadable pool means the handed out figure is unknown, not zero", () => {
+  const r = m.buildRecharge({
+    lists: { LLM: null, STT: [{ display_name: "A", is_active: true, has_credential: true, balance_unit: "credits", balance_value: "500.00" }], TTS: null },
+    pools: { LLM: null, STT: null, TTS: null },
+  });
+  const a = r.rows[0];
+  assert.deepStrictEqual([a.given, a.left, a.givenPct, a.need], [null, null, null, "ok"]);
+});
+
+test("the recharge panel reads one more existing GET and nothing else", () => {
+  const api = read("app/components/founder/overview-api.ts");
+  assert.ok(/getTenantLlmLimits\(id\)/.test(api));
+  assert.ok(!/method:\s*"(POST|PUT|PATCH|DELETE)"/.test(api));
+  const ui = read("app/components/founder/overview-recharge.tsx");
+  assert.ok(!/request\(|fetch\(/.test(ui));
+});
+
+test("providerKey matches one provider across the three services", () => {
+  assert.strictEqual(m.providerKey("  Open  AI "), "open ai");
+  assert.strictEqual(m.providerKey("Deepgram"), m.providerKey("deepgram "));
+  assert.notStrictEqual(m.providerKey("Deepgram"), m.providerKey("Deepseek"));
 });

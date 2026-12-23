@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { Activity, Bot, Building2, CircleCheck, Headset, PhoneCall, ShieldCheck, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Activity, Bot, Building2, Headset, PhoneCall, type LucideIcon } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import {
   FOUNDER_CLIENT_PORTFOLIO_PATH,
@@ -17,250 +17,87 @@ import {
 import { cn } from "@/app/common/lib/utils";
 import { CountUp } from "@/app/components/dashboard/count-up";
 import { fmt, timeAgo, type TFn } from "@/app/components/dashboard/widgets";
-import type { AuditVerify } from "@/app/components/audit/audit-api";
 import { OUTCOME_LABEL, OUTCOME_TONE } from "@/app/components/audit/audit-view";
-import { formatCompactIn, formatCount } from "@/app/components/founder/client-portfolio-model";
+import { formatCount } from "@/app/components/founder/client-portfolio-model";
 import type { AuditWindow, Part } from "@/app/components/founder/overview-api";
 import {
   AUDIT_WINDOW_DAYS,
-  POOL_WARN_PCT,
   STALE_TICKET_DAYS,
   TICKET_LIST_LIMIT,
-  attentionTally,
   auditOutcomes,
-  type AttentionArea,
-  type AttentionItem,
-  type AttentionKind,
+  pct,
   type NumbersSummary,
-  type PoolSummary,
+  type RechargeSummary,
   type ProviderState,
   type ProviderSummary,
-  type Severity,
   type TelephonySummary,
   type TenantSummary,
   type TicketSummary,
 } from "@/app/components/founder/overview-model";
 import { AreaTrend, ColumnBars, Donut, Funnel, HBars, Legend, Ring, type DonutSegment } from "@/app/components/founder/overview-charts";
-import { Async, EmptyNote, Figure, Pill, ProgressRow, Section, SubHead, TONE_FILL, type Tone } from "@/app/components/founder/overview-ui";
-import type { ChainCheck } from "@/app/components/founder/use-founder-overview";
+import { RechargePanel } from "@/app/components/founder/overview-recharge";
+import { providerKey } from "@/app/components/founder/overview-model";
+import { Async, EmptyNote, Figure, Pill, ProgressRow, Section, SplitBar, SubHead, TONE_FILL, type Segment, type Tone } from "@/app/components/founder/overview-ui";
 import { TENANT_DB_STATUS_LABEL, type TenantDbStatus } from "@/app/components/tenants/tenant-api";
-import { BlueButton } from "@/app/components/ui/blue-button";
 
 /** Singular or plural text from two language keys: `<key>.one` and `<key>.other`. `{n}` is the count, written with Indian digit grouping. */
-const pl = (t: TFn, key: string, n: number, one: string, other: string, params: Record<string, string | number> = {}) =>
+export const pl = (t: TFn, key: string, n: number, one: string, other: string, params: Record<string, string | number> = {}) =>
   fmt(t(`${key}.${n === 1 ? "one" : "other"}`, n === 1 ? one : other), { n: formatCount(n), ...params });
 
-const STATUS_TONE: Record<TenantDbStatus, Tone> = { active: "green", onboarding: "amber", suspended: "red" };
-const PRIORITY_TONE: Record<string, Tone> = { urgent: "red", high: "amber", medium: "violet", low: "muted" };
-const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+export const STATUS_TONE: Record<TenantDbStatus, Tone> = { active: "green", onboarding: "amber", suspended: "red" };
+export const PRIORITY_TONE: Record<string, Tone> = { urgent: "red", high: "amber", medium: "violet", low: "muted" };
+export const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 // ============================================================================================================
-// Attention
-// ============================================================================================================
-
-const SEVERITY: Record<Severity, { tone: Tone; label: string; key: string }> = {
-  high: { tone: "red", label: "High", key: "founder.overview.sev.high" },
-  medium: { tone: "amber", label: "Medium", key: "founder.overview.sev.medium" },
-  low: { tone: "blue", label: "Low", key: "founder.overview.sev.low" },
-};
-
-const AREA_LABEL: Record<AttentionItem["area"], { key: string; label: string }> = {
-  support: { key: "founder.overview.area.support", label: "Support" },
-  clients: { key: "founder.overview.area.clients", label: "Clients" },
-  ai: { key: "founder.overview.area.ai", label: "AI services" },
-  telephony: { key: "founder.overview.area.telephony", label: "Telephony" },
-  audit: { key: "founder.overview.area.audit", label: "Audit" },
-};
-
-const ATTENTION_HREF: Record<AttentionKind, string> = {
-  urgentTickets: SUPER_ADMIN_SUPPORT_TICKETS_PATH,
-  highTickets: SUPER_ADMIN_SUPPORT_TICKETS_PATH,
-  staleTickets: SUPER_ADMIN_SUPPORT_TICKETS_PATH,
-  verificationDelay: SUPER_ADMIN_MANAGE_TENANTS_PATH,
-  accessNotSet: SUPER_ADMIN_MANAGE_TENANTS_PATH,
-  providerNoKey: SUPER_ADMIN_SETTINGS_PATH,
-  keyRejected: SUPER_ADMIN_SETTINGS_PATH,
-  creditExhausted: SUPER_ADMIN_SETTINGS_PATH,
-  poolNearlyFull: SUPER_ADMIN_TOKENS_PATH,
-  carrierIncomplete: SUPER_ADMIN_TELEPHONY_PATH,
-  auditFailures: SUPER_ADMIN_AUDIT_LOGS_PATH,
-  auditRefused: SUPER_ADMIN_AUDIT_LOGS_PATH,
-  chainBroken: SUPER_ADMIN_AUDIT_LOGS_PATH,
-};
-
-/** The one sentence of an attention item. */
-function attentionText(t: TFn, a: AttentionItem): string {
-  const names = a.names.join(", ");
-  const service = a.service ?? "";
-  switch (a.kind) {
-    case "urgentTickets":
-      return pl(t, "founder.overview.att.urgent", a.count, "{n} urgent ticket is still open.", "{n} urgent tickets are still open.");
-    case "highTickets":
-      return pl(t, "founder.overview.att.high", a.count, "{n} high priority ticket is still open.", "{n} high priority tickets are still open.");
-    case "staleTickets":
-      return pl(t, "founder.overview.att.stale", a.count, "{n} open ticket is older than {d} days.", "{n} open tickets are older than {d} days.", { d: a.extra ?? STALE_TICKET_DAYS });
-    case "verificationDelay":
-      return (
-        pl(t, "founder.overview.att.verify", a.count, "{n} client is waiting for verification.", "{n} clients are waiting for verification.") +
-        (a.extra !== null && a.extra > 0 ? ` ${fmt(t("founder.overview.att.verifyLongest", "The longest wait is {d} days."), { d: a.extra })}` : "")
-      );
-    case "accessNotSet":
-      return pl(t, "founder.overview.att.access", a.count, "{n} active client has no login password set, so nobody can sign in.", "{n} active clients have no login password set, so nobody can sign in.");
-    case "providerNoKey":
-      return fmt(t("founder.overview.att.noKey", "{service}: {names} is switched on but has no API key."), { service, names });
-    case "keyRejected":
-      return fmt(t("founder.overview.att.rejected", "{service}: the stored key of {names} was rejected at the last check."), { service, names });
-    case "creditExhausted":
-      return fmt(t("founder.overview.att.credit", "{service}: the credit of {names} is exhausted."), { service, names });
-    case "poolNearlyFull":
-      return fmt(t("founder.overview.att.pool", "{service}: {names} is {pct}% handed out to clients or more."), { service, names, pct: a.extra ?? POOL_WARN_PCT });
-    case "carrierIncomplete":
-      return fmt(t("founder.overview.att.carrier", "{names} is switched on but still misses required credentials."), { names });
-    case "auditFailures":
-      return pl(t, "founder.overview.att.failed", a.count, "{n} action failed in the last {d} days.", "{n} actions failed in the last {d} days.", { d: a.extra ?? AUDIT_WINDOW_DAYS });
-    case "auditRefused":
-      return pl(t, "founder.overview.att.refused", a.count, "{n} action was refused in the last {d} days.", "{n} actions were refused in the last {d} days.", { d: a.extra ?? AUDIT_WINDOW_DAYS });
-    case "chainBroken":
-      return a.extra !== null ? fmt(t("founder.overview.att.chainAt", "The audit log check failed at row {row}."), { row: a.extra }) : t("founder.overview.att.chain", "The audit log check failed.");
-  }
-}
-
-/** Up to this many items are all shown. Above it the list shows the first INITIAL_ATTENTION and a button for the rest, so a short list never hides one or two items. */
-const ATTENTION_FOLD = 8;
-const INITIAL_ATTENTION = 6;
-
-const AREA_ORDER: AttentionArea[] = ["support", "clients", "ai", "telephony", "audit"];
-
-export function AttentionPanel({ items, sources }: { items: AttentionItem[]; sources: { total: number; loaded: number; failed: number } }) {
-  const t = useT();
-  const [showAll, setShowAll] = useState(false);
-  const checking = sources.loaded < sources.total;
-  const folded = items.length > ATTENTION_FOLD;
-  const shown = showAll || !folded ? items : items.slice(0, INITIAL_ATTENTION);
-  const tally = attentionTally(items);
-  const high = tally.severity.high;
-  const segments: DonutSegment[] = (["high", "medium", "low"] as Severity[]).map((k) => ({ key: k, label: t(SEVERITY[k].key, SEVERITY[k].label), value: tally.severity[k], tone: SEVERITY[k].tone }));
-  const areaTotals = AREA_ORDER.map((a) => ({ area: a, ...tally.byArea[a], total: tally.byArea[a].high + tally.byArea[a].medium + tally.byArea[a].low })).filter((a) => a.total > 0);
-  const areaMax = Math.max(1, ...areaTotals.map((a) => a.total));
-  return (
-    <section aria-labelledby="ov-attention-title" style={{ "--i": 1 } as CSSProperties} className="ov-rise relative overflow-hidden rounded-[24px] bg-white/90 shadow-[0_10px_30px_rgba(41,123,85,0.09),inset_0_1px_0_#fff]">
-      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[4px]" style={{ background: `linear-gradient(90deg, ${TONE_FILL[high > 0 ? "red" : items.length > 0 ? "amber" : "green"]}, transparent)` }} />
-      <header className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-4 pt-5 sm:px-6 sm:pt-6">
-        <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl", high > 0 ? "bg-[#FDE3E3] text-[#B42318]" : items.length > 0 ? "bg-[#FDF1D6] text-[#9A5B00]" : "bg-[#DFF4E8] text-[#1B7A47]")}>
-          {items.length > 0 ? <TriangleAlert size={20} aria-hidden="true" /> : <CircleCheck size={20} aria-hidden="true" />}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 id="ov-attention-title" className="font-display text-[17px] font-bold leading-tight text-ink sm:text-[18px]">{t("founder.overview.att.title", "Needs your attention")}</h2>
-          <p className="text-[14px] text-ink-muted max-sm:text-[15px]">
-            {checking
-              ? fmt(t("founder.overview.att.checking", "Checking {n} sources…"), { n: sources.total - sources.loaded })
-              : items.length > 0
-                ? pl(t, "founder.overview.att.count", items.length, "{n} item, most serious first.", "{n} items, most serious first.")
-                : t("founder.overview.att.none", "Nothing needs attention right now.")}
-          </p>
-        </div>
-      </header>
-      <div className="px-4 pb-5 pt-4 sm:px-6">
-        {sources.failed > 0 && (
-          <p role="note" className="mb-3 rounded-xl bg-status-warning-bg px-3.5 py-2.5 text-[14.5px] text-status-warning-text max-sm:text-[15.5px]">
-            {pl(t, "founder.overview.att.partial", sources.failed, "{n} source could not be read, so this list may be incomplete.", "{n} sources could not be read, so this list may be incomplete.")}
-          </p>
-        )}
-        {items.length === 0 && !checking && sources.failed === 0 && (
-          <p className="flex items-center gap-2 rounded-xl bg-[#EAF7EF] px-3.5 py-3 text-[15px] font-medium text-[#1B7A47] max-sm:text-[16px]">
-            <CircleCheck size={17} aria-hidden="true" className="shrink-0" />
-            {t("founder.overview.att.clear", "Tickets, clients, AI services, telephony and the audit log are all within their limits.")}
-          </p>
-        )}
-        {items.length > 0 && (
-          <div className="flex flex-col gap-4">
-            {/* The charts form one strip above the list, so the panel has no blank corner however few items there are. */}
-            <div className="flex flex-col gap-5 rounded-2xl bg-[#F6FAF7] p-4 ring-1 ring-ink/5 sm:flex-row sm:items-center sm:gap-8 sm:px-6">
-              <div className="flex shrink-0 items-center gap-5">
-                <Donut segments={segments} size={104} stroke={13} ariaLabel={fmt(t("founder.overview.att.donutAria", "{h} high, {m} medium, {l} low items"), { h: tally.severity.high, m: tally.severity.medium, l: tally.severity.low })}>
-                  <b className="font-display text-[28px] font-bold leading-none tracking-[-0.03em] text-ink">{items.length}</b>
-                  <span className="mt-1 text-[12px] font-bold uppercase tracking-[0.08em] text-ink-muted">{t("founder.overview.att.itemsLabel", "Items")}</span>
-                </Donut>
-                <Legend segments={segments} />
-              </div>
-              <span aria-hidden="true" className="hidden h-[104px] w-px shrink-0 bg-ink/10 sm:block" />
-              <div className="min-w-0 flex-1">
-                <SubHead>{t("founder.overview.att.byArea", "Items by area")}</SubHead>
-                <ul className="flex flex-col gap-2">
-                  {areaTotals.map((a) => (
-                    <li key={a.area}>
-                      <div className="flex items-baseline justify-between text-[14px] max-sm:text-[15px]">
-                        <span className="font-medium text-ink">{t(AREA_LABEL[a.area].key, AREA_LABEL[a.area].label)}</span>
-                        <b className="tabular-nums text-ink">{a.total}</b>
-                      </div>
-                      <div className="mt-1 flex h-2.5 overflow-hidden rounded-full bg-[#E6EFEA]" style={{ width: `${Math.max(14, (a.total / areaMax) * 100)}%` }} role="img" aria-label={fmt(t("founder.overview.att.areaAria", "{h} high, {m} medium, {l} low"), { h: a.high, m: a.medium, l: a.low })}>
-                        {(["high", "medium", "low"] as Severity[]).map((k) => a[k] > 0 && <i key={k} className="ov-grow block h-full" style={{ flexGrow: a[k], background: TONE_FILL[SEVERITY[k].tone] }} />)}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-            <div className="min-w-0">
-              <ul className="flex flex-col divide-y divide-ink/10">
-                {shown.map((a) => {
-                  const sev = SEVERITY[a.severity];
-                  const area = AREA_LABEL[a.area];
-                  return (
-                    <li key={a.id}>
-                      <Link href={ATTENTION_HREF[a.kind]} className="group -mx-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl px-2 py-2.5 transition-colors hover:bg-[#F3F8F5] max-sm:min-h-[44px]">
-                        <Pill tone={sev.tone} className="w-[68px] justify-center">{t(sev.key, sev.label)}</Pill>
-                        <span className="min-w-0 flex-1 basis-[14rem] text-[15px] font-medium leading-snug text-ink max-sm:text-[16px]">{attentionText(t, a)}</span>
-                        <span className="flex items-center gap-2 text-[13.5px] text-ink-muted">
-                          <Pill tone="muted">{t(area.key, area.label)}</Pill>
-                          <span aria-hidden="true" className="font-semibold text-accent-violet-600 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none">→</span>
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-              {folded && (
-                <button type="button" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll} className="mt-2 min-h-9 rounded-lg px-1 text-[14.5px] font-semibold text-accent-violet-600 hover:text-accent-violet-700 max-sm:min-h-[44px]">
-                  {showAll ? t("founder.overview.att.less", "Show fewer") : fmt(t("founder.overview.att.more", "Show all {n}"), { n: items.length })}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
-// ============================================================================================================
-// KPI strip
+// Summary cards (the strip under the page header)
 // ============================================================================================================
 
 export type TileState = { status: "loading" } | { status: "error" } | { status: "ok"; value: ReactNode; hint?: ReactNode; tone?: Tone; visual?: ReactNode };
 
-/** Reads one call into a tile: loading, error, or the figures. `visual` is the small chart on the right of the tile. */
+/** Reads one call into a figure: loading, error, or the numbers. `visual` is the small chart beside the figure. */
 export function tileOf<T>(part: Part<T> | null, make: (data: T) => { value: ReactNode; hint?: ReactNode; tone?: Tone; visual?: ReactNode }): TileState {
   if (part === null) return { status: "loading" };
   if (!part.ok) return { status: "error" };
   return { status: "ok", ...make(part.data) };
 }
 
-export function KpiTile({ href, icon: Icon, label, state, index = 0 }: { href: string; icon: LucideIcon; label: string; state: TileState; index?: number }) {
+/** The colour of a card is the worst colour of its figures: red, then amber, otherwise green. */
+export function worstTone(...states: TileState[]): Tone {
+  const tones = states.map((s) => (s.status === "ok" ? s.tone : undefined));
+  return tones.includes("red") ? "red" : tones.includes("amber") ? "amber" : "green";
+}
+
+/** One card that groups the figures of a topic. Its header names the topic; each figure inside links to its own page. */
+export function SummaryCard({ index = 0, tone = "green", icon: Icon, title, sub, children }: { index?: number; tone?: Tone; icon: LucideIcon; title: string; sub: string; children: ReactNode }) {
+  const color = TONE_FILL[tone];
+  const id = `ov-summary-${index}`;
+  return (
+    <section
+      aria-labelledby={id}
+      style={{ "--i": index, backgroundImage: `linear-gradient(180deg, ${color}1a 0, transparent 110px)` } as CSSProperties}
+      className="ov-rise relative flex min-w-0 flex-col overflow-hidden rounded-[24px] bg-white/90 shadow-[0_10px_30px_rgba(41,123,85,0.09),inset_0_1px_0_#fff]"
+    >
+      <header className="flex items-center gap-3.5 px-4 pb-3 pt-5 sm:px-5">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ background: `${color}1f`, color, boxShadow: `inset 0 0 0 1px ${color}2e` }}>
+          <Icon size={20} aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h2 id={id} className="font-display text-[18px] font-bold leading-tight tracking-[-0.015em] text-ink sm:text-[20px]">{title}</h2>
+          <p className="mt-0.5 text-[14px] leading-snug text-ink-muted max-sm:text-[15px]">{sub}</p>
+        </div>
+      </header>
+      <div className="flex min-w-0 flex-1 flex-col divide-y divide-ink/10 border-t border-ink/10">{children}</div>
+    </section>
+  );
+}
+
+/** One figure in a summary card: a bold label, the number, a short hint and a small chart. The whole block opens the page that holds the detail. */
+export function MetricBlock({ href, label, state }: { href: string; label: string; state: TileState }) {
   const t = useT();
   const tone = state.status === "ok" ? state.tone : undefined;
-  const color = TONE_FILL[tone ?? "green"];
   return (
-    <Link
-      href={href}
-      style={{ "--i": index } as CSSProperties}
-      className="ov-rise group relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-[22px] bg-white/90 p-4 shadow-[0_10px_30px_rgba(41,123,85,0.09),inset_0_1px_0_#fff] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_38px_rgba(41,123,85,0.18),inset_0_1px_0_#fff] motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:p-5"
-    >
-      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[4px]" style={{ background: `linear-gradient(90deg, ${color}, ${color}22)` }} />
-      <span className="flex items-center gap-2.5">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ background: `${color}1f`, color }}>
-          <Icon size={16} aria-hidden="true" />
-        </span>
+    <Link href={href} className="group flex min-w-0 flex-col gap-2 px-4 py-4 transition-colors hover:bg-[#F3F8F5]/80 sm:px-5 max-sm:min-h-[44px]">
+      <span className="flex items-center gap-2">
         <span className="min-w-0 truncate text-[13.5px] font-bold uppercase tracking-[0.07em] text-ink-muted max-sm:text-[14px]">{label}</span>
         <span aria-hidden="true" className="ml-auto text-[16px] font-semibold text-accent-violet-500 opacity-0 transition-opacity group-hover:opacity-100 max-sm:opacity-60 [@media(pointer:coarse)]:opacity-60">→</span>
       </span>
@@ -286,6 +123,39 @@ export function KpiTile({ href, icon: Icon, label, state, index = 0 }: { href: s
   );
 }
 
+/** A strip under a card's figures: one bar split into parts, with a legend. */
+export function CardMix({ title, segments, ariaLabel }: { title: string; segments: Segment[]; ariaLabel: string }) {
+  return (
+    <div className="flex flex-1 flex-col justify-center px-4 py-4 sm:px-5">
+      <SubHead>{title}</SubHead>
+      <SplitBar segments={segments} ariaLabel={ariaLabel} />
+    </div>
+  );
+}
+
+/** LLM, STT and TTS side by side: how many of each are switched on and ready, out of how many are set up. */
+export function ServiceBreakdown({ parts }: { parts: { key: string; label: string; part: Part<ProviderSummary> | null }[] }) {
+  const t = useT();
+  return (
+    <ul className="grid grid-cols-3 gap-3 px-4 pb-4 sm:px-5">
+      {parts.map(({ key, label, part }) => {
+        const s = part && part.ok ? part.data : null;
+        const tone: Tone = !s ? "muted" : s.active === 0 ? "amber" : s.ready < s.active ? "red" : "green";
+        return (
+          <li key={key} className="min-w-0 rounded-xl bg-[#F6FAF7] px-3 py-2.5 ring-1 ring-ink/5">
+            <p className="text-[14px] font-bold uppercase tracking-[0.07em] text-ink">{label}</p>
+            <p className="mt-0.5 font-display text-[22px] font-bold leading-tight tabular-nums text-ink">{s ? `${s.ready}/${s.active}` : part === null ? "…" : "-"}</p>
+            <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-[#E3EEE7]" aria-hidden="true">
+              <i className="ov-grow block h-full rounded-full" style={{ width: `${s && s.active > 0 ? (s.ready / s.active) * 100 : 0}%`, background: TONE_FILL[tone] }} />
+            </span>
+            <p className="mt-1 text-[13px] text-ink-muted max-sm:text-[14px]">{s ? fmt(t("founder.overview.svc.setUp", "{n} set up"), { n: s.total }) : t("founder.overview.unavailable", "Unavailable")}</p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 // ============================================================================================================
 // Clients
 // ============================================================================================================
@@ -297,6 +167,7 @@ export function ClientsSection({ tenants, onRetry }: { tenants: Part<TenantSumma
       id="ov-clients"
       accent="green"
       index={3}
+      className="xl:col-span-2"
       icon={<Building2 aria-hidden="true" />}
       title={t("founder.overview.clients.title", "Clients")}
       sub={t("founder.overview.clients.sub", "Who is signed up, who is live, who is waiting.")}
@@ -310,7 +181,8 @@ export function ClientsSection({ tenants, onRetry }: { tenants: Part<TenantSumma
           if (s.total === 0) return <EmptyNote>{t("founder.overview.clients.empty", "There are no clients yet.")}</EmptyNote>;
           const segments: DonutSegment[] = (["active", "onboarding", "suspended"] as TenantDbStatus[]).map((k) => ({ key: k, label: TENANT_DB_STATUS_LABEL[k], value: s[k], tone: STATUS_TONE[k] }));
           return (
-            <>
+            <div className="grid gap-6 xl:grid-cols-2 xl:gap-10">
+              <div className="flex min-w-0 flex-col gap-5">
               <div className="flex flex-wrap items-center gap-x-7 gap-y-4">
                 <Donut
                   segments={segments}
@@ -338,6 +210,8 @@ export function ClientsSection({ tenants, onRetry }: { tenants: Part<TenantSumma
                   ]}
                 />
               </div>
+              </div>
+              <div className="flex min-w-0 flex-col gap-5">
               <div>
                 <SubHead>{t("founder.overview.clients.monthly", "Sign-ups by month")}</SubHead>
                 <AreaTrend items={s.monthly} ariaLabel={t("founder.overview.clients.monthlyAria", "Clients signed up in each of the last six months")} />
@@ -366,7 +240,8 @@ export function ClientsSection({ tenants, onRetry }: { tenants: Part<TenantSumma
                   ))}
                 </ul>
               </div>
-            </>
+              </div>
+            </div>
           );
         }}
       </Async>
@@ -378,7 +253,7 @@ export function ClientsSection({ tenants, onRetry }: { tenants: Part<TenantSumma
 // Support
 // ============================================================================================================
 
-const PRIORITY_LABEL: Record<string, string> = { urgent: "Urgent", high: "High", medium: "Medium", low: "Low" };
+export const PRIORITY_LABEL: Record<string, string> = { urgent: "Urgent", high: "High", medium: "Medium", low: "Low" };
 
 export function SupportSection({ tickets, onRetry }: { tickets: Part<TicketSummary> | null; onRetry: () => void }) {
   const t = useT();
@@ -412,7 +287,7 @@ export function SupportSection({ tickets, onRetry }: { tickets: Part<TicketSumma
                 </p>
               )}
               <div className="grid gap-6 xl:grid-cols-2 xl:gap-10">
-              <div className="flex min-w-0 flex-col gap-5">
+                <div className="flex min-w-0 flex-col gap-6">
               <div className="flex flex-wrap items-center gap-x-7 gap-y-4">
                 <Donut
                   segments={segments}
@@ -429,8 +304,7 @@ export function SupportSection({ tickets, onRetry }: { tickets: Part<TicketSumma
                   </div>
                 </div>
               </div>
-              {s.open > 0 && (
-                <div className="grid gap-6 sm:grid-cols-2">
+                  {s.open > 0 && (
                   <div>
                     <SubHead>{t("founder.overview.support.byPriority", "Open by priority")}</SubHead>
                     <div className="flex flex-col gap-3">
@@ -439,6 +313,14 @@ export function SupportSection({ tickets, onRetry }: { tickets: Part<TicketSumma
                       ))}
                     </div>
                   </div>
+                  )}
+                </div>
+                <div className="flex min-w-0 flex-col gap-6">
+              <div>
+                <SubHead>{t("founder.overview.support.monthly", "Tickets raised by month")}</SubHead>
+                <AreaTrend items={s.monthly} tone="amber" ariaLabel={t("founder.overview.support.monthlyAria", "Tickets raised in each of the last six months")} />
+              </div>
+                  {s.open > 0 && (
                   <div>
                     <SubHead>{t("founder.overview.support.age", "Open tickets by age")}</SubHead>
                     <ColumnBars
@@ -451,43 +333,48 @@ export function SupportSection({ tickets, onRetry }: { tickets: Part<TicketSumma
                       }))}
                     />
                   </div>
+                  )}
                 </div>
-              )}
-                            {s.topOpen.length > 0 && (
+              </div>
+              {s.topOpen.length > 0 && (
                 <div>
                   <SubHead>{t("founder.overview.support.topClients", "Clients with the most open tickets")}</SubHead>
-                  <HBars items={s.topOpen.slice(0, 4).map((c) => ({ key: c.id, label: c.name, value: c.open, text: fmt(t("founder.overview.support.ofRaised", "{o} of {r}"), { o: c.open, r: c.raised }), tone: "amber" as const }))} />
+                  {(() => {
+                    // The cards share the full row: one client gets one wide card, four get four. A wide card puts its bar beside the name.
+                    const top = s.topOpen.slice(0, 4);
+                    const wide = top.length <= 2;
+                    const cols = ["lg:grid-cols-1", "lg:grid-cols-2", "lg:grid-cols-3", "lg:grid-cols-4"][top.length - 1];
+                    return (
+                      <ul className={cn("grid gap-3", top.length > 1 && "sm:grid-cols-2", cols)}>
+                        {top.map((c) => {
+                          const share = c.raised > 0 ? Math.round((c.open / c.raised) * 100) : 0;
+                          return (
+                            <li key={c.id} className="min-w-0 rounded-xl bg-[#F6FAF7] px-4 py-3 ring-1 ring-ink/5">
+                              <div className={cn("flex gap-x-6 gap-y-2.5", wide ? "flex-wrap items-center" : "flex-col")}>
+                                <div className="flex min-w-0 items-center gap-3 sm:min-w-[14rem]">
+                                  <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[13px] font-bold text-[#9A5B00]" style={{ boxShadow: `0 0 0 2.5px ${TONE_FILL.amber}` }}>
+                                    {c.name.split(" ").map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "?"}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <p className="truncate text-[15px] font-semibold text-ink max-sm:text-[16px]" title={c.name}>{c.name}</p>
+                                    <p className="text-[13.5px] text-ink-muted max-sm:text-[14.5px]">{fmt(t("founder.overview.support.ofRaisedLong", "{o} open of {r} raised"), { o: c.open, r: c.raised })}</p>
+                                  </div>
+                                </div>
+                                <div className={cn("flex items-center gap-3", wide && "min-w-[12rem] flex-1")}>
+                                  <span className="block h-2 flex-1 overflow-hidden rounded-full bg-[#E6EFEA]" aria-hidden="true">
+                                    <i className="ov-grow block h-full rounded-full" style={{ width: `${c.raised > 0 ? Math.max(4, share) : 0}%`, background: `linear-gradient(90deg, ${TONE_FILL.amber}, ${TONE_FILL.amber}bb)` }} />
+                                  </span>
+                                  {wide && <span className="shrink-0 text-[13.5px] font-semibold tabular-nums text-ink">{fmt(t("founder.overview.support.stillOpen", "{p}% still open"), { p: share })}</span>}
+                                </div>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    );
+                  })()}
                 </div>
               )}
-              </div>
-              <div className="flex min-w-0 flex-col gap-5">
-              <div>
-                <SubHead>{t("founder.overview.support.monthly", "Tickets raised by month")}</SubHead>
-                <AreaTrend items={s.monthly} tone="amber" ariaLabel={t("founder.overview.support.monthlyAria", "Tickets raised in each of the last six months")} />
-              </div>
-              {s.urgentList.length > 0 && (
-                <div>
-                  <SubHead>{t("founder.overview.support.first", "Needs a person first")}</SubHead>
-                  <ul className="flex flex-col divide-y divide-ink/10">
-                    {s.urgentList.slice(0, 4).map((r) => (
-                      <li key={r.ticket_id}>
-                        <Link href={`${SUPER_ADMIN_SUPPORT_TICKETS_PATH}?open=${encodeURIComponent(r.ticket_id)}`} className="-mx-2 flex flex-col gap-1 rounded-xl px-2 py-2 hover:bg-[#F3F8F5] max-sm:min-h-[44px]">
-                          <span className="flex items-center gap-2">
-                            <Pill tone={PRIORITY_TONE[r.priority] ?? "muted"}>{PRIORITY_LABEL[r.priority] ?? cap(r.priority)}</Pill>
-                            <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-ink max-sm:text-[16px]" title={r.title}>{r.title}</span>
-                          </span>
-                          <span className="truncate text-[13.5px] text-ink-muted max-sm:text-[14.5px]">
-                            #{r.ticket_id} · {r.tenant_name}
-                            {r.ageDays !== null ? ` · ${fmt(t("founder.overview.support.ageOld", "{n} d old"), { n: r.ageDays })}` : ""}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              </div>
-              </div>
             </>
           );
         }}
@@ -500,7 +387,7 @@ export function SupportSection({ tickets, onRetry }: { tickets: Part<TicketSumma
 // AI services
 // ============================================================================================================
 
-const PROVIDER_STATE: Record<ProviderState, { tone: Tone; key: string; label: string }> = {
+export const PROVIDER_STATE: Record<ProviderState, { tone: Tone; key: string; label: string }> = {
   ready: { tone: "green", key: "founder.overview.pstate.ready", label: "Ready" },
   noKey: { tone: "red", key: "founder.overview.pstate.noKey", label: "No API key" },
   rejected: { tone: "red", key: "founder.overview.pstate.rejected", label: "Key rejected" },
@@ -508,7 +395,7 @@ const PROVIDER_STATE: Record<ProviderState, { tone: Tone; key: string; label: st
   off: { tone: "muted", key: "founder.overview.pstate.off", label: "Switched off" },
 };
 
-function ServiceRow({ name, part, onRetry }: { name: string; part: Part<ProviderSummary> | null; onRetry: () => void }) {
+function ServiceRow({ name, part, onRetry, selected, onPick }: { name: string; part: Part<ProviderSummary> | null; onRetry: () => void; selected: string | null; onPick: (name: string) => void }) {
   const t = useT();
   return (
     <div className="rounded-2xl bg-[#F6FAF7] px-4 py-3.5 ring-1 ring-ink/5">
@@ -527,10 +414,21 @@ function ServiceRow({ name, part, onRetry }: { name: string; part: Part<Provider
                   {s.providers.map((p) => {
                     const st = PROVIDER_STATE[p.state];
                     return (
-                      <li key={p.name} title={`${p.name}: ${t(st.key, st.label)}`} className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[13.5px] font-medium text-ink ring-1 ring-ink/10 max-sm:text-[14.5px]">
-                        <i aria-hidden="true" className="block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: TONE_FILL[st.tone] }} />
-                        <span className="truncate">{p.name}</span>
-                        <span className="sr-only">{t(st.key, st.label)}</span>
+                      <li key={p.name} className="max-w-full">
+                        <button
+                          type="button"
+                          aria-pressed={selected !== null && providerKey(p.name) === providerKey(selected)}
+                          onClick={() => onPick(p.name)}
+                          title={`${p.name}: ${t(st.key, st.label)}`}
+                          className={cn(
+                            "inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-[13.5px] font-medium text-ink ring-1 transition-colors max-sm:min-h-[44px] max-sm:text-[14.5px]",
+                            selected !== null && providerKey(p.name) === providerKey(selected) ? "bg-[#EFEAFD] ring-accent-violet-500/60" : "bg-white ring-ink/10 hover:bg-[#F3F8F5]"
+                          )}
+                        >
+                          <i aria-hidden="true" className="block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: TONE_FILL[st.tone] }} />
+                          <span className="truncate">{p.name}</span>
+                          {p.state === "ready" ? <span className="sr-only">{t(st.key, st.label)}</span> : <span className="shrink-0 text-[12.5px] font-normal text-ink-muted">{t(st.key, st.label)}</span>}
+                        </button>
                       </li>
                     );
                   })}
@@ -544,74 +442,44 @@ function ServiceRow({ name, part, onRetry }: { name: string; part: Part<Provider
   );
 }
 
-const POOL_ROWS_SHOWN = 3;
-
-function PoolBlock({ title, part, onRetry }: { title: string; part: Part<PoolSummary> | null; onRetry: () => void }) {
-  const t = useT();
-  return (
-    <div>
-      <SubHead>{title}</SubHead>
-      <Async part={part} onRetry={onRetry} rows={2}>
-        {(p) => (
-          <div className="flex flex-col gap-2.5">
-            {p.rows.slice(0, POOL_ROWS_SHOWN).map((r) => (
-              <ProgressRow
-                key={r.name}
-                label={r.name}
-                value={`${r.givenPct}% · ${formatCompactIn(r.given)} / ${formatCompactIn(r.account)} ${r.unit}`.trim()}
-                pct={r.givenPct}
-                tone={r.givenPct >= POOL_WARN_PCT ? "red" : r.givenPct >= 70 ? "amber" : "green"}
-                title={`${formatCount(r.given)} of ${formatCount(r.account)} ${r.unit}`.trim()}
-              />
-            ))}
-            {p.rows.length > POOL_ROWS_SHOWN && <p className="text-[13.5px] text-ink-muted">{fmt(t("founder.overview.ai.morePools", "and {n} more on Credits and Usage"), { n: p.rows.length - POOL_ROWS_SHOWN })}</p>}
-            {p.rows.length === 0 && p.noAccount.length === 0 && <p className="text-[14px] text-ink-muted">{t("founder.overview.ai.noPools", "No provider is switched on.")}</p>}
-            {p.noAccount.length > 0 && <p className="text-[14px] text-ink-muted max-sm:text-[15px]">{fmt(t("founder.overview.ai.noAccount", "No account balance set, so nothing can be handed out: {names}"), { names: p.noAccount.join(", ") })}</p>}
-          </div>
-        )}
-      </Async>
-    </div>
-  );
-}
-
 export function AiSection(props: {
   llm: Part<ProviderSummary> | null;
   stt: Part<ProviderSummary> | null;
   tts: Part<ProviderSummary> | null;
-  sttPool: Part<PoolSummary> | null;
-  ttsPool: Part<PoolSummary> | null;
+  recharge: Part<RechargeSummary> | null;
   onRetry: () => void;
 }) {
   const t = useT();
+  // The provider chosen in the rings, or null for every provider. Choosing the same one again clears it.
+  const [picked, setPicked] = useState<string | null>(null);
+  const pick = (name: string) => setPicked((cur) => (cur !== null && providerKey(cur) === providerKey(name) ? null : name));
   return (
     <Section
       id="ov-ai"
       accent="violet"
       index={5}
+      className="xl:col-span-2"
       icon={<Bot aria-hidden="true" />}
       title={t("founder.overview.ai.title", "AI services")}
-      sub={t("founder.overview.ai.sub", "Are the model, speech and voice providers ready, and how much is handed out.")}
+      sub={t("founder.overview.ai.subPick", "Which providers are connected, and which need a recharge. Pick a provider to see only its status.")}
       links={[
         { href: SUPER_ADMIN_SETTINGS_PATH, label: t("sidebar.nav.aiServiceConsole", "AI Service Console") },
         { href: SUPER_ADMIN_TOKENS_PATH, label: t("sidebar.nav.tokens", "Credits and Usage") },
       ]}
     >
-      <div className="flex flex-col gap-2.5">
-        <ServiceRow name={t("founder.overview.ai.llm", "Language models (LLM)")} part={props.llm} onRetry={props.onRetry} />
-        <ServiceRow name={t("founder.overview.ai.stt", "Speech to text (STT)")} part={props.stt} onRetry={props.onRetry} />
-        <ServiceRow name={t("founder.overview.ai.tts", "Text to speech (TTS)")} part={props.tts} onRetry={props.onRetry} />
-      </div>
-      <ul aria-label={t("founder.overview.ai.legend", "Provider colours")} className="flex flex-wrap gap-x-4 gap-y-1">
-        {(Object.keys(PROVIDER_STATE) as ProviderState[]).map((k) => (
-          <li key={k} className="flex items-center gap-1.5 text-[13.5px] text-ink-muted max-sm:text-[14.5px]">
-            <i aria-hidden="true" className="block h-2.5 w-2.5 rounded-full" style={{ background: TONE_FILL[PROVIDER_STATE[k].tone] }} />
-            {t(PROVIDER_STATE[k].key, PROVIDER_STATE[k].label)}
-          </li>
-        ))}
-      </ul>
-      <PoolBlock title={t("founder.overview.ai.sttPool", "STT handed out to clients")} part={props.sttPool} onRetry={props.onRetry} />
-      <PoolBlock title={t("founder.overview.ai.ttsPool", "TTS handed out to clients")} part={props.ttsPool} onRetry={props.onRetry} />
-      <p className="text-[13.5px] leading-snug text-ink-muted max-sm:text-[14.5px]">{t("founder.overview.ai.poolNote", "Bars show what is given to clients, not what they use.")}</p>
+      <RechargePanel
+        part={props.recharge}
+        onRetry={props.onRetry}
+        provider={picked}
+        onClearProvider={() => setPicked(null)}
+        lead={
+          <div className="flex flex-col gap-2.5">
+            <ServiceRow name={t("founder.overview.ai.llm", "Language models (LLM)")} part={props.llm} onRetry={props.onRetry} selected={picked} onPick={pick} />
+            <ServiceRow name={t("founder.overview.ai.stt", "Speech to text (STT)")} part={props.stt} onRetry={props.onRetry} selected={picked} onPick={pick} />
+            <ServiceRow name={t("founder.overview.ai.tts", "Text to speech (TTS)")} part={props.tts} onRetry={props.onRetry} selected={picked} onPick={pick} />
+          </div>
+        }
+      />
     </Section>
   );
 }
@@ -730,38 +598,7 @@ export function TelephonySection({ telephony, numbers, onRetry }: { telephony: P
 // Audit
 // ============================================================================================================
 
-function ChainBlock({ chain, onVerify }: { chain: ChainCheck; onVerify: () => void }) {
-  const t = useT();
-  const result: AuditVerify | null = chain.state === "done" ? chain.result : null;
-  return (
-    <div className="rounded-xl bg-[#F6FAF7] px-3.5 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 text-[15px] font-semibold text-ink max-sm:text-[16px]">
-            <ShieldCheck size={16} aria-hidden="true" className="shrink-0 text-accent-violet-500" />
-            {t("founder.overview.audit.chain", "Log integrity")}
-          </p>
-          <p aria-live="polite" className="mt-0.5 text-[14px] text-ink-muted max-sm:text-[15px]">
-            {chain.state === "idle" && t("founder.overview.audit.chainIdle", "Not checked in this visit. The check reads the whole log.")}
-            {chain.state === "running" && t("founder.overview.audit.chainRunning", "Checking every row…")}
-            {chain.state === "error" && <span className="text-status-danger-text">{chain.message}</span>}
-            {result && result.ok && fmt(t("founder.overview.audit.chainOk", "Intact. {n} rows checked."), { n: formatCount(result.checked) })}
-            {result && !result.ok && (
-              <span className="text-status-danger-text">
-                {result.first_bad_seq !== null ? fmt(t("founder.overview.audit.chainBadAt", "Broken at row {row}."), { row: result.first_bad_seq }) : t("founder.overview.audit.chainBad", "Broken.")} {result.reason ?? ""}
-              </span>
-            )}
-          </p>
-        </div>
-        <BlueButton variant="outline" onClick={onVerify} disabled={chain.state === "running"} className="!px-3.5 !py-2 max-sm:min-h-[44px]">
-          {chain.state === "done" || chain.state === "error" ? t("founder.overview.audit.again", "Check again") : t("founder.overview.audit.verify", "Check now")}
-        </BlueButton>
-      </div>
-    </div>
-  );
-}
-
-export function AuditSection({ audit, chain, onVerify, onRetry }: { audit: Part<AuditWindow> | null; chain: ChainCheck; onVerify: () => void; onRetry: () => void }) {
+export function AuditSection({ audit, onRetry }: { audit: Part<AuditWindow> | null; onRetry: () => void }) {
   const t = useT();
   const count = (n: number | null) => (n === null ? "-" : formatCount(n));
   const outcomeTone = (o: string): Tone => (OUTCOME_TONE[o] === "danger" ? "red" : OUTCOME_TONE[o] === "warning" ? "amber" : "green");
@@ -772,7 +609,7 @@ export function AuditSection({ audit, chain, onVerify, onRetry }: { audit: Part<
       index={7}
       className="xl:col-span-2"
       icon={<Activity aria-hidden="true" />}
-      title={t("founder.overview.audit.title", "Audit and security")}
+      title={t("founder.overview.audit.title", "Audit and Security")}
       sub={fmt(t("founder.overview.audit.sub", "What changed on the platform in the last {d} days."), { d: AUDIT_WINDOW_DAYS })}
       links={[{ href: SUPER_ADMIN_AUDIT_LOGS_PATH, label: t("sidebar.nav.auditLogs", "Audit Logs") }]}
     >
@@ -791,7 +628,7 @@ export function AuditSection({ audit, chain, onVerify, onRetry }: { audit: Part<
               <div className="flex flex-col gap-5">
                 {o ? (
                   <div className="flex flex-wrap items-center gap-x-7 gap-y-4">
-                    <Donut segments={segments} size={124} stroke={15} ariaLabel={fmt(t("founder.overview.audit.donutAria", "{d} done, {f} failed, {r} refused"), { d: o.done, f: o.failed, r: o.refused })}>
+                    <Donut segments={segments} size={140} stroke={16} ariaLabel={fmt(t("founder.overview.audit.donutAria", "{d} done, {f} failed, {r} refused"), { d: o.done, f: o.failed, r: o.refused })}>
                       <b className="font-display text-[30px] font-bold leading-none tracking-[-0.03em] text-ink">{formatCount(o.total)}</b>
                       <span className="mt-1 text-[12.5px] font-bold uppercase tracking-[0.08em] text-ink-muted">{t("founder.overview.audit.events", "Events")}</span>
                     </Donut>
@@ -804,7 +641,12 @@ export function AuditSection({ audit, chain, onVerify, onRetry }: { audit: Part<
                     <Figure label={t("founder.overview.audit.refused", "Refused")} value={count(a.refused)} tone={a.refused ? "amber" : undefined} />
                   </div>
                 )}
-                <ChainBlock chain={chain} onVerify={onVerify} />
+                {o && (
+                  <div className="grid grid-cols-2 gap-3 border-t border-ink/10 pt-4">
+                    <Figure label={t("founder.overview.audit.success", "Success rate")} value={`${pct(o.done, o.total)}%`} hint={fmt(t("founder.overview.audit.successHint", "{n} of {m} events done"), { n: formatCount(o.done), m: formatCount(o.total) })} />
+                    <Figure label={t("founder.overview.audit.needLook", "Failed or refused")} value={formatCount(o.failed + o.refused)} tone={o.failed + o.refused > 0 ? "amber" : undefined} hint={fmt(t("founder.overview.audit.needLookHint", "in the last {d} days"), { d: AUDIT_WINDOW_DAYS })} />
+                  </div>
+                )}
               </div>
               <div className="min-w-0">
                 <SubHead>{t("founder.overview.audit.latest", "Latest events")}</SubHead>
