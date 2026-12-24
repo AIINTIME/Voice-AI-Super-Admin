@@ -322,7 +322,7 @@ export function SupportSection({ tickets, onRetry }: { tickets: Part<TicketSumma
               </div>
                   {s.open > 0 && (
                   <div>
-                    <SubHead>{t("founder.overview.support.age", "Open tickets by age")}</SubHead>
+                    <SubHead>{t("founder.overview.support.age", "pending by age")}</SubHead>
                     <ColumnBars
                       ariaLabel={t("founder.overview.support.ageAria", "Open tickets grouped by how many days they have been open")}
                       items={s.ageBuckets.map((b) => ({

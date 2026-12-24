@@ -256,12 +256,14 @@ test("audit outcomes: done, failed and refused add up to the total, and an unkno
 
 // ---- wiring ---------------------------------------------------------------------------------------------------
 
-test("the Overview only reads: no call in its loader writes, and no sample data or Dashboard code is imported", () => {
+test("the Overview only reads: no call in its loader writes, and no sample data other than the flagged sample alerts, and no Dashboard code, is imported", () => {
   const api = read("app/components/founder/overview-api.ts");
   assert.ok(!/method:\s*["'](POST|PUT|PATCH|DELETE)/i.test(api), "overview-api.ts must not write");
   for (const file of ["app/pages/founder-overview.tsx", "app/components/founder/overview-api.ts", "app/components/founder/overview-model.ts", "app/components/founder/overview-sections.tsx", "app/components/founder/overview-ui.tsx", "app/components/founder/overview-charts.tsx", "app/components/founder/use-founder-overview.ts"]) {
     const src = read(file);
-    assert.ok(!/mockup-data/.test(src), `${file} must not import sample data`);
+    // The page may import the one flagged sample-alert file. No other sample data may reach the Overview.
+    const withoutAllowed = src.replace('@/app/mockup-data/founder-overview-attention', "");
+    assert.ok(!/mockup-data/.test(withoutAllowed), `${file} must not import other sample data`);
     assert.ok(!/pages\/dashboard/.test(src), `${file} must not import the Dashboard page`);
   }
   // Only the verify call, started by a button, walks the audit log; it is not in the loader.
@@ -356,10 +358,15 @@ test("the area detail lists: latest and high priority open tickets, clients wait
   assert.deepStrictEqual(t.noLogin.map((w) => w.id), ["c"]);
 });
 
-test("the attention panel filters by area with buttons, and every area has a detail view", () => {
+test("the attention panel filters by area with buttons, and support, clients and telephony have a detail view", () => {
   const src = read("app/components/founder/overview-attention.tsx");
-  assert.ok(/aria-pressed=\{selected === a\}/.test(src));
-  for (const area of ["support", "clients", "ai", "telephony", "audit"]) assert.ok(src.includes(`area === "${area}"`) || area === "audit", `no detail view for ${area}`);
+  assert.ok(/aria-pressed=\{key === "all" \? selected === "all" : selected === key\}/.test(src));
+  for (const area of ["support", "clients", "telephony"]) assert.ok(src.includes(`area === "${area}"`), `no detail view for ${area}`);
+  // The AI services card already lists every provider, so the AI area shows its items only.
+  assert.ok(!src.includes('area === "ai"') && !src.includes('area === "audit"'));
+  assert.ok(src.includes('selected !== "ai"') && src.includes('selected !== "audit"'));
+  // An area with no critical item shows no detail.
+  assert.ok(src.includes('shownItems.length > 0 && !onlySamples && ('));
 });
 
 test("recharge: who needs a recharge now, who runs low, who has no balance, and who is connected", () => {
@@ -421,4 +428,57 @@ test("providerKey matches one provider across the three services", () => {
   assert.strictEqual(m.providerKey("  Open  AI "), "open ai");
   assert.strictEqual(m.providerKey("Deepgram"), m.providerKey("deepgram "));
   assert.notStrictEqual(m.providerKey("Deepgram"), m.providerKey("Deepseek"));
+});
+
+test("longest waiting: open tickets with our team, older than the stale limit, the longest first", () => {
+  const rows = [
+    ticket("1", "a", "open", "low", 1),
+    ticket("2", "a", "open", "high", 9),
+    ticket("4", "b", "waiting-on-client", "high", 20),
+    ticket("5", "b", "resolved", "urgent", 30),
+    ticket("7", "a", "open", "medium", 15),
+  ];
+  assert.deepStrictEqual(m.summarizeTickets(rows, NOW).longestWaiting.map((r) => r.ticket_id), ["7", "2"]);
+});
+
+test("sample alerts fill only the areas that have no real item, and every sample is marked", () => {
+  const sampleMod = load("app/mockup-data/founder-overview-attention.ts");
+  const samples = sampleMod.SAMPLE_ATTENTION_ITEMS;
+  assert.ok(samples.length > 0 && samples.every((s) => s.sample === true && s.severity === "high"));
+  for (const area of ["support", "clients", "ai", "telephony", "audit"]) assert.ok(samples.some((s) => s.area === area), `no sample for ${area}`);
+  const real = [{ id: "r", kind: "urgentTickets", area: "support", severity: "high", count: 1, names: [], extra: null }];
+  const out = m.withSampleItems(real, samples);
+  assert.strictEqual(out.filter((i) => i.area === "support").length, 1, "support has a real item, so it gets no sample");
+  assert.ok(out.filter((i) => i.area !== "support").every((i) => i.sample === true));
+  assert.strictEqual(out[0].id, "r");
+  assert.strictEqual(m.withSampleItems([], samples).length, samples.length);
+  assert.ok(!("sample" in real[0]), "real items are never marked");
+});
+
+test("sample alerts live in app/mockup-data, behind one flag", () => {
+  const mock = read("app/mockup-data/founder-overview-attention.ts");
+  assert.ok(/export const FOUNDER_OVERVIEW_SAMPLE_ALERTS = (true|false);/.test(mock));
+  assert.ok(!/SAMPLE_ATTENTION_ITEMS/.test(read("app/components/founder/overview-model.ts")));
+  const page = read("app/pages/founder-overview.tsx");
+  assert.ok(/FOUNDER_OVERVIEW_SAMPLE_ALERTS && sourcesClean/.test(page));
+});
+
+test("attention: balances used up or nearly used up are listed for the AI area, once per service", () => {
+  const input = calm();
+  input.recharge = m.buildRecharge({
+    lists: {
+      LLM: null,
+      STT: [
+        { display_name: "Full", is_active: true, has_credential: true, balance_unit: "minutes", balance_value: "100" },
+        { display_name: "Near", is_active: true, has_credential: true, balance_unit: "minutes", balance_value: "100" },
+        { display_name: "Fine", is_active: true, has_credential: true, balance_unit: "minutes", balance_value: "100" },
+      ],
+      TTS: null,
+    },
+    pools: { LLM: null, STT: [{ provider_name: "Full", given_total: "100" }, { provider_name: "Near", given_total: "95" }, { provider_name: "Fine", given_total: "10" }], TTS: null },
+  });
+  const items = m.buildAttention(input).filter((i) => i.kind === "rechargeNow" || i.kind === "rechargeLow");
+  assert.deepStrictEqual(items.map((i) => `${i.kind}:${i.service}:${i.names.join("|")}`), ["rechargeNow:STT:Full", "rechargeLow:STT:Near"]);
+  assert.ok(items.every((i) => i.area === "ai" && i.severity === "high"));
+  assert.strictEqual(items[1].extra, 95);
 });

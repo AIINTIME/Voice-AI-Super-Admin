@@ -11,7 +11,7 @@ import type { CarrierAllocation } from "@/app/components/tenant-telephony/tenant
 
 /** The statuses a ticket can hold, as the support API states them. A tenant app may write another word: it counts as Active. */
 const RESOLVED_STATUSES = ["resolved", "closed"];
-const PENDING_STATUSES = ["waiting-on-client"];
+export const PENDING_STATUSES = ["waiting-on-client"];
 
 export interface TicketStats {
   /** Every ticket the tenant raised. */

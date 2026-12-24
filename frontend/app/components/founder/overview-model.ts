@@ -6,7 +6,7 @@
  * Every figure comes from an endpoint that already exists. Nothing is invented. What the platform does not hold yet (billing, calls,
  * consumption, per-tenant module use) is not computed here: the page says it is not connected.
  */
-import { countByStatus, monthlyTicketCounts, ticketStats, type MonthCount, type TicketStats } from "@/app/components/founder/client-portfolio-model";
+import { PENDING_STATUSES, countByStatus, monthlyTicketCounts, ticketStats, type MonthCount, type TicketStats } from "@/app/components/founder/client-portfolio-model";
 import type { TenantDbStatus } from "@/app/components/tenants/tenant-api";
 
 // ---- thresholds: one place, so the page and its test agree ---------------------------------------------------
@@ -169,6 +169,9 @@ export interface TicketSummary {
   latestOpen: TicketBrief[];
   /** Up to five open tickets of urgent or high priority, urgent first, then the longest open. */
   highOpen: TicketBrief[];
+  /** Up to three tickets with our team (not waiting on the client) that have been open for more than STALE_TICKET_DAYS days, the longest first.
+   *  The ticket list holds no last-reply time, so the days run from the day the ticket was raised. */
+  longestWaiting: TicketBrief[];
   /** True when the list reached the server's limit, so older tickets may be missing and counts can be low. */
   capped: boolean;
 }
@@ -202,6 +205,11 @@ export function summarizeTickets(rows: readonly TicketLike[], now: Date): Ticket
   const byPriorityThenOldest = (a: TicketLike, b: TicketLike) => (PRIORITY_RANK[a.priority] ?? 9) - (PRIORITY_RANK[b.priority] ?? 9) || new Date(a.date_created).getTime() - new Date(b.date_created).getTime();
   const urgentList = [...openRows].sort(byPriorityThenOldest).slice(0, 4).map(brief);
   const highOpen = openRows.filter((r) => r.priority === "urgent" || r.priority === "high").sort(byPriorityThenOldest).slice(0, 5).map(brief);
+  const longestWaiting = openRows
+    .filter((r) => !PENDING_STATUSES.includes(r.status) && (daysSince(r.date_created, now) ?? 0) > STALE_TICKET_DAYS)
+    .sort((a, b) => new Date(a.date_created).getTime() - new Date(b.date_created).getTime())
+    .slice(0, 3)
+    .map(brief);
   const latestOpen = [...openRows].sort((a, b) => new Date(b.date_created).getTime() - new Date(a.date_created).getTime()).slice(0, 5).map(brief);
   const topOpen = [...perTenant.values()]
     .filter((t) => t.open > 0)
@@ -224,6 +232,7 @@ export function summarizeTickets(rows: readonly TicketLike[], now: Date): Ticket
     urgentList,
     latestOpen,
     highOpen,
+    longestWaiting,
     capped: rows.length >= TICKET_LIST_LIMIT,
   };
 }
@@ -402,6 +411,8 @@ export type AttentionKind =
   | "keyRejected"
   | "creditExhausted"
   | "poolNearlyFull"
+  | "rechargeNow"
+  | "rechargeLow"
   | "carrierIncomplete"
   | "auditFailures"
   | "auditRefused"
@@ -422,6 +433,8 @@ export interface AttentionItem {
   extra: number | null;
   /** Which AI service the item belongs to, for the three provider kinds. */
   service?: "LLM" | "STT" | "TTS";
+  /** True for a made-up sample alert. Real items never set it. */
+  sample?: boolean;
 }
 
 export interface AttentionInput {
@@ -434,6 +447,8 @@ export interface AttentionInput {
   audit: { failures: number | null; refused: number | null };
   /** The last chain check, when the Founder ran one. */
   chain: { ok: boolean; first_bad_seq: number | null } | null;
+  /** Recharge status of the switched on providers. Null or left out while it is not known. */
+  recharge?: RechargeSummary | null;
 }
 
 const SEVERITY_RANK: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
@@ -472,6 +487,16 @@ export function buildAttention(input: AttentionInput): AttentionItem[] {
     }
   }
 
+  // Providers whose balance is used up (an LLM whose credit ran out is already listed above), and providers close to it.
+  if (input.recharge) {
+    for (const service of ["LLM", "STT", "TTS"] as const) {
+      const used = input.recharge.rows.filter((r) => r.kind === service && r.need === "now" && r.reason === "fullyHandedOut");
+      if (used.length > 0) add({ id: `recharge-now-${service}`, kind: "rechargeNow", area: "ai", severity: "high", count: used.length, names: used.map((r) => r.name), extra: null, service });
+      const near = input.recharge.rows.filter((r) => r.kind === service && r.need === "low");
+      if (near.length > 0) add({ id: `recharge-low-${service}`, kind: "rechargeLow", area: "ai", severity: "high", count: near.length, names: near.map((r) => r.name), extra: near[0].givenPct, service });
+    }
+  }
+
   const tel = input.telephony;
   if (tel && tel.incomplete.length > 0) add({ id: "telephony-incomplete", kind: "carrierIncomplete", area: "telephony", severity: "high", count: tel.incomplete.length, names: tel.incomplete });
 
@@ -486,6 +511,21 @@ export function buildAttention(input: AttentionInput): AttentionItem[] {
 /** The items that need action now: the urgent and high priority ones. Everything of medium or low weight is left out. */
 export function immediateAttention(items: readonly AttentionItem[]): AttentionItem[] {
   return items.filter((i) => i.severity === "high");
+}
+
+/**
+ * Adds sample alerts for each area that has no real item. An area that already has a real item gets none. The result keeps the order of
+ * `buildAttention`: most serious first, ties in area order. Pass the samples in; this file holds none.
+ */
+export function withSampleItems(real: readonly AttentionItem[], samples: readonly AttentionItem[]): AttentionItem[] {
+  const covered = new Set(real.map((i) => i.area));
+  const areaOrder: AttentionArea[] = ["support", "clients", "ai", "telephony", "audit"];
+  const added = samples.filter((s) => !covered.has(s.area));
+  const all = [...real, ...added];
+  return all
+    .map((item, i) => ({ item, i }))
+    .sort((a, b) => SEVERITY_RANK[a.item.severity] - SEVERITY_RANK[b.item.severity] || areaOrder.indexOf(a.item.area) - areaOrder.indexOf(b.item.area) || a.i - b.i)
+    .map((x) => x.item);
 }
 
 /** The UTC day `days` ago as yyyy-mm-dd, the form the audit API takes. */

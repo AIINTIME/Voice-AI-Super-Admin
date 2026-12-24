@@ -19,6 +19,7 @@ import {
   auditOutcomes,
   buildAttention,
   immediateAttention,
+  withSampleItems,
   buildRecharge,
   type RechargeSummary,
   pct,
@@ -29,6 +30,7 @@ import {
   summarizeTenants,
   summarizeTickets,
 } from "@/app/components/founder/overview-model";
+import { FOUNDER_OVERVIEW_SAMPLE_ALERTS, SAMPLE_ATTENTION_ITEMS } from "@/app/mockup-data/founder-overview-attention";
 import { AttentionPanel } from "@/app/components/founder/overview-attention";
 import { AiSection, AuditSection, CardMix, ClientsSection, MetricBlock, ServiceBreakdown, SummaryCard, SupportSection, TelephonySection, tileOf, worstTone, type TileState } from "@/app/components/founder/overview-sections";
 import { useFounderOverview } from "@/app/components/founder/use-founder-overview";
@@ -69,22 +71,6 @@ export default function FounderOverviewPage() {
   const telephony = useMemo(() => mapPart(data.telephony, summarizeTelephony), [data.telephony]);
   const numbers = useMemo(() => mapPart(data.numbers, summarizeNumbers), [data.numbers]);
 
-  const audit = ok(data.audit);
-  const attention = useMemo(
-    () =>
-      immediateAttention(buildAttention({
-        tenants: ok(tenants),
-        tickets: ok(tickets),
-        ai: { LLM: ok(llm), STT: ok(stt), TTS: ok(tts) },
-        pools: { STT: ok(sttPool), TTS: ok(ttsPool) },
-        telephony: ok(telephony),
-        audit: { failures: audit?.failures ?? null, refused: audit?.refused ?? null },
-        chain: null,
-      })),
-    [tenants, tickets, llm, stt, tts, sttPool, ttsPool, telephony, audit]
-  );
-  const sources = sourceCounts(data);
-
   // Recharge and connection of the AI providers. It waits for all six calls; a kind whose list failed is left out and named in the panel.
   const recharge = useMemo<Part<RechargeSummary> | null>(() => {
     const parts = [data.llm, data.stt, data.tts, data.llmPool, data.sttPool, data.ttsPool];
@@ -102,6 +88,27 @@ export default function FounderOverviewPage() {
       }),
     };
   }, [data.llm, data.stt, data.tts, data.llmPool, data.sttPool, data.ttsPool]);
+
+  const audit = ok(data.audit);
+  const attention = useMemo(
+    () =>
+      immediateAttention(buildAttention({
+        tenants: ok(tenants),
+        tickets: ok(tickets),
+        ai: { LLM: ok(llm), STT: ok(stt), TTS: ok(tts) },
+        pools: { STT: ok(sttPool), TTS: ok(ttsPool) },
+        telephony: ok(telephony),
+        audit: { failures: audit?.failures ?? null, refused: audit?.refused ?? null },
+        chain: null,
+        recharge: ok(recharge),
+      })),
+    [tenants, tickets, llm, stt, tts, sttPool, ttsPool, telephony, audit, recharge]
+  );
+  const sources = sourceCounts(data);
+  // The sample alerts fill the areas with nothing critical, once every source has answered without an error. They are labelled in the panel.
+  const sourcesClean = sources.loaded === sources.total && sources.failed === 0;
+  const attentionShown = useMemo(() => (FOUNDER_OVERVIEW_SAMPLE_ALERTS && sourcesClean ? withSampleItems(attention, SAMPLE_ATTENTION_ITEMS) : attention), [attention, sourcesClean]);
+
 
   // The AI tile adds the three provider kinds together: all three must have answered for it to read.
   const aiParts = [llm, stt, tts];
@@ -243,9 +250,9 @@ export default function FounderOverviewPage() {
           </section>
 
           <AttentionPanel
-            items={attention}
+            items={attentionShown}
             sources={sources}
-            detail={{ tenants: okTenants, tickets: okTickets, ai: { LLM: ok(llm), STT: ok(stt), TTS: ok(tts) }, telephony: ok(telephony), numbers: numbersOk, audit }}
+            detail={{ tenants: okTenants, tickets: okTickets, telephony: ok(telephony), numbers: numbersOk }}
           />
 
           {/* One grid. Every card takes a full row, with its own columns inside. One column below xl, in this order. */}

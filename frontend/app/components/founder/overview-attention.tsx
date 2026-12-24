@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, CircleCheck, TriangleAlert } from "lucide-react";
+import { Activity, ArrowRight, Bot, CircleCheck, LayoutGrid, LifeBuoy, PhoneCall, TriangleAlert, Users, type LucideIcon } from "lucide-react";
 import { useT } from "@/app/common/lib/i18n/language-provider";
 import {
   SUPER_ADMIN_AUDIT_LOGS_PATH,
@@ -13,10 +13,8 @@ import {
   SUPER_ADMIN_TOKENS_PATH,
 } from "@/app/common/lib/routes";
 import { cn } from "@/app/common/lib/utils";
-import { fmt, timeAgo, type TFn } from "@/app/components/dashboard/widgets";
-import { OUTCOME_LABEL, OUTCOME_TONE } from "@/app/components/audit/audit-view";
+import { fmt, type TFn } from "@/app/components/dashboard/widgets";
 import { formatCount } from "@/app/components/founder/client-portfolio-model";
-import type { AuditWindow } from "@/app/components/founder/overview-api";
 import {
   AUDIT_WINDOW_DAYS,
   POOL_WARN_PCT,
@@ -26,7 +24,6 @@ import {
   type AttentionItem,
   type AttentionKind,
   type NumbersSummary,
-  type ProviderSummary,
   type Severity,
   type TelephonySummary,
   type TenantSummary,
@@ -34,7 +31,7 @@ import {
   type TicketSummary,
 } from "@/app/components/founder/overview-model";
 import { Donut, HBars, type DonutSegment } from "@/app/components/founder/overview-charts";
-import { PRIORITY_LABEL, PRIORITY_TONE, PROVIDER_STATE, cap, pl } from "@/app/components/founder/overview-sections";
+import { PRIORITY_LABEL, PRIORITY_TONE, cap, pl } from "@/app/components/founder/overview-sections";
 import { EmptyNote, Figure, Pill, SubHead, TONE_FILL, type Tone } from "@/app/components/founder/overview-ui";
 
 // ============================================================================================================
@@ -65,6 +62,8 @@ const ATTENTION_HREF: Record<AttentionKind, string> = {
   keyRejected: SUPER_ADMIN_SETTINGS_PATH,
   creditExhausted: SUPER_ADMIN_SETTINGS_PATH,
   poolNearlyFull: SUPER_ADMIN_TOKENS_PATH,
+  rechargeNow: SUPER_ADMIN_TOKENS_PATH,
+  rechargeLow: SUPER_ADMIN_TOKENS_PATH,
   carrierIncomplete: SUPER_ADMIN_TELEPHONY_PATH,
   auditFailures: SUPER_ADMIN_AUDIT_LOGS_PATH,
   auditRefused: SUPER_ADMIN_AUDIT_LOGS_PATH,
@@ -97,6 +96,10 @@ function attentionText(t: TFn, a: AttentionItem): string {
       return fmt(t("founder.overview.att.credit", "{service}: the credit of {names} is exhausted."), { service, names });
     case "poolNearlyFull":
       return fmt(t("founder.overview.att.pool", "{service}: {names} is {pct}% handed out to clients or more."), { service, names, pct: a.extra ?? POOL_WARN_PCT });
+    case "rechargeNow":
+      return fmt(t("founder.overview.att.rechargeNow", "{service}: {names} has used up its balance. Recharge now."), { service, names });
+    case "rechargeLow":
+      return fmt(t("founder.overview.att.rechargeLow", "{service}: {names} is {pct}% handed out. Recharge soon."), { service, names, pct: a.extra ?? POOL_WARN_PCT });
     case "carrierIncomplete":
       return fmt(t("founder.overview.att.carrier", "{names} is switched on but still misses required credentials."), { names });
     case "auditFailures":
@@ -115,6 +118,8 @@ const INITIAL_ATTENTION = 6;
 
 const AREA_ORDER: AttentionArea[] = ["support", "clients", "ai", "telephony", "audit"];
 
+const AREA_ICON: Record<AttentionArea, LucideIcon> = { support: LifeBuoy, clients: Users, ai: Bot, telephony: PhoneCall, audit: Activity };
+
 /** The page that holds the detail of each area. */
 const AREA_LINK: Record<AttentionArea, { href: string; key: string; label: string }> = {
   support: { href: SUPER_ADMIN_SUPPORT_TICKETS_PATH, key: "sidebar.nav.supportTickets", label: "Support Tickets" },
@@ -128,10 +133,8 @@ const AREA_LINK: Record<AttentionArea, { href: string; key: string; label: strin
 export interface AttentionDetail {
   tenants: TenantSummary | null;
   tickets: TicketSummary | null;
-  ai: { LLM: ProviderSummary | null; STT: ProviderSummary | null; TTS: ProviderSummary | null };
   telephony: TelephonySummary | null;
   numbers: NumbersSummary | null;
-  audit: AuditWindow | null;
 }
 
 type AreaFilter = "all" | AttentionArea;
@@ -149,33 +152,20 @@ export function AttentionPanel({ items, sources, detail }: { items: AttentionIte
   const shownItems = selected === "all" ? items : items.filter((i) => i.area === selected);
   const segments: DonutSegment[] = SEVERITIES.map((k) => ({ key: k, label: t(SEVERITY[k].key, SEVERITY[k].label), value: view[k], tone: SEVERITY[k].tone }));
   const areaTotal = (a: AttentionArea) => tally.byArea[a].high + tally.byArea[a].medium + tally.byArea[a].low;
-  const areaMax = Math.max(1, ...AREA_ORDER.map(areaTotal));
   const areaName = (a: AttentionArea) => t(AREA_LABEL[a].key, AREA_LABEL[a].label);
   const selectedName = selected === "all" ? t("founder.overview.att.allAreas", "All areas") : areaName(selected);
+  const onlySamples = shownItems.length > 0 && shownItems.every((i) => i.sample);
   const folded = selected === "all" && items.length > ATTENTION_FOLD;
   const listed = showAll || !folded ? shownItems : shownItems.slice(0, INITIAL_ATTENTION);
-
-  const bar = (counts: Record<Severity, number>, total: number, ariaLabel: string, widthPct = 100) => (
-    <span role="img" aria-label={ariaLabel} className="mt-1.5 flex h-2.5 overflow-hidden rounded-full bg-[#E6EFEA]" style={{ width: `${total === 0 ? 100 : Math.max(14, widthPct)}%` }}>
-      {SEVERITIES.map((k) => counts[k] > 0 && <i key={k} className="ov-grow block h-full" style={{ flexGrow: counts[k], background: TONE_FILL[SEVERITY[k].tone] }} />)}
-    </span>
-  );
-  const sevLabel = (c: Record<Severity, number>) => fmt(t("founder.overview.att.areaAriaCritical", "{h} critical or high priority"), { h: c.high });
-
-  const rowClass = (on: boolean) =>
-    cn(
-      "block w-full rounded-xl px-3 py-2 text-left ring-1 transition-colors max-sm:min-h-[44px]",
-      on ? "bg-white shadow-[0_4px_14px_rgba(41,123,85,0.12)] ring-accent-violet-500/40" : "ring-transparent hover:bg-white/70"
-    );
 
   return (
     <section
       aria-labelledby="ov-attention-title"
       // A soft wash of the severity colour fades out under the header. It follows the rounded corners, unlike a straight line.
       style={{ "--i": 7, backgroundImage: `linear-gradient(180deg, ${TONE_FILL[high > 0 ? "red" : items.length > 0 ? "amber" : "green"]}1f 0, transparent 130px)` } as CSSProperties}
-      className="ov-rise relative overflow-hidden rounded-[24px] bg-white/90 shadow-[0_10px_30px_rgba(41,123,85,0.09),inset_0_1px_0_#fff]"
+      className="ov-rise relative flex h-[560px] flex-col overflow-hidden rounded-[24px] bg-white/90 lg:h-[480px] shadow-[0_10px_30px_rgba(41,123,85,0.09),inset_0_1px_0_#fff]"
     >
-      <header className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-4 pt-5 sm:px-6 sm:pt-6">
+      <header className="flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-1 px-4 pt-5 sm:px-6 sm:pt-6">
         <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl", high > 0 ? "bg-[#FDE3E3] text-[#B42318]" : items.length > 0 ? "bg-[#FDF1D6] text-[#9A5B00]" : "bg-[#DFF4E8] text-[#1B7A47]")}>
           {items.length > 0 ? <TriangleAlert size={20} aria-hidden="true" /> : <CircleCheck size={20} aria-hidden="true" />}
         </span>
@@ -190,7 +180,14 @@ export function AttentionPanel({ items, sources, detail }: { items: AttentionIte
           </p>
         </div>
       </header>
-      <div className="px-4 pb-5 pt-4 sm:px-6">
+      {/* The card keeps one size. What does not fit scrolls inside this box. It has no min-h-0 class on purpose: the page styles switch that kind of box off. */}
+      <div
+        role="region"
+        aria-label={t("founder.overview.att.scrollLabel", "Items that need attention")}
+        tabIndex={0}
+        style={{ minHeight: 0 }}
+        className="scrollbar-thin flex-1 overflow-y-auto overscroll-contain px-4 pb-5 pt-4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-violet-500 sm:px-6"
+      >
         {sources.failed > 0 && (
           <p role="note" className="mb-3 rounded-xl bg-status-warning-bg px-3.5 py-2.5 text-[14.5px] text-status-warning-text max-sm:text-[15.5px]">
             {pl(t, "founder.overview.att.partial", sources.failed, "{n} source could not be read, so this list may be incomplete.", "{n} sources could not be read, so this list may be incomplete.")}
@@ -214,26 +211,31 @@ export function AttentionPanel({ items, sources, detail }: { items: AttentionIte
           <span aria-hidden="true" className="hidden h-[130px] w-px shrink-0 bg-ink/10 sm:block" />
           <div className="min-w-0 flex-1">
             <SubHead>{t("founder.overview.att.byArea", "Items by area")}</SubHead>
-            <ul aria-label={t("founder.overview.att.pick", "Choose an area")} className="grid gap-1 sm:grid-cols-2 sm:gap-x-3">
-              <li>
-                <button type="button" aria-pressed={selected === "all"} onClick={() => setSelected("all")} className={rowClass(selected === "all")}>
-                  <span className="flex items-baseline justify-between text-[14.5px] max-sm:text-[15px]">
-                    <span className="font-semibold text-ink">{t("founder.overview.att.allAreas", "All areas")}</span>
-                    <b className="tabular-nums text-ink">{items.length}</b>
-                  </span>
-                  {bar(tally.severity, items.length, sevLabel(tally.severity))}
-                </button>
-              </li>
-              {AREA_ORDER.map((a) => {
-                const n = areaTotal(a);
+            <ul aria-label={t("founder.overview.att.pick", "Choose an area")} className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {([{ key: "all" as const, Icon: LayoutGrid, name: t("founder.overview.att.allAreas", "All areas"), n: items.length }, ...AREA_ORDER.map((a) => ({ key: a, Icon: AREA_ICON[a], name: areaName(a), n: areaTotal(a) }))] as { key: AreaFilter; Icon: LucideIcon; name: string; n: number }[]).map(({ key, Icon, name, n }) => {
+                const on = selected === key;
                 return (
-                  <li key={a}>
-                    <button type="button" aria-pressed={selected === a} onClick={() => setSelected(a)} className={rowClass(selected === a)}>
-                      <span className="flex items-baseline justify-between text-[14.5px] max-sm:text-[15px]">
-                        <span className={cn("font-medium", n === 0 ? "text-ink-muted" : "text-ink")}>{areaName(a)}</span>
-                        <b className={cn("tabular-nums", n === 0 ? "font-medium text-ink-muted" : "text-ink")}>{n}</b>
+                  <li key={key}>
+                    <button
+                      type="button"
+                      aria-pressed={key === "all" ? selected === "all" : selected === key}
+                      aria-label={`${name}: ${pl(t, "founder.overview.att.areaCount", n, "{n} item", "{n} items")}`}
+                      onClick={() => setSelected(key)}
+                      className={cn(
+                        "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left ring-1 transition-all max-sm:min-h-[52px]",
+                        on ? "bg-white shadow-[0_6px_16px_rgba(41,123,85,0.14)] ring-accent-violet-500/50" : "bg-white/60 ring-ink/10 hover:bg-white hover:shadow-[0_3px_10px_rgba(41,123,85,0.08)]"
+                      )}
+                    >
+                      <span aria-hidden="true" className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", n > 0 ? "bg-[#FDE3E3] text-[#B42318]" : "bg-[#E4F1E9] text-[#1B7A47]")}>
+                        <Icon size={18} />
                       </span>
-                      {bar(tally.byArea[a], n, sevLabel(tally.byArea[a]), (n / areaMax) * 100)}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[14.5px] font-semibold text-ink max-sm:text-[15px]">{name}</span>
+                        <span className={cn("block text-[13px]", n > 0 ? "font-medium text-[#B42318]" : "text-ink-muted")}>
+                          {n > 0 ? pl(t, "founder.overview.att.areaCount", n, "{n} item", "{n} items") : t("founder.overview.att.allClear", "All clear")}
+                        </span>
+                      </span>
+                      <b className={cn("font-display text-[22px] font-bold leading-none tabular-nums", n > 0 ? "text-[#B42318]" : "text-ink-muted/60")}>{n}</b>
                     </button>
                   </li>
                 );
@@ -262,7 +264,7 @@ export function AttentionPanel({ items, sources, detail }: { items: AttentionIte
                 return (
                   <li key={a.id}>
                     <Link href={ATTENTION_HREF[a.kind]} className="group -mx-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl px-2 py-2.5 transition-colors hover:bg-[#F3F8F5] max-sm:min-h-[44px]">
-                      <Pill tone={a.kind === "highTickets" ? "amber" : sev.tone} className="w-[68px] justify-center">{a.kind === "highTickets" ? t("founder.overview.sev.highPriority", "High") : t(sev.key, sev.label)}</Pill>
+                      <Pill tone={a.kind === "highTickets" || a.kind === "rechargeLow" ? "amber" : sev.tone} className="w-[68px] justify-center">{a.kind === "highTickets" || a.kind === "rechargeLow" ? t("founder.overview.sev.highPriority", "High") : t(sev.key, sev.label)}</Pill>
                       <span className="min-w-0 flex-1 basis-[14rem] text-[15px] font-medium leading-snug text-ink max-sm:text-[16px]">{attentionText(t, a)}</span>
                       <span className="flex items-center gap-2 text-[13.5px] text-ink-muted">
                         {selected === "all" && <Pill tone="muted">{t(area.key, area.label)}</Pill>}
@@ -287,7 +289,8 @@ export function AttentionPanel({ items, sources, detail }: { items: AttentionIte
               {showAll ? t("founder.overview.att.less", "Show fewer") : fmt(t("founder.overview.att.more", "Show all {n}"), { n: items.length })}
             </button>
           )}
-          {selected !== "all" && (
+          {/* The AI services and Audit cards below already show their detail, so those areas show their items only. An area with no critical item, or only sample alerts, shows no detail either. */}
+          {selected !== "all" && selected !== "ai" && selected !== "audit" && shownItems.length > 0 && !onlySamples && (
             <div className="mt-5 border-t border-ink/10 pt-5">
               <AreaDetailView area={selected} detail={detail} />
             </div>
@@ -320,16 +323,25 @@ const H = { head: 38, ticket: 66, line: 44, bar: 46, chipRow: 40, note: 54 };
  */
 function Balanced({ blocks }: { blocks: { key: string; h: number; node: ReactNode }[] }) {
   const GAP = 24;
+  // Tries every way to put the blocks in `cols` columns (each block keeps its order inside a column) and keeps the one whose columns end closest together.
   const place = (cols: number) => {
-    const heights: number[] = Array.from({ length: cols }, () => 0);
-    const buckets: number[][] = Array.from({ length: cols }, () => []);
-    blocks.forEach((b, i) => {
-      const k = heights.indexOf(Math.min(...heights));
-      heights[k] += b.h + GAP;
-      buckets[k].push(i);
-    });
-    const used = buckets.filter((x) => x.length > 0).length;
-    return { buckets: buckets.filter((x) => x.length > 0), spread: used < 2 ? 0 : Math.max(...heights) - Math.min(...heights.filter((_, i) => buckets[i].length > 0)), cols };
+    const n = blocks.length;
+    let best: { buckets: number[][]; spread: number } | null = null;
+    const total = cols ** n;
+    for (let code = 0; code < total; code += 1) {
+      const buckets: number[][] = Array.from({ length: cols }, () => []);
+      let c = code;
+      for (let i = 0; i < n; i += 1) {
+        buckets[c % cols].push(i);
+        c = Math.floor(c / cols);
+      }
+      const used = buckets.filter((x) => x.length > 0);
+      if (n >= 2 && used.length < Math.min(cols, n)) continue;
+      const heights = used.map((x) => x.reduce((sum, i) => sum + blocks[i].h, 0) + GAP * (x.length - 1));
+      const spread = used.length < 2 ? 0 : Math.max(...heights) - Math.min(...heights);
+      if (best === null || spread < best.spread) best = { buckets: used, spread };
+    }
+    return { buckets: best?.buckets ?? [blocks.map((_, i) => i)], spread: best?.spread ?? 0, cols };
   };
   // Three columns when they end within 40px of the best two-column layout, since a wider layout is shorter.
   const three = blocks.length >= 3 ? place(3) : null;
@@ -368,8 +380,8 @@ const List = ({ children, wide }: { children: ReactNode; wide?: boolean }) => (
   <ul className={cn("flex flex-col divide-y divide-ink/10", wide && "lg:grid lg:grid-cols-2 lg:gap-x-10 lg:divide-y-0 [&>li]:lg:border-b [&>li]:lg:border-ink/10")}>{children}</ul>
 );
 
-function TicketRows({ rows, t }: { rows: TicketBrief[]; t: TFn }) {
-  if (rows.length === 0) return <EmptyNote>{t("founder.overview.att.noTickets", "No tickets to show.")}</EmptyNote>;
+function TicketRows({ rows, t, empty }: { rows: TicketBrief[]; t: TFn; empty?: string }) {
+  if (rows.length === 0) return <EmptyNote>{empty ?? t("founder.overview.att.noTickets", "No tickets to show.")}</EmptyNote>;
   return (
     <List>
       {rows.map((r) => (
@@ -393,21 +405,12 @@ function AreaDetailView({ area, detail }: { area: AttentionArea; detail: Attenti
   if (area === "support") {
     const s = detail.tickets;
     if (!s) return none;
-    const latest = s.latestOpen.slice(0, 3);
     const high = s.highOpen.slice(0, 3);
+    const longest = s.longestWaiting;
     const top = s.topOpen.slice(0, 3);
     return (
       <Balanced
         blocks={[
-          {
-            key: "latest",
-            h: H.head + (latest.length ? latest.length * H.ticket : H.note),
-            node: (
-              <Block title={t("founder.overview.att.latestOpen", "Latest open tickets")}>
-                <TicketRows rows={latest} t={t} />
-              </Block>
-            ),
-          },
           {
             key: "high",
             h: H.head + (high.length ? high.length * H.ticket : H.note),
@@ -427,6 +430,15 @@ function AreaDetailView({ area, detail }: { area: AttentionArea; detail: Attenti
                 ) : (
                   <HBars items={top.map((c) => ({ key: c.id, label: c.name, value: c.open, text: fmt(t("founder.overview.support.ofRaised", "{o} of {r}"), { o: c.open, r: c.raised }), tone: "amber" as const }))} />
                 )}
+              </Block>
+            ),
+          },
+          {
+            key: "longest",
+            h: H.head + (longest.length ? longest.length * H.ticket : H.note),
+            node: (
+              <Block title={t("founder.overview.att.longest", "Waiting the longest")}>
+                <TicketRows rows={longest} t={t} empty={fmt(t("founder.overview.att.noLongest", "No ticket with our team has waited more than {d} days."), { d: STALE_TICKET_DAYS })} />
               </Block>
             ),
           },
@@ -456,50 +468,6 @@ function AreaDetailView({ area, detail }: { area: AttentionArea; detail: Attenti
           )}
         </Block>
       </div>
-    );
-  }
-
-  if (area === "ai") {
-    const kinds: { key: "LLM" | "STT" | "TTS"; label: string }[] = [
-      { key: "LLM", label: t("founder.overview.ai.llm", "Language models (LLM)") },
-      { key: "STT", label: t("founder.overview.ai.stt", "Speech to text (STT)") },
-      { key: "TTS", label: t("founder.overview.ai.tts", "Text to speech (TTS)") },
-    ];
-    return (
-      <Balanced
-        blocks={kinds.map(({ key, label }) => {
-          const s = detail.ai[key];
-          const n = s ? s.providers.length : 0;
-          return {
-            key,
-            h: H.head + (n ? Math.ceil(n / 2) * H.chipRow : H.note),
-            node: (
-              <Block title={label}>
-                {!s ? (
-                  none
-                ) : s.providers.length === 0 ? (
-                  <EmptyNote>{t("founder.overview.att.noProviders", "No provider is set up.")}</EmptyNote>
-                ) : (
-                  <ul className="flex flex-wrap gap-2">
-                    {s.providers.map((p) => {
-                      const st = PROVIDER_STATE[p.state];
-                      return (
-                        <li key={p.name} className="max-w-full">
-                          <Link href={SUPER_ADMIN_SETTINGS_PATH} title={`${p.name}: ${t(st.key, st.label)}`} className="inline-flex max-w-full items-center gap-2 rounded-full bg-white px-3 py-1.5 text-[14.5px] font-medium text-ink ring-1 ring-ink/10 transition-colors hover:bg-[#F3F8F5] max-sm:min-h-[44px]">
-                            <i aria-hidden="true" className="block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: TONE_FILL[st.tone] }} />
-                            <span className="truncate">{p.name}</span>
-                            <span className="shrink-0 text-[13px] font-normal text-ink-muted">{t(st.key, st.label)}</span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </Block>
-            ),
-          };
-        })}
-      />
     );
   }
 
@@ -539,30 +507,6 @@ function AreaDetailView({ area, detail }: { area: AttentionArea; detail: Attenti
     );
   }
 
-  // audit
-  const a = detail.audit;
-  if (!a) return none;
-  const tone = (o: string): Tone => (OUTCOME_TONE[o] === "danger" ? "red" : OUTCOME_TONE[o] === "warning" ? "amber" : "green");
-  return (
-    <div className="flex flex-col gap-6">
-      <Block title={fmt(t("founder.overview.att.lastDays", "Last {d} days"), { d: AUDIT_WINDOW_DAYS })}>
-        <div className="grid max-w-[520px] grid-cols-3 gap-4">
-          <Figure label={t("founder.overview.audit.events", "Events")} value={a.total === null ? "-" : formatCount(a.total)} />
-          <Figure label={t("founder.overview.audit.failed", "Failed")} value={a.failures === null ? "-" : formatCount(a.failures)} tone={a.failures ? "red" : undefined} />
-          <Figure label={t("founder.overview.audit.refused", "Refused")} value={a.refused === null ? "-" : formatCount(a.refused)} tone={a.refused ? "amber" : undefined} />
-        </div>
-      </Block>
-      <Block title={t("founder.overview.audit.latest", "Latest events")}>
-        {a.recent.length === 0 ? (
-          <EmptyNote>{t("founder.overview.audit.empty", "No events were recorded in this period.")}</EmptyNote>
-        ) : (
-          <List wide>
-            {a.recent.map((r) => (
-              <Row key={r.id} href={SUPER_ADMIN_AUDIT_LOGS_PATH} pill={OUTCOME_LABEL[r.outcome] ?? cap(r.outcome)} pillTone={tone(r.outcome)} title={r.summary} sub={`${r.actor_email} · ${timeAgo(r.occurred_at, t)}`} />
-            ))}
-          </List>
-        )}
-      </Block>
-    </div>
-  );
+  // AI services and Audit have no detail view: their cards below already show it.
+  return null;
 }
